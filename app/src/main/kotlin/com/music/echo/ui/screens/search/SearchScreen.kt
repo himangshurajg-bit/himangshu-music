@@ -6,7 +6,6 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +25,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -55,10 +55,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -74,8 +74,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
+import coil3.compose.AsyncImage
 import com.music.innertube.models.WatchEndpoint
-import com.music.innertube.pages.MoodAndGenres
 import com.music.innertube.utils.YouTubeUrlParser
 import echo.music.iad1tya.LocalDatabase
 import echo.music.iad1tya.LocalIsPlayerExpanded
@@ -95,6 +95,7 @@ import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -125,13 +126,11 @@ fun SearchScreen(
 
   val speechRecognizerLauncher =
     rememberLauncherForActivityResult(
-      contract = ActivityResultContracts.StartActivityForResult()
+      contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
       if (result.resultCode == Activity.RESULT_OK) {
         val spokenText =
-          result.data
-            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            ?.firstOrNull()
+          result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spokenText.isNullOrBlank()) {
           query = TextFieldValue(spokenText)
           if (spokenText.isNotEmpty()) {
@@ -195,11 +194,7 @@ fun SearchScreen(
     }
   }
 
-  val onCategoryClick: (MoodAndGenres.Item) -> Unit = { item ->
-    navController.navigate(
-      "youtube_browse/${item.endpoint.browseId}?params=${item.endpoint.params}"
-    )
-  }
+  val discoverSections = remember(moodAndGenresList) { buildDiscoverSections(moodAndGenresList) }
 
   val bottomPadding =
     LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
@@ -210,7 +205,7 @@ fun SearchScreen(
         modifier =
           Modifier.fillMaxWidth()
             .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(WindowInsets.statusBars),
       ) {
         // Top Header: Title "Search"
         if (!searchActive) {
@@ -226,7 +221,7 @@ fun SearchScreen(
               style =
                 MaterialTheme.typography.titleLarge.copy(
                   fontWeight = FontWeight.Bold,
-                  fontSize = 24.sp
+                  fontSize = 24.sp,
                 ),
             )
           }
@@ -242,7 +237,7 @@ fun SearchScreen(
               .clip(CircleShape)
               .background(
                 if (pureBlack) Color.White.copy(alpha = 0.12f)
-                else MaterialTheme.colorScheme.surfaceContainerHigh
+                else MaterialTheme.colorScheme.surfaceContainerHigh,
               )
               .clickable {
                 if (!searchActive) {
@@ -274,7 +269,7 @@ fun SearchScreen(
               Icon(
                 painter =
                   painterResource(
-                    if (searchActive) R.drawable.arrow_back else R.drawable.search
+                    if (searchActive) R.drawable.arrow_back else R.drawable.search,
                   ),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -303,9 +298,9 @@ fun SearchScreen(
                 value = query,
                 onValueChange = { query = it },
                 modifier =
-                  Modifier.fillMaxWidth()
-                    .focusRequester(focusRequester)
-                    .onFocusChanged { if (it.isFocused) searchActive = true },
+                  Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged {
+                    if (it.isFocused) searchActive = true
+                  },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions =
@@ -315,7 +310,7 @@ fun SearchScreen(
                       keyboardController?.hide()
                       searchActive = false
                       onSearch(query.text)
-                    }
+                    },
                   ),
                 textStyle =
                   TextStyle(
@@ -382,7 +377,7 @@ fun SearchScreen(
                       when (searchSource) {
                         SearchSource.LOCAL -> R.drawable.library_music
                         SearchSource.ONLINE -> R.drawable.globe_search
-                      }
+                      },
                     ),
                   contentDescription = "Search Source",
                   tint = MaterialTheme.colorScheme.primary,
@@ -397,9 +392,7 @@ fun SearchScreen(
     containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.background,
   ) { paddingValues ->
     Box(
-      modifier =
-        Modifier.fillMaxSize()
-          .padding(top = paddingValues.calculateTopPadding())
+      modifier = Modifier.fillMaxSize().padding(top = paddingValues.calculateTopPadding()),
     ) {
       if (searchActive && showSearchContent) {
         when (searchSource) {
@@ -434,8 +427,7 @@ fun SearchScreen(
             )
         }
       } else if (!searchActive) {
-        // Live YouTube Music mood/genre discovery; each card opens its own browse endpoint.
-        val categories = uniqueSearchGenreCategories(moodAndGenresList.orEmpty().flatMap { it.items })
+        // Discover: charts, then YouTube Music moods and genres (2 columns)
         LazyVerticalGrid(
           columns = GridCells.Fixed(2),
           contentPadding =
@@ -449,14 +441,27 @@ fun SearchScreen(
           verticalArrangement = Arrangement.spacedBy(12.dp),
           modifier = Modifier.fillMaxSize(),
         ) {
-          items(
-            items = categories,
-            key = { it.searchGenreCategoryKey() },
-          ) { category ->
-            SearchGenreCard(
-              category = category,
-              onClick = { onCategoryClick(category) },
-            )
+          item(key = "charts", span = { GridItemSpan(maxLineSpan) }) {
+            ChartsEntryCard(onClick = { navController.navigate("charts_screen") })
+          }
+          discoverSections.forEachIndexed { index, section ->
+            section.title?.let { title ->
+              item(key = "section_$index", span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                  text = title,
+                  style = MaterialTheme.typography.titleLarge,
+                  fontWeight = FontWeight.Bold,
+                  modifier = Modifier.padding(top = 12.dp, start = 2.dp),
+                )
+              }
+            }
+            items(items = section.categories, key = { "${index}_${it.ytParams ?: it.title}" }) {
+              category ->
+              DiscoverCategoryCard(
+                category = category,
+                onClick = { navController.navigate(category.route()) },
+              )
+            }
           }
         }
       }
@@ -491,52 +496,98 @@ fun SearchScreen(
 }
 
 @Composable
-private fun SearchGenreCard(
-  category: MoodAndGenres.Item,
+private fun ChartsEntryCard(onClick: () -> Unit) {
+  DiscoverCategoryCard(
+    category =
+      DiscoverCategory(
+        title = stringResource(R.string.charts),
+        searchQuery = "",
+        startColor = Color(0xFFE11D48),
+        endColor = Color(0xFF7C3AED),
+        imageUrl =
+          "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=900&auto=format&fit=crop&q=80",
+      ),
+    onClick = onClick,
+  )
+}
+
+@Composable
+fun DiscoverCategoryCard(
+  category: DiscoverCategory,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val accent = Color(category.stripeColor)
   Box(
     modifier =
       modifier
         .fillMaxWidth()
         .height(104.dp)
-        .clip(RoundedCornerShape(18.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+        .clip(RoundedCornerShape(16.dp))
+        .background(
+          Brush.horizontalGradient(
+            colors = listOf(category.startColor, category.endColor),
+          ),
+        )
         .clickable(onClick = onClick),
   ) {
-    Image(
-      painter = painterResource(searchGenreBannerForTitle(category.title)),
-      contentDescription = null,
-      contentScale = ContentScale.Crop,
-      modifier = Modifier.fillMaxSize(),
+    // Artist / Genre photo spanning the full card with a smooth gradient fade mask
+    category.imageUrl?.let { imageUrl ->
+      AsyncImage(
+        model = imageUrl,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        alignment = Alignment.CenterEnd,
+        modifier = Modifier.fillMaxSize(),
+      )
+    }
+
+    // Smooth multi-stop horizontal gradient fade mask
+    // Completely solid on the left (so title sits on clean vibrant background)
+    // and seamlessly transitions to transparent on the right (so artist photo reveals smoothly)
+    Box(
+      modifier =
+        Modifier.fillMaxSize()
+          .background(
+            Brush.horizontalGradient(
+              colorStops =
+                arrayOf(
+                  0.0f to category.startColor,
+                  0.25f to category.startColor,
+                  0.48f to category.startColor.copy(alpha = 0.85f),
+                  0.70f to category.startColor.copy(alpha = 0.40f),
+                  1.0f to Color.Transparent,
+                ),
+            ),
+          ),
     )
+
+    // Subtle bottom vertical scrim for crisp text readability
     Box(
       modifier =
         Modifier.fillMaxSize()
           .background(
             Brush.verticalGradient(
-              0f to Color.Black.copy(alpha = 0.02f),
-              0.42f to Color.Black.copy(alpha = 0.08f),
-              1f to Color.Black.copy(alpha = 0.64f),
-            )
+              colors =
+                listOf(
+                  Color.Transparent,
+                  Color.Black.copy(alpha = 0.38f),
+                ),
+              startY = 60f,
+            ),
           ),
     )
-    Box(
-      modifier =
-        Modifier.width(5.dp)
-          .fillMaxSize()
-          .background(accent),
-    )
+
+    // Category title at bottom left
     Text(
       text = category.title,
       color = Color.White,
-      style = MaterialTheme.typography.titleMedium,
-      fontWeight = FontWeight.SemiBold,
+      fontSize = 17.sp,
+      fontWeight = FontWeight.Bold,
+      lineHeight = 21.sp,
       maxLines = 2,
       overflow = TextOverflow.Ellipsis,
-      modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 12.dp, bottom = 14.dp),
+      modifier =
+        Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp, end = 24.dp),
     )
   }
 }
