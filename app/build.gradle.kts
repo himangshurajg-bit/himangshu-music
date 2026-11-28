@@ -23,6 +23,16 @@ val hasGoogleServicesConfig = file("google-services.json").exists()
 if (hasGoogleServicesConfig) {
   apply(plugin = "com.google.gms.google-services")
   apply(plugin = "com.google.firebase.crashlytics")
+  // google-services.json only registers the release applicationId.
+  // The debug build uses applicationIdSuffix ".debug", which has no matching
+  // client in Firebase and would fail process*DebugGoogleServices.
+  // Skip that task for debug variants so CI/debug builds keep working while
+  // release builds still pick up the config. Debug Analytics is optional.
+  tasks.configureEach {
+    if (name.contains("GoogleServices") && name.contains("Debug")) {
+      enabled = false
+    }
+  }
 }
 
 android {
