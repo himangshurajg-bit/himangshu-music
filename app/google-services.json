@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "287441407457",
+    "project_id": "rajtune-89a22",
+    "storage_bucket": "rajtune-89a22.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:287441407457:android:2e8c4dff949139570fd6a0",
+        "android_client_info": {
+          "package_name": "com.himangshu.rajgogoi.music"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCSlw1DlIM1Xu7XVkA5IDxKDoNvlkOTc00"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:287441407457:android:771f00abf8b61e0e0fd6a0",
+        "android_client_info": {
+          "package_name": "echo.music.iad1tya"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCSlw1DlIM1Xu7XVkA5IDxKDoNvlkOTc00"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
