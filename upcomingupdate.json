@@ -8,7 +8,8 @@
     "Library UI: separate the Library overview into swipeable In App Library and Spotify underlined source tabs with separate sort controls, circular horizontal playlist preview, adaptive grid and inline track search for Spotify playlists, and animated refresh sync status messages (#808)",
     "YouTube song menu: hand a selected track to YTDLnis (com.deniscerri.ytdl) for audio downloading, with a clear fallback when the downloader is not installed",
     "In-app always-on player: dimmed playback screen with album artwork, elapsed/total progress, shared playback controls, clock and inline lyrics",
-    "Android system music screen saver: separate DreamService with session artwork, progress, playback controls and synced lyrics; enable it in Android Settings → Screen saver"
+    "Android system music screen saver: separate DreamService with session artwork, progress, playback controls and synced lyrics; enable it in Android Settings → Screen saver",
+    "Home: simpler layout ordered like YouTube Music: filters first with Surprise me, shortcuts, YouTube Music's top sections, then personal ones; lighter section titles and song rows; community playlists off by default and the featured carousel switchable in Content settings"
   ],
   "bug_fixes": [
     "Stats: fix NullPointerException crash when opening Stats by making SongWithStats thumbnailUrl and play counts safely nullable, removing unsafe forced unwraps, and guarding date sequence boundaries (#646)",
@@ -26,7 +27,13 @@
     "Playlists: allow removing duplicate songs from a playlist directly from the 'Add to playlist' dialog and fix premature dialog dismissal (#655, #675)",
     "Settings: remove stale search results for lyrics options that no longer exist (provider toggles, per-language romanization, glow effect), so searching settings no longer points to missing options (#700)",
     "Spotify authentication: retry transient network, HTTP 429 and server errors with bounded backoff and Retry-After handling; propagate coroutine cancellation",
-    "Artist page: the artist's video, or the Apple Music motion art of a top song, plays behind the photo instead of in a small square next to the name, with a chip naming the song; no more stretched YouTube clips, and a lighter fade over the header"
+    "Artist page: the artist's video, or the Apple Music motion art of a top song, plays behind the photo instead of in a small square next to the name, with a chip naming the song; no more stretched YouTube clips, and a lighter fade over the header",
+    "Queue: fix snackbar saying a song was removed from the playlist when swiping it out of the playback queue (#866)",
+    "Home: show YouTube Music shelves made of list rows (Quick picks) and podcast episode cards, which were dropped",
+    "Home: hide the live 'Listen together' stations in every language, and respect the Show speed dial setting",
+    "Spotify: resolve login failures and session expiration using Vivi Music's mobile user-agent WebView flow, resilient nuance caching with GitHub Gist API fallback, server-time offset fallback, and automatic anonymous token recovery (#854, #884)"
   ],
-  "contributors": []
+  "contributors": [
+    "PurveshShinde"
+  ]
 }
