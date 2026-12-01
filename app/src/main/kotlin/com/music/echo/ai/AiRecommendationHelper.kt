@@ -14,8 +14,10 @@ import echo.music.iad1tya.db.entities.Song
 import echo.music.iad1tya.db.entities.SongEntity
 import echo.music.iad1tya.utils.dataStore
 import echo.music.iad1tya.utils.get
+import java.io.IOException
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
@@ -130,16 +132,32 @@ object AiRecommendationHelper {
               .post(requestBody)
               .build()
 
-          val response = client.newCall(request).execute()
-          if (!response.isSuccessful) {
-            onLog?.invoke("AI Request failed: ${response.code}")
+          try {
+            val response = client.newCall(request).execute()
+            if (!response.isSuccessful) {
+              onLog?.invoke("AI Request failed: ${response.code}")
+              response.close()
+              return@withContext
+            }
+            val responseString = response.body?.string() ?: run {
+              response.close()
+              return@withContext
+            }
+            response.close()
+            val responseJson = JSONObject(responseString)
+            val choices = responseJson.optJSONArray("choices") ?: return@withContext
+            choices.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: "[]"
+          } catch (e: CancellationException) {
+            throw e
+          } catch (e: IOException) {
+            // UnknownHostException / SocketException / SSLException — DNS failure,
+            // no connectivity, dropped connection. Must not crash the app.
+            onLog?.invoke("Network error: ${e.message}")
+            return@withContext
+          } catch (e: Exception) {
+            onLog?.invoke("Network error: ${e.message}")
             return@withContext
           }
-
-          val responseString = response.body?.string() ?: return@withContext
-          val responseJson = JSONObject(responseString)
-          val choices = responseJson.optJSONArray("choices") ?: return@withContext
-          choices.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: "[]"
         }
 
       // Clean output just in case of markdown formatting
