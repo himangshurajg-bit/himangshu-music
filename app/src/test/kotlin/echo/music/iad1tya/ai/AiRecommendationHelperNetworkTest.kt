@@ -10,6 +10,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,7 +23,7 @@ class AiRecommendationHelperNetworkTest {
   private val request =
     Request.Builder()
       .url("https://openrouter.ai/api/v1/chat/completions")
-      .post("{}".toResponseBody("application/json".toMediaType()))
+      .post("{}".toRequestBody("application/json".toMediaType()))
       .build()
 
   private fun clientReturning(response: Response): OkHttpClient =
