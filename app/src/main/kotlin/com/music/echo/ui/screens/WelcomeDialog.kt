@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -33,10 +34,12 @@ import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import echo.music.iad1tya.BuildConfig
 import echo.music.iad1tya.R
+import echo.music.iad1tya.ui.utils.openUpiPayment
 
 @Composable
 fun WelcomeDialog(onDismissRequest: () -> Unit) {
   val uriHandler = LocalUriHandler.current
+  val context = LocalContext.current
 
   Dialog(
     onDismissRequest = onDismissRequest,
@@ -72,7 +75,7 @@ fun WelcomeDialog(onDismissRequest: () -> Unit) {
             title = "Support via UPI",
             subtitle = "himangshurajg@okicici",
             onClick = {
-              uriHandler.openUri(
+              context.openUpiPayment(
                 "upi://pay?pa=himangshurajg%40okicici&pn=Himangshu%20Raj%20Gogoi&tn=Support%20RajTune"
               )
             }
