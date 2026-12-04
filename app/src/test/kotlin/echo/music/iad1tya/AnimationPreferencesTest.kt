@@ -20,7 +20,7 @@ class AnimationPreferencesTest {
             PlayerBackgroundStyle.GRADIENT,
             effectivePlayerBackground(
                 PlayerBackgroundStyle.GLOW_ANIMATED,
-                animationsDisabled = true,
+                animationsDisabledFlag = true,
             ),
         )
     }
@@ -31,7 +31,7 @@ class AnimationPreferencesTest {
             PlayerBackgroundStyle.GLOW_ANIMATED,
             effectivePlayerBackground(
                 PlayerBackgroundStyle.GLOW_ANIMATED,
-                animationsDisabled = false,
+                animationsDisabledFlag = false,
             ),
         )
     }
@@ -42,7 +42,7 @@ class AnimationPreferencesTest {
             PlayerBackgroundStyle.BLUR,
             effectivePlayerBackground(
                 PlayerBackgroundStyle.BLUR,
-                animationsDisabled = true,
+                animationsDisabledFlag = true,
             ),
         )
     }
