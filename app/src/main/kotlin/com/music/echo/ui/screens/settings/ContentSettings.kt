@@ -69,6 +69,7 @@ import echo.music.iad1tya.constants.ContentLanguageKey
 import echo.music.iad1tya.constants.CountryCodeToName
 import echo.music.iad1tya.constants.EnableBetterLyricsKey
 import echo.music.iad1tya.constants.EnableBetterLyricsPortatoKey
+import echo.music.iad1tya.constants.ArchiveTuneLyricsEnabledKey
 import echo.music.iad1tya.constants.EnableBinimumLyricsKey
 import echo.music.iad1tya.constants.EnableLrcRedLyricsKey
 import echo.music.iad1tya.constants.EnableMegalobizLyricsKey
@@ -255,6 +256,8 @@ fun ContentSettings(
     rememberPreference(key = EnableMegalobizLyricsKey, defaultValue = true)
   val (enableBetterLyricsPortato, onEnableBetterLyricsPortatoChange) =
     rememberPreference(key = EnableBetterLyricsPortatoKey, defaultValue = true)
+  val (archiveTuneLyricsEnabled, onArchiveTuneLyricsEnabledChange) =
+    rememberPreference(key = ArchiveTuneLyricsEnabledKey, defaultValue = true)
   val (fetchFasterLyrics, onFetchFasterLyricsChange) =
     rememberPreference(key = FetchFasterLyricsKey, defaultValue = false)
 
@@ -1140,6 +1143,133 @@ fun ContentSettings(
             title = { Text(stringResource(R.string.lyrics_provider_priority)) },
             description = { Text(stringResource(R.string.lyrics_provider_priority_desc)) },
             onClick = { showProviderPriorityDialog = true },
+          ),
+        ),
+    )
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    Material3SettingsGroup(
+      scrollState = scrollState,
+      title = "ArchiveTune lyrics",
+      items =
+        listOf(
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == "ArchiveTune lyrics"),
+            icon = painterResource(R.drawable.lyrics),
+            title = { Text("ArchiveTune lyrics") },
+            description = {
+              Text("Master switch for Binimum, lrc.red, Megalobiz and BetterLyrics Portato")
+            },
+            trailingContent = {
+              Switch(
+                checked = archiveTuneLyricsEnabled,
+                onCheckedChange = onArchiveTuneLyricsEnabledChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id = if (archiveTuneLyricsEnabled) R.drawable.check else R.drawable.close,
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                  )
+                },
+              )
+            },
+            onClick = { onArchiveTuneLyricsEnabledChange(!archiveTuneLyricsEnabled) },
+          ),
+          Material3SettingsItem(
+            enabled = archiveTuneLyricsEnabled,
+            icon = painterResource(R.drawable.lyrics),
+            title = { Text("Binimum Lyrics") },
+            description = { Text("Enable Binimum Lyrics provider") },
+            trailingContent = {
+              Switch(
+                checked = enableBinimumLyrics,
+                onCheckedChange = onEnableBinimumLyricsChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id = if (enableBinimumLyrics) R.drawable.check else R.drawable.close,
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                  )
+                },
+              )
+            },
+            onClick = { onEnableBinimumLyricsChange(!enableBinimumLyrics) },
+          ),
+          Material3SettingsItem(
+            enabled = archiveTuneLyricsEnabled,
+            icon = painterResource(R.drawable.lyrics),
+            title = { Text("lrc.red") },
+            description = { Text("Enable lrc.red provider") },
+            trailingContent = {
+              Switch(
+                checked = enableLrcRedLyrics,
+                onCheckedChange = onEnableLrcRedLyricsChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id = if (enableLrcRedLyrics) R.drawable.check else R.drawable.close,
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                  )
+                },
+              )
+            },
+            onClick = { onEnableLrcRedLyricsChange(!enableLrcRedLyrics) },
+          ),
+          Material3SettingsItem(
+            enabled = archiveTuneLyricsEnabled,
+            icon = painterResource(R.drawable.lyrics),
+            title = { Text("Megalobiz") },
+            description = { Text("Enable Megalobiz provider") },
+            trailingContent = {
+              Switch(
+                checked = enableMegalobizLyrics,
+                onCheckedChange = onEnableMegalobizLyricsChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id = if (enableMegalobizLyrics) R.drawable.check else R.drawable.close,
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                  )
+                },
+              )
+            },
+            onClick = { onEnableMegalobizLyricsChange(!enableMegalobizLyrics) },
+          ),
+          Material3SettingsItem(
+            enabled = archiveTuneLyricsEnabled,
+            icon = painterResource(R.drawable.lyrics),
+            title = { Text("BetterLyrics Portato") },
+            description = { Text("Enable BetterLyrics Portato provider") },
+            trailingContent = {
+              Switch(
+                checked = enableBetterLyricsPortato,
+                onCheckedChange = onEnableBetterLyricsPortatoChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id = if (enableBetterLyricsPortato) R.drawable.check else R.drawable.close,
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                  )
+                },
+              )
+            },
+            onClick = { onEnableBetterLyricsPortatoChange(!enableBetterLyricsPortato) },
           ),
         ),
     )

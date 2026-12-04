@@ -8,5 +8,19 @@
 package echo.music.iad1tya
 
 import androidx.compose.runtime.compositionLocalOf
+import echo.music.iad1tya.constants.PlayerBackgroundStyle
 
 val LocalAnimationsDisabled = compositionLocalOf { false }
+
+fun animationsDisabled(animationsEnabled: Boolean): Boolean = !animationsEnabled
+
+fun effectivePlayerBackground(
+    playerBackground: PlayerBackgroundStyle,
+    animationsDisabledFlag: Boolean,
+): PlayerBackgroundStyle =
+    if (animationsDisabledFlag && playerBackground == PlayerBackgroundStyle.GLOW_ANIMATED) {
+        PlayerBackgroundStyle.GRADIENT
+    } else {
+        playerBackground
+    }
+

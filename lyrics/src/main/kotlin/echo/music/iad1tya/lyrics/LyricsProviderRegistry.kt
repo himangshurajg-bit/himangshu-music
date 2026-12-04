@@ -22,6 +22,23 @@ object LyricsProviderRegistry {
 
   val providerNames = providerMap.keys.toList()
 
+  val archiveTuneProviderNames: Set<String> =
+    setOf(
+      "BetterLyrics Portato",
+      "Binimum Lyrics",
+      "lrc.red",
+      "Megalobiz",
+    )
+
+  fun isArchiveTuneProvider(name: String): Boolean = name in archiveTuneProviderNames
+
+  fun isEffectivelyEnabled(
+    name: String,
+    masterEnabled: Boolean,
+    providerEnabled: Boolean,
+  ): Boolean =
+    if (isArchiveTuneProvider(name)) masterEnabled && providerEnabled else providerEnabled
+
   fun getProviderByName(name: String): LyricsProvider? = providerMap[name]
 
   fun orderedProviderNames(orderString: String): List<String> {

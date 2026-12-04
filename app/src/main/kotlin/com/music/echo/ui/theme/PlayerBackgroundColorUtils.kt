@@ -11,11 +11,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import android.graphics.Color as AndroidColor
+import echo.music.iad1tya.constants.PlayerBackgroundStyle
 
 object PlayerBackgroundColorUtils {
     private const val DEFAULT_MIN_BRIGHTNESS = 0.15f
     private const val DEFAULT_MAX_BRIGHTNESS = 0.58f
     private const val DEFAULT_MIN_SATURATION = 0.32f
+
+    fun resolveEffectiveBackgroundStyle(
+        preference: PlayerBackgroundStyle,
+        coloringEnabled: Boolean,
+    ): PlayerBackgroundStyle =
+        if (coloringEnabled) preference else PlayerBackgroundStyle.DEFAULT
 
     fun ensureComfortableColor(
         color: Color,
