@@ -14,6 +14,10 @@ object LyricsProviderRegistry {
       "Kugou" to KuGouLyricsProvider,
       "YouTubeSubtitle" to YouTubeSubtitleLyricsProvider,
       "YouTubeMusic" to YouTubeLyricsProvider,
+      "Binimum Lyrics" to BinimumLyricsProvider,
+      "lrc.red" to LrcRedLyricsProvider,
+      "Megalobiz" to MegalobizLyricsProvider,
+      "BetterLyrics Portato" to BetterLyricsPortatoProvider,
     )
 
   val providerNames = providerMap.keys.toList()
@@ -55,9 +59,13 @@ object LyricsProviderRegistry {
       "Paxsenix",
       "Unison",
       "BetterLyrics",
+      "BetterLyrics Portato",
+      "Binimum Lyrics",
+      "lrc.red",
       "SimpMusic",
       "LrcLib",
       "Kugou",
+      "Megalobiz",
       "YouTubeSubtitle",
       "YouTubeMusic",
     )
@@ -87,6 +95,10 @@ object LyricsProviderRegistry {
       "Kugou" -> "KuGou"
       "YouTubeSubtitle" -> "YouTube Subtitle"
       "YouTubeMusic" -> "YouTube Music"
+      "Binimum Lyrics" -> "Binimum Lyrics"
+      "lrc.red" -> "lrc.red"
+      "Megalobiz" -> "Megalobiz"
+      "BetterLyrics Portato" -> "BetterLyrics Portato"
       else -> name
     }
 }

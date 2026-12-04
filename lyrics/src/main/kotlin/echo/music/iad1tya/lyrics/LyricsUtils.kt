@@ -1280,6 +1280,20 @@ object LyricsUtils {
 
   fun hasSyncedLyrics(lyrics: String): Boolean = parseLyrics(lyrics).any { it.time > 0L }
 
+  fun isTtml(lyrics: String): Boolean {
+    val trimmed = lyrics.trim()
+    if (!trimmed.startsWith("<")) return false
+
+    return trimmed.contains("<tt", ignoreCase = true) ||
+      trimmed.contains("http://www.w3.org/ns/ttml", ignoreCase = true)
+  }
+
+  fun isLineSyncedLrc(lyrics: String): Boolean =
+    lyrics.lineSequence().any { line ->
+      val trimmedLine = line.trim()
+      LINE_REGEX.matches(trimmedLine) || RICH_SYNC_LINE_REGEX.matches(trimmedLine)
+    }
+
   fun parseLyrics(lyrics: String): List<LyricsEntry> {
 
     val unescapedLyrics =
