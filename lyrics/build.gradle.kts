@@ -24,6 +24,9 @@ dependencies {
   implementation(project(":youlyplus"))
   implementation(project(":betterlyrics"))
   implementation(project(":paxsenixlyrics"))
+  implementation(project(":binimum"))
+  implementation(project(":lrcred"))
+  implementation(project(":megalobiz"))
   implementation(project(":innertube"))
 
   implementation(libs.kuromoji.ipadic)

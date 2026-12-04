@@ -23,7 +23,11 @@ class LyricsProviderOrderTest {
         "Paxsenix",
         "Unison",
         "BetterLyrics",
+        "BetterLyrics Portato",
+        "Binimum Lyrics",
+        "lrc.red",
         "SimpMusic",
+        "Megalobiz",
         "YouTubeSubtitle",
         "YouTubeMusic",
       ),
@@ -41,12 +45,41 @@ class LyricsProviderOrderTest {
         "Paxsenix",
         "Unison",
         "BetterLyrics",
+        "BetterLyrics Portato",
+        "Binimum Lyrics",
+        "lrc.red",
         "SimpMusic",
         "Kugou",
+        "Megalobiz",
         "YouTubeSubtitle",
         "YouTubeMusic",
       ),
       order,
+    )
+  }
+
+  @Test
+  fun defaultProviderOrderIncludesPortedProviders() {
+    val order = LyricsProviderRegistry.getDefaultProviderOrder()
+    assertEquals(
+      listOf(
+        "BetterLyrics Portato",
+        "Binimum Lyrics",
+        "lrc.red",
+        "Megalobiz",
+      ),
+      order.filter { it in setOf("BetterLyrics Portato", "Binimum Lyrics", "lrc.red", "Megalobiz") },
+    )
+  }
+
+  @Test
+  fun registryKnowsPortedProviders() {
+    assertEquals("Binimum Lyrics", LyricsProviderRegistry.getProviderByName("Binimum Lyrics")?.name)
+    assertEquals("lrc.red", LyricsProviderRegistry.getProviderByName("lrc.red")?.name)
+    assertEquals("Megalobiz", LyricsProviderRegistry.getProviderByName("Megalobiz")?.name)
+    assertEquals(
+      "BetterLyrics Portato",
+      LyricsProviderRegistry.getProviderByName("BetterLyrics Portato")?.name,
     )
   }
 
