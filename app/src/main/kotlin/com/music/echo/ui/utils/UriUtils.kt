@@ -46,6 +46,30 @@ fun Context.safeOpenUri(url: String) {
   }
 }
 
+fun Context.openUpiPayment(url: String) {
+  if (url.isBlank()) return
+  try {
+    val intent =
+      Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+    if (intent.resolveActivity(packageManager) != null) {
+      startActivity(intent)
+    } else {
+      showNoUpiAppToast()
+    }
+  } catch (_: ActivityNotFoundException) {
+    showNoUpiAppToast()
+  } catch (_: Exception) {
+    showNoUpiAppToast()
+  }
+}
+
+private fun Context.showNoUpiAppToast() {
+  Toast.makeText(
+      this, getString(R.string.upi_app_not_found), Toast.LENGTH_LONG).show()
+}
+
 private fun Context.copyUrlToClipboardAndToast(url: String) {
   runCatching {
     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
