@@ -474,6 +474,216 @@
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity-alias>
 
+        <!-- ArchiveTune launcher icon choices (optional; RajTune default remains @mipmap/ic_launcher) -->
+        <activity-alias
+            android:name=".MainActivityArchiveTune"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_ic_launcher"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_ic_launcher_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneSakura"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_sakura_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_sakura_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneMarinKitagawa"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_marin_kitagawa_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_marin_kitagawa_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneFrostwaveJapaneseWinter"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_frostwave_japanese_winter_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_frostwave_japanese_winter_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneSuzume"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_suzume_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_suzume_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneSakuraRetro"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_sakura_retro_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_sakura_retro_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTunePixelart"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_pixelart_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_pixelart_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneKanadeTune"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_kanade_tune_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_kanade_tune_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneHatsuneMiku"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_hatsune_miku_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_hatsune_miku_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneKawaiitune"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_kawaiitune_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_kawaiitune_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneDepth"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_depth_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_depth_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneNeonVibes"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_neon_vibes_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_neon_vibes_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneAt6"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_at6_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_at6_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneMinecraft"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_minecraft_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_minecraft_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneRamadhan"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_ramadhan_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_ramadhan_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityArchiveTuneMinecraftSakura"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/archivetune_minecraft_sakura_icon"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/archivetune_minecraft_sakura_icon_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.FileProvider"

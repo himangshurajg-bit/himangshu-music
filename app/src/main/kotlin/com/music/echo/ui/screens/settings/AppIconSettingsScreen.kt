@@ -336,6 +336,102 @@ fun AppIconSettingsScreen(
           "A futuristic glowing neon glass icon",
           R.mipmap.ic_launcher_neon_glass
         ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE,
+          "ArchiveTune",
+          "ArchiveTune's original launcher icon",
+          R.mipmap.archivetune_ic_launcher
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_SAKURA,
+          "ArchiveTune Sakura",
+          "ArchiveTune community icon by morieeattonkatsu",
+          R.mipmap.archivetune_sakura_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_MARIN_KITAGAWA,
+          "ArchiveTune Marin Kitagawa",
+          "ArchiveTune community icon by raspweed",
+          R.mipmap.archivetune_marin_kitagawa_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_FROSTWAVE_JAPANESE_WINTER,
+          "ArchiveTune Frostwave - Japanese Winter",
+          "ArchiveTune community icon by Animesh",
+          R.mipmap.archivetune_frostwave_japanese_winter_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_SUZUME,
+          "ArchiveTune Suzume",
+          "ArchiveTune community icon by Animesh",
+          R.mipmap.archivetune_suzume_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_SAKURA_RETRO,
+          "ArchiveTune Sakura Retro",
+          "ArchiveTune community icon by morrieeattonkatsu",
+          R.mipmap.archivetune_sakura_retro_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_PIXELART,
+          "ArchiveTune pixelart",
+          "ArchiveTune community icon by BunglonMewing",
+          R.mipmap.archivetune_pixelart_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_KANADE_TUNE,
+          "ArchiveTune Kanade Tune",
+          "ArchiveTune community icon by BunglonMewing",
+          R.mipmap.archivetune_kanade_tune_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_HATSUNE_MIKU,
+          "ArchiveTune Hatsune Miku",
+          "ArchiveTune community icon by ValteMCPE",
+          R.mipmap.archivetune_hatsune_miku_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_KAWAII_TUNE,
+          "ArchiveTune Kawaiitune",
+          "ArchiveTune community icon by cognitiveshadows03",
+          R.mipmap.archivetune_kawaiitune_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_DEPTH,
+          "ArchiveTune Depth",
+          "ArchiveTune community icon by cognitiveshadows03",
+          R.mipmap.archivetune_depth_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_NEON_VIBES,
+          "ArchiveTune Neon Vibes",
+          "ArchiveTune community icon by ValteMCPE",
+          R.mipmap.archivetune_neon_vibes_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_AT6,
+          "ArchiveTune AT6",
+          "ArchiveTune community icon by DougAlvarenga",
+          R.mipmap.archivetune_at6_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_MINECRAFT,
+          "ArchiveTune Minecraft",
+          "ArchiveTune community icon by BunglonMewing",
+          R.mipmap.archivetune_minecraft_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_RAMADHAN,
+          "ArchiveTune Ramadhan",
+          "ArchiveTune community icon by BunglonMewing",
+          R.mipmap.archivetune_ramadhan_icon
+        ),
+        AppIconOption(
+          AppIconType.ARCHIVETUNE_MINECRAFT_SAKURA,
+          "ArchiveTune Minecraft Sakura",
+          "ArchiveTune community icon by Sucuboy_u",
+          R.mipmap.archivetune_minecraft_sakura_icon
+        ),
       ).sortedBy { it.title.lowercase() }
 
     Column(
