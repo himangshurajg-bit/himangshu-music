@@ -42,7 +42,23 @@ enum class AppIconType(val value: Int) {
   CLEF_RED_CIRCLE(43),
   ITACHI_RED_2(44),
   ANIME_MUSIC_BLUE(45),
-  HEADPHONES_NEON(46)
+  HEADPHONES_NEON(46),
+  ARCHIVETUNE(47),
+  ARCHIVETUNE_SAKURA(48),
+  ARCHIVETUNE_MARIN_KITAGAWA(49),
+  ARCHIVETUNE_FROSTWAVE_JAPANESE_WINTER(50),
+  ARCHIVETUNE_SUZUME(51),
+  ARCHIVETUNE_SAKURA_RETRO(52),
+  ARCHIVETUNE_PIXELART(53),
+  ARCHIVETUNE_KANADE_TUNE(54),
+  ARCHIVETUNE_HATSUNE_MIKU(55),
+  ARCHIVETUNE_KAWAII_TUNE(56),
+  ARCHIVETUNE_DEPTH(57),
+  ARCHIVETUNE_NEON_VIBES(58),
+  ARCHIVETUNE_AT6(59),
+  ARCHIVETUNE_MINECRAFT(60),
+  ARCHIVETUNE_RAMADHAN(61),
+  ARCHIVETUNE_MINECRAFT_SAKURA(62)
 }
 
 object IconUtils {
@@ -87,6 +103,22 @@ object IconUtils {
     val itachiRed2 = ComponentName(context, "echo.music.iad1tya.MainActivityItachiRed2")
     val animeMusicBlue = ComponentName(context, "echo.music.iad1tya.MainActivityAnimeMusicBlue")
     val headphonesNeon = ComponentName(context, "echo.music.iad1tya.MainActivityHeadphonesNeon")
+    val archiveTune = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTune")
+    val archiveTuneSakura = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneSakura")
+    val archiveTuneMarinKitagawa = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneMarinKitagawa")
+    val archiveTuneFrostwaveJapaneseWinter = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneFrostwaveJapaneseWinter")
+    val archiveTuneSuzume = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneSuzume")
+    val archiveTuneSakuraRetro = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneSakuraRetro")
+    val archiveTunePixelart = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTunePixelart")
+    val archiveTuneKanadeTune = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneKanadeTune")
+    val archiveTuneHatsuneMiku = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneHatsuneMiku")
+    val archiveTuneKawaiitune = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneKawaiitune")
+    val archiveTuneDepth = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneDepth")
+    val archiveTuneNeonVibes = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneNeonVibes")
+    val archiveTuneAt6 = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneAt6")
+    val archiveTuneMinecraft = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneMinecraft")
+    val archiveTuneRamadhan = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneRamadhan")
+    val archiveTuneMinecraftSakura = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneMinecraftSakura")
 
     pm.setComponentEnabledSetting(
       dynamic,
@@ -314,6 +346,102 @@ object IconUtils {
     pm.setComponentEnabledSetting(
       headphonesNeon,
       if (iconType == AppIconType.HEADPHONES_NEON) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTune,
+      if (iconType == AppIconType.ARCHIVETUNE) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneSakura,
+      if (iconType == AppIconType.ARCHIVETUNE_SAKURA) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneMarinKitagawa,
+      if (iconType == AppIconType.ARCHIVETUNE_MARIN_KITAGAWA) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneFrostwaveJapaneseWinter,
+      if (iconType == AppIconType.ARCHIVETUNE_FROSTWAVE_JAPANESE_WINTER) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneSuzume,
+      if (iconType == AppIconType.ARCHIVETUNE_SUZUME) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneSakuraRetro,
+      if (iconType == AppIconType.ARCHIVETUNE_SAKURA_RETRO) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTunePixelart,
+      if (iconType == AppIconType.ARCHIVETUNE_PIXELART) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneKanadeTune,
+      if (iconType == AppIconType.ARCHIVETUNE_KANADE_TUNE) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneHatsuneMiku,
+      if (iconType == AppIconType.ARCHIVETUNE_HATSUNE_MIKU) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneKawaiitune,
+      if (iconType == AppIconType.ARCHIVETUNE_KAWAII_TUNE) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneDepth,
+      if (iconType == AppIconType.ARCHIVETUNE_DEPTH) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneNeonVibes,
+      if (iconType == AppIconType.ARCHIVETUNE_NEON_VIBES) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneAt6,
+      if (iconType == AppIconType.ARCHIVETUNE_AT6) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneMinecraft,
+      if (iconType == AppIconType.ARCHIVETUNE_MINECRAFT) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneRamadhan,
+      if (iconType == AppIconType.ARCHIVETUNE_RAMADHAN) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      archiveTuneMinecraftSakura,
+      if (iconType == AppIconType.ARCHIVETUNE_MINECRAFT_SAKURA) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
       else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
       PackageManager.DONT_KILL_APP
     )
