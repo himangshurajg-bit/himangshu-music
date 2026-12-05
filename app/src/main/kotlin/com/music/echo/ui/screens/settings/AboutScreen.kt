@@ -187,6 +187,41 @@ fun AboutScreen(
       }
 
       item {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Text(
+            text = "Scan to pay",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          Image(
+            painter = painterResource(R.drawable.ic_upi_qr),
+            contentDescription = "UPI QR code for Himangshu Raj Gogoi",
+            modifier =
+              Modifier.fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .aspectRatio(0.72f)
+                .clip(RoundedCornerShape(16.dp)),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+          )
+          Text(
+            text = "Scan to pay with any UPI app",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Text(
+            text = "UPI ID: himangshurajg@okicici",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+
+      item {
         Material3SettingsGroup(
           title = "Support RajTune",
           items =
