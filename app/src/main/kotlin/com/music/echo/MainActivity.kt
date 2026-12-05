@@ -437,7 +437,11 @@ class MainActivity : ComponentActivity() {
         val currentDay = System.currentTimeMillis() / (1000 * 60 * 60 * 24)
         if (lastUpdate != currentDay) {
           dataStore.edit { it[LastAiRecommendationUpdateDayKey] = currentDay }
-          AiRecommendationHelper.generateRecommendations(this@MainActivity)
+          try {
+            AiRecommendationHelper.generateRecommendations(this@MainActivity)
+          } catch (e: Exception) {
+            Timber.w(e, "AI recommendations generation failed (network/DB); app continues")
+          }
         }
       }
 
@@ -470,7 +474,11 @@ class MainActivity : ComponentActivity() {
         val currentDay = System.currentTimeMillis() / (1000 * 60 * 60 * 24)
         if (lastUpdate != currentDay) {
           dataStore.edit { it[LastAiRecommendationUpdateDayKey] = currentDay }
-          AiRecommendationHelper.generateRecommendations(this@MainActivity)
+          try {
+            AiRecommendationHelper.generateRecommendations(this@MainActivity)
+          } catch (e: Exception) {
+            Timber.w(e, "AI recommendations generation failed (network/DB); app continues")
+          }
         }
       }
 

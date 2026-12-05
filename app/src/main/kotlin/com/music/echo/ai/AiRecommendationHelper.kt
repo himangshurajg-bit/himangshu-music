@@ -14,8 +14,10 @@ import echo.music.iad1tya.db.entities.Song
 import echo.music.iad1tya.db.entities.SongEntity
 import echo.music.iad1tya.utils.dataStore
 import echo.music.iad1tya.utils.get
+import java.io.IOException
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
@@ -36,6 +38,38 @@ object AiRecommendationHelper {
 
   private const val PLAYLIST_NAME = "From your taste by RajTune"
   private const val LEGACY_PLAYLIST_NAME = "From your taste by Himangshu Music"
+
+  internal suspend fun executeAiRequest(
+    httpClient: OkHttpClient,
+    request: Request,
+    onLog: suspend (String) -> Unit,
+  ): String? {
+    return try {
+      val response = httpClient.newCall(request).execute()
+      try {
+        if (!response.isSuccessful) {
+          onLog("AI Request failed: ${response.code}")
+          return null
+        }
+        val responseString = response.body?.string() ?: return null
+        val responseJson = JSONObject(responseString)
+        val choices = responseJson.optJSONArray("choices") ?: return null
+        choices.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: "[]"
+      } finally {
+        response.close()
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: IOException) {
+      // UnknownHostException / SocketException / SSLException - DNS failure,
+      // no connectivity, dropped connection. Must not crash the app.
+      onLog("Network error: ${e.message}")
+      null
+    } catch (e: Exception) {
+      onLog("Network error: ${e.message}")
+      null
+    }
+  }
 
   suspend fun generateRecommendations(context: Context, onLog: (suspend (String) -> Unit)? = null) =
     withContext(Dispatchers.IO) {
@@ -130,16 +164,8 @@ object AiRecommendationHelper {
               .post(requestBody)
               .build()
 
-          val response = client.newCall(request).execute()
-          if (!response.isSuccessful) {
-            onLog?.invoke("AI Request failed: ${response.code}")
-            return@withContext
-          }
-
-          val responseString = response.body?.string() ?: return@withContext
-          val responseJson = JSONObject(responseString)
-          val choices = responseJson.optJSONArray("choices") ?: return@withContext
-          choices.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: "[]"
+          executeAiRequest(client, request) { message -> onLog?.invoke(message) }
+            ?: return@withContext
         }
 
       // Clean output just in case of markdown formatting
