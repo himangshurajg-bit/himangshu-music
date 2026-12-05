@@ -13,6 +13,7 @@ import echo.music.iad1tya.lyrics.LyricsResult
 import echo.music.iad1tya.models.MediaMetadata
 import echo.music.iad1tya.utils.NetworkConnectivityObserver
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 @HiltViewModel
 class LyricsMenuViewModel
@@ -87,16 +87,31 @@ constructor(
     mediaMetadata: MediaMetadata,
     lyricsEntity: LyricsEntity?,
   ) {
-    database.query {
-      lyricsEntity?.let(::delete)
-      val lyricsWithProvider = runBlocking { lyricsHelper.getLyrics(mediaMetadata) }
-      upsert(
-        LyricsEntity(
-          mediaMetadata.id,
-          lyricsWithProvider.lyrics ?: "",
-          lyricsWithProvider.providerName,
-        ),
-      )
+    viewModelScope.launch(Dispatchers.IO) {
+      val lyricsWithProvider =
+        try {
+          lyricsHelper.getLyrics(mediaMetadata)
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          // Keep the stored lyrics when the refetch fails; deleting first
+          // would wipe good lyrics and store an error placeholder.
+          null
+        }
+      val freshLyrics = lyricsWithProvider?.lyrics
+      if (freshLyrics.isNullOrBlank() || freshLyrics == LyricsEntity.LYRICS_NOT_FOUND) {
+        return@launch
+      }
+      database.query {
+        lyricsEntity?.let(::delete)
+        upsert(
+          LyricsEntity(
+            mediaMetadata.id,
+            freshLyrics,
+            lyricsWithProvider!!.providerName,
+          ),
+        )
+      }
     }
   }
 }

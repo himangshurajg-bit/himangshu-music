@@ -12,6 +12,8 @@
     "Home: simpler layout ordered like YouTube Music: filters first with Surprise me, shortcuts, YouTube Music's top sections, then personal ones; lighter section titles and song rows; community playlists off by default and the featured carousel switchable in Content settings"
   ],
   "bug_fixes": [
+    "Lyrics: fix 'Refetch' wiping saved lyrics when the fetch fails or returns nothing usable. Fetching now happens off the database executor, keeps the stored lyrics on failure or when offline, and only replaces them when a provider returned real lyrics",
+    "Updater: close the HTTP connection on failed update checks (non-200 responses) instead of leaking the socket",
     "Stats: fix NullPointerException crash when opening Stats by making SongWithStats thumbnailUrl and play counts safely nullable, removing unsafe forced unwraps, and guarding date sequence boundaries (#646)",
     "Playback: fix custom addon (BitChord) queue repeating the first track audio when advancing, caused by stale trackedMediaItem metadata and loose title-only matching; resolve per-mediaId metadata with strict title+artist+duration match and addon-aware preload",
     "Android Auto: fix Home shelves rendering without artwork and shuffle-led shelves ('Casuale') browsing empty, by falling back to the first item thumbnail and mapping musicShuffleRenderer",

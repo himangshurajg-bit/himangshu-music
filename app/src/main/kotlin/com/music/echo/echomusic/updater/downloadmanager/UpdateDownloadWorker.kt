@@ -62,6 +62,7 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
             version,
             context.getString(R.string.server_error, connection.responseCode)
           )
+          connection.disconnect()
           if (connection.responseCode >= 500) {
             return@withContext Result.retry()
           }
