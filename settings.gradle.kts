@@ -22,6 +22,8 @@ include(
     ":innertube",
     ":paxsenixlyrics",
     ":binimum",
+    ":lastfm",
+    ":spotifycore",
     ":lrcred",
     ":megalobiz",
     ":kugou",
