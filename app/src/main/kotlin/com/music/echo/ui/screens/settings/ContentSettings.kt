@@ -69,7 +69,9 @@ import echo.music.iad1tya.constants.ContentLanguageKey
 import echo.music.iad1tya.constants.CountryCodeToName
 import echo.music.iad1tya.constants.EnableBetterLyricsKey
 import echo.music.iad1tya.constants.EnableBetterLyricsPortatoKey
+import echo.music.iad1tya.constants.ArchiveTuneLastFmEnabledKey
 import echo.music.iad1tya.constants.ArchiveTuneLyricsEnabledKey
+import echo.music.iad1tya.constants.ArchiveTuneSpotifyCoreEnabledKey
 import echo.music.iad1tya.constants.EnableBinimumLyricsKey
 import echo.music.iad1tya.constants.EnableLrcRedLyricsKey
 import echo.music.iad1tya.constants.EnableMegalobizLyricsKey
@@ -258,6 +260,10 @@ fun ContentSettings(
     rememberPreference(key = EnableBetterLyricsPortatoKey, defaultValue = true)
   val (archiveTuneLyricsEnabled, onArchiveTuneLyricsEnabledChange) =
     rememberPreference(key = ArchiveTuneLyricsEnabledKey, defaultValue = true)
+  val (archiveTuneLastFmEnabled, onArchiveTuneLastFmEnabledChange) =
+    rememberPreference(key = ArchiveTuneLastFmEnabledKey, defaultValue = true)
+  val (archiveTuneSpotifyCoreEnabled, onArchiveTuneSpotifyCoreEnabledChange) =
+    rememberPreference(key = ArchiveTuneSpotifyCoreEnabledKey, defaultValue = true)
   val (fetchFasterLyrics, onFetchFasterLyricsChange) =
     rememberPreference(key = FetchFasterLyricsKey, defaultValue = false)
 
@@ -1270,6 +1276,69 @@ fun ContentSettings(
               )
             },
             onClick = { onEnableBetterLyricsPortatoChange(!enableBetterLyricsPortato) },
+          ),
+        ),
+    )
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    Material3SettingsGroup(
+      scrollState = scrollState,
+      title = "ArchiveTune modules",
+      items =
+        listOf(
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == "ArchiveTune LastFM module"),
+            icon = painterResource(R.drawable.lyrics),
+            title = { Text("ArchiveTune LastFM module") },
+            description = {
+              Text("ArchiveTune :lastfm module (scrobbling, now playing, LibreFM/Last.fm auth)")
+            },
+            trailingContent = {
+              Switch(
+                checked = archiveTuneLastFmEnabled,
+                onCheckedChange = onArchiveTuneLastFmEnabledChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id = if (archiveTuneLastFmEnabled) R.drawable.check else R.drawable.close,
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                  )
+                },
+              )
+            },
+            onClick = { onArchiveTuneLastFmEnabledChange(!archiveTuneLastFmEnabled) },
+          ),
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == "ArchiveTune SpotifyCore module"),
+            icon = painterResource(R.drawable.lyrics),
+            title = { Text("ArchiveTune SpotifyCore module") },
+            description = {
+              Text("ArchiveTune :spotifycore module (Spotify search, library, playlists, recommendations)")
+            },
+            trailingContent = {
+              Switch(
+                checked = archiveTuneSpotifyCoreEnabled,
+                onCheckedChange = onArchiveTuneSpotifyCoreEnabledChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id =
+                          if (archiveTuneSpotifyCoreEnabled) R.drawable.check else R.drawable.close,
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                  )
+                },
+              )
+            },
+            onClick = {
+              onArchiveTuneSpotifyCoreEnabledChange(!archiveTuneSpotifyCoreEnabled)
+            },
           ),
         ),
     )

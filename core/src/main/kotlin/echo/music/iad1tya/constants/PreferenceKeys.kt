@@ -114,6 +114,8 @@ val EnableLrcRedLyricsKey = booleanPreferencesKey("enableLrcRedLyrics")
 val EnableMegalobizLyricsKey = booleanPreferencesKey("enableMegalobizLyrics")
 val EnableBetterLyricsPortatoKey = booleanPreferencesKey("enableBetterLyricsPortato")
 val ArchiveTuneLyricsEnabledKey = booleanPreferencesKey("archiveTuneLyricsEnabled")
+val ArchiveTuneLastFmEnabledKey = booleanPreferencesKey("archiveTuneLastFmEnabled")
+val ArchiveTuneSpotifyCoreEnabledKey = booleanPreferencesKey("archiveTuneSpotifyCoreEnabled")
 val AnimationsEnabledKey = booleanPreferencesKey("animationsEnabled")
 val PlayerBackgroundColoringEnabledKey =
     booleanPreferencesKey("playerBackgroundColoringEnabled")

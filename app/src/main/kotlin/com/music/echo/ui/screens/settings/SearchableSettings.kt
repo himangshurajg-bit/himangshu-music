@@ -880,6 +880,18 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/content",
     ),
     SearchableSetting(
+      "ArchiveTune LastFM module",
+      "ArchiveTune :lastfm module (scrobbling, now playing, LibreFM/Last.fm auth)",
+      "Content",
+      "settings/content",
+    ),
+    SearchableSetting(
+      "ArchiveTune SpotifyCore module",
+      "ArchiveTune :spotifycore module (Spotify search, library, playlists, recommendations)",
+      "Content",
+      "settings/content",
+    ),
+    SearchableSetting(
       "Animations",
       "Master switch for player glow animation and other animated effects",
       "Appearance",

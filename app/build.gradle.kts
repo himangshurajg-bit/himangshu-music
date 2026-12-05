@@ -346,6 +346,8 @@ dependencies {
   implementation(project(":echomusiccanvas"))
   implementation(project(":paxsenixlyrics"))
   implementation(project(":unison"))
+  implementation(project(":lastfm"))
+  implementation(project(":spotifycore"))
 
   implementation(libs.ktor.client.core)
   implementation(libs.retrofit)
