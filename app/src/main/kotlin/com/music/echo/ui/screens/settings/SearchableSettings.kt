@@ -874,6 +874,24 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/content",
     ),
     SearchableSetting(
+      "ArchiveTune lyrics",
+      "Master switch for Binimum, lrc.red, Megalobiz and BetterLyrics Portato",
+      "Content",
+      "settings/content",
+    ),
+    SearchableSetting(
+      "Animations",
+      "Master switch for player glow animation and other animated effects",
+      "Appearance",
+      "settings/appearance",
+    ),
+    SearchableSetting(
+      "Player background coloring",
+      "Turn off to always follow the theme instead of gradient or blur styles",
+      "Appearance",
+      "settings/appearance",
+    ),
+    SearchableSetting(
       stringResource(R.string.lyrics_romanization),
       stringResource(R.string.lyrics_romanization_desc),
       "Content",

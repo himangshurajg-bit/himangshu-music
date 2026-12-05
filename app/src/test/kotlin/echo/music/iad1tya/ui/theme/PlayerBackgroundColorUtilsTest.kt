@@ -30,6 +30,28 @@ class PlayerBackgroundColorUtilsTest {
     }
 
     @Test
+    fun resolveEffectiveBackgroundStyle_disabledFallsBackToDefault() {
+        assertEquals(
+            echo.music.iad1tya.constants.PlayerBackgroundStyle.DEFAULT,
+            PlayerBackgroundColorUtils.resolveEffectiveBackgroundStyle(
+                echo.music.iad1tya.constants.PlayerBackgroundStyle.BLUR,
+                coloringEnabled = false,
+            ),
+        )
+    }
+
+    @Test
+    fun resolveEffectiveBackgroundStyle_enabledKeepsPreference() {
+        assertEquals(
+            echo.music.iad1tya.constants.PlayerBackgroundStyle.GRADIENT,
+            PlayerBackgroundColorUtils.resolveEffectiveBackgroundStyle(
+                echo.music.iad1tya.constants.PlayerBackgroundStyle.GRADIENT,
+                coloringEnabled = true,
+            ),
+        )
+    }
+
+    @Test
     fun emptyColors_buildBlurGradientStops_returnsTransparent() {
         val stops = PlayerBackgroundColorUtils.buildBlurGradientStops(emptyList())
         assertEquals(2, stops.size)

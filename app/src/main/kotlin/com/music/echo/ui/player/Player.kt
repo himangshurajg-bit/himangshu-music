@@ -196,7 +196,10 @@ import echo.music.iad1tya.constants.HideStatusBarOnFullscreenKey
 import echo.music.iad1tya.constants.KeepScreenOn
 import echo.music.iad1tya.constants.MusicFlowEnabledKey
 import echo.music.iad1tya.constants.PlayerBackgroundStyle
+import echo.music.iad1tya.LocalAnimationsDisabled
+import echo.music.iad1tya.constants.PlayerBackgroundColoringEnabledKey
 import echo.music.iad1tya.constants.PlayerBackgroundStyleKey
+import echo.music.iad1tya.effectivePlayerBackground
 import echo.music.iad1tya.constants.PlayerButtonsStyle
 import echo.music.iad1tya.constants.PlayerButtonsStyleKey
 import echo.music.iad1tya.constants.PlayerHorizontalPadding
@@ -204,6 +207,7 @@ import echo.music.iad1tya.constants.QueuePeekHeight
 import echo.music.iad1tya.constants.ShowLyricsOnPlayerKey
 import echo.music.iad1tya.constants.SliderStyle
 import echo.music.iad1tya.constants.SliderStyleKey
+import echo.music.iad1tya.ui.theme.PlayerBackgroundColorUtils
 import echo.music.iad1tya.constants.SquigglySliderKey
 import echo.music.iad1tya.constants.SwipeLyricsKey
 import echo.music.iad1tya.constants.ThumbnailCornerRadius
@@ -348,7 +352,16 @@ fun BottomSheetPlayer(
       key = PlayerBackgroundStyleKey,
       defaultValue = PlayerBackgroundStyle.GRADIENT,
     )
-  val playerBackground = playerBackgroundPref
+  val playerBackgroundColoringEnabled by
+    rememberPreference(key = PlayerBackgroundColoringEnabledKey, defaultValue = true)
+  val playerBackground =
+    effectivePlayerBackground(
+      PlayerBackgroundColorUtils.resolveEffectiveBackgroundStyle(
+        playerBackgroundPref,
+        playerBackgroundColoringEnabled,
+      ),
+      LocalAnimationsDisabled.current,
+    )
   val playerButtonsStyle by
     rememberEnumPreference(key = PlayerButtonsStyleKey, defaultValue = PlayerButtonsStyle.DEFAULT)
 

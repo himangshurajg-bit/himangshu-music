@@ -92,6 +92,8 @@ import echo.music.iad1tya.constants.LyricsTextPositionKey
 import echo.music.iad1tya.constants.LyricsTextSizeKey
 import echo.music.iad1tya.constants.MiniPlayerBackgroundStyleKey
 import echo.music.iad1tya.constants.PlayerBackgroundStyle
+import echo.music.iad1tya.constants.AnimationsEnabledKey
+import echo.music.iad1tya.constants.PlayerBackgroundColoringEnabledKey
 import echo.music.iad1tya.constants.PlayerBackgroundStyleKey
 import echo.music.iad1tya.constants.PlayerButtonsStyle
 import echo.music.iad1tya.constants.PlayerButtonsStyleKey
@@ -233,6 +235,10 @@ fun AppearanceSettings(
     rememberPreference(CropAlbumArtKey, defaultValue = false)
   val (playerBackground, onPlayerBackgroundChange) =
     rememberEnumPreference(PlayerBackgroundStyleKey, defaultValue = PlayerBackgroundStyle.GRADIENT)
+  val (animationsEnabled, onAnimationsEnabledChange) =
+    rememberPreference(AnimationsEnabledKey, defaultValue = true)
+  val (playerBackgroundColoringEnabled, onPlayerBackgroundColoringEnabledChange) =
+    rememberPreference(PlayerBackgroundColoringEnabledKey, defaultValue = true)
   val (miniPlayerBackground, onMiniPlayerBackgroundChange) =
     rememberEnumPreference(
       MiniPlayerBackgroundStyleKey,
@@ -1661,6 +1667,70 @@ fun AppearanceSettings(
         },
       )
     }
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    Material3SettingsGroup(
+      scrollState = scrollState,
+      title = "ArchiveTune features",
+      items =
+        listOf(
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == "Animations"),
+            icon = painterResource(R.drawable.slow_motion_video),
+            title = { Text("Animations") },
+            description = {
+              Text("Master switch for player glow animation and other animated effects")
+            },
+            trailingContent = {
+              Switch(
+                checked = animationsEnabled,
+                onCheckedChange = onAnimationsEnabledChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id = if (animationsEnabled) R.drawable.check else R.drawable.close,
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                  )
+                },
+              )
+            },
+            onClick = { onAnimationsEnabledChange(!animationsEnabled) },
+          ),
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == "Player background coloring"),
+            icon = painterResource(R.drawable.gradient),
+            title = { Text("Player background coloring") },
+            description = {
+              Text("Turn off to always follow the theme instead of gradient or blur styles")
+            },
+            trailingContent = {
+              Switch(
+                checked = playerBackgroundColoringEnabled,
+                onCheckedChange = onPlayerBackgroundColoringEnabledChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id =
+                          if (playerBackgroundColoringEnabled) R.drawable.check
+                          else R.drawable.close,
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                  )
+                },
+              )
+            },
+            onClick = {
+              onPlayerBackgroundColoringEnabledChange(!playerBackgroundColoringEnabled)
+            },
+          ),
+        ),
+    )
 
     Spacer(modifier = Modifier.height(16.dp))
 
