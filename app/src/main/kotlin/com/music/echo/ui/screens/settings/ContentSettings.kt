@@ -68,6 +68,10 @@ import echo.music.iad1tya.constants.ContentCountryKey
 import echo.music.iad1tya.constants.ContentLanguageKey
 import echo.music.iad1tya.constants.CountryCodeToName
 import echo.music.iad1tya.constants.EnableBetterLyricsKey
+import echo.music.iad1tya.constants.EnableBetterLyricsPortatoKey
+import echo.music.iad1tya.constants.EnableBinimumLyricsKey
+import echo.music.iad1tya.constants.EnableLrcRedLyricsKey
+import echo.music.iad1tya.constants.EnableMegalobizLyricsKey
 import echo.music.iad1tya.constants.EnableCronetKey
 import echo.music.iad1tya.constants.EnableKugouKey
 import echo.music.iad1tya.constants.EnableLrcLibKey
@@ -243,6 +247,14 @@ fun ContentSettings(
     rememberPreference(key = EnableYouLyPlusKey, defaultValue = true)
   val (enablePaxsenix, onEnablePaxsenixChange) =
     rememberPreference(key = EnablePaxsenixKey, defaultValue = true)
+  val (enableBinimumLyrics, onEnableBinimumLyricsChange) =
+    rememberPreference(key = EnableBinimumLyricsKey, defaultValue = true)
+  val (enableLrcRedLyrics, onEnableLrcRedLyricsChange) =
+    rememberPreference(key = EnableLrcRedLyricsKey, defaultValue = true)
+  val (enableMegalobizLyrics, onEnableMegalobizLyricsChange) =
+    rememberPreference(key = EnableMegalobizLyricsKey, defaultValue = true)
+  val (enableBetterLyricsPortato, onEnableBetterLyricsPortatoChange) =
+    rememberPreference(key = EnableBetterLyricsPortatoKey, defaultValue = true)
   val (fetchFasterLyrics, onFetchFasterLyricsChange) =
     rememberPreference(key = FetchFasterLyricsKey, defaultValue = false)
 
@@ -445,7 +457,7 @@ fun ContentSettings(
     val defaultOrder = LyricsProviderRegistry.getDefaultProviderOrder()
 
     val userToggleable =
-      setOf("YouLyPlus", "Paxsenix", "BetterLyrics", "SimpMusic", "LrcLib", "Kugou")
+      setOf("YouLyPlus", "Paxsenix", "BetterLyrics", "BetterLyrics Portato", "Binimum Lyrics", "lrc.red", "Megalobiz", "SimpMusic", "LrcLib", "Kugou")
     val enabledProviders =
       setOfNotNull(
         "LrcLib".takeIf { enableLrclib },
@@ -454,6 +466,10 @@ fun ContentSettings(
         "SimpMusic".takeIf { enableSimpMusic },
         "YouLyPlus".takeIf { enableYouLyPlus },
         "Paxsenix".takeIf { enablePaxsenix },
+        "Binimum Lyrics".takeIf { enableBinimumLyrics },
+        "lrc.red".takeIf { enableLrcRedLyrics },
+        "Megalobiz".takeIf { enableMegalobizLyrics },
+        "BetterLyrics Portato".takeIf { enableBetterLyricsPortato },
       )
 
     val savedOrder = LyricsProviderRegistry.deserializeProviderOrder(lyricsProviderOrder)
