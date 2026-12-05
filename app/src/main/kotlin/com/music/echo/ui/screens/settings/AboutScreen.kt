@@ -45,6 +45,7 @@ import echo.music.iad1tya.ui.component.IconButton
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
 import echo.music.iad1tya.ui.utils.backToMain
+import echo.music.iad1tya.ui.utils.openUpiPayment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -186,6 +187,41 @@ fun AboutScreen(
       }
 
       item {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Text(
+            text = "Scan to pay",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          Image(
+            painter = painterResource(R.drawable.ic_upi_qr),
+            contentDescription = "UPI QR code for Himangshu Raj Gogoi",
+            modifier =
+              Modifier.fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .aspectRatio(0.72f)
+                .clip(RoundedCornerShape(16.dp)),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+          )
+          Text(
+            text = "Scan to pay with any UPI app",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Text(
+            text = "UPI ID: himangshurajg@okicici",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+
+      item {
         Material3SettingsGroup(
           title = "Support RajTune",
           items =
@@ -195,7 +231,7 @@ fun AboutScreen(
                 title = { Text("Support via UPI") },
                 description = { Text("himangshurajg@okicici") },
                 onClick = {
-                  uriHandler.openUri(
+                  context.openUpiPayment(
                     "upi://pay?pa=himangshurajg%40okicici&pn=Himangshu%20Raj%20Gogoi&tn=Support%20RajTune"
                   )
                 }
@@ -214,7 +250,7 @@ fun AboutScreen(
                 title = { Text("Icon change or addition · ₹50") },
                 description = { Text("Pay via UPI for a custom icon request") },
                 onClick = {
-                  uriHandler.openUri(
+                  context.openUpiPayment(
                     "upi://pay?pa=himangshurajg%40okicici&pn=Himangshu%20Raj%20Gogoi&am=50.00&cu=INR&tn=RajTune%20icon%20request"
                   )
                 }
@@ -224,7 +260,7 @@ fun AboutScreen(
                 title = { Text("UI theme or small change · ₹100") },
                 description = { Text("Pay via UPI for a theme or small change") },
                 onClick = {
-                  uriHandler.openUri(
+                  context.openUpiPayment(
                     "upi://pay?pa=himangshurajg%40okicici&pn=Himangshu%20Raj%20Gogoi&am=100.00&cu=INR&tn=RajTune%20UI%20change"
                   )
                 }
@@ -234,7 +270,7 @@ fun AboutScreen(
                 title = { Text("New feature · ₹150") },
                 description = { Text("Pay via UPI for a new feature request") },
                 onClick = {
-                  uriHandler.openUri(
+                  context.openUpiPayment(
                     "upi://pay?pa=himangshurajg%40okicici&pn=Himangshu%20Raj%20Gogoi&am=150.00&cu=INR&tn=RajTune%20feature%20request"
                   )
                 }
@@ -244,7 +280,7 @@ fun AboutScreen(
                 title = { Text("Advanced feature or customization · ₹300") },
                 description = { Text("Pay via UPI for advanced custom work") },
                 onClick = {
-                  uriHandler.openUri(
+                  context.openUpiPayment(
                     "upi://pay?pa=himangshurajg%40okicici&pn=Himangshu%20Raj%20Gogoi&am=300.00&cu=INR&tn=RajTune%20advanced%20request"
                   )
                 }
