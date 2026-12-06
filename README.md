@@ -306,7 +306,7 @@ The app offers an optional UPI support link in its About screen. The app does no
 
 ## Contributors
 
-This fork is maintained by Himangshu Raj Gogoi and retains required original-source credits and GPL-3.0 notices.
+This fork is maintained by [Himangshu Raj Gogoi](https://himangshurajg-bit.github.io/personal-portfolio/) ([Telegram @Himangshurajg](https://t.me/Himangshurajg)) and retains required original-source credits and GPL-3.0 notices.
 
 <!-- readme: contributors -start -->
 <table>

@@ -151,15 +151,27 @@ fun AboutScreen(
               horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
               contributors.forEach { contributor ->
-                coil3.compose.AsyncImage(
-                  model = contributor.avatarUrl,
-                  contentDescription = contributor.login,
-                  modifier =
-                    Modifier.size(48.dp).clip(CircleShape).clickable {
-                      uriHandler.openUri(contributor.htmlUrl)
-                    },
-                  contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                )
+                Column(
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  modifier = Modifier.width(64.dp)
+                ) {
+                  coil3.compose.AsyncImage(
+                    model = contributor.avatarUrl,
+                    contentDescription = contributor.login,
+                    modifier =
+                      Modifier.size(48.dp).clip(CircleShape).clickable {
+                        uriHandler.openUri(contributor.htmlUrl)
+                      },
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                  )
+                  Text(
+                    text = contributor.login,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
               }
             }
           }
@@ -174,7 +186,14 @@ fun AboutScreen(
               Material3SettingsItem(
                 icon = painterResource(R.drawable.website),
                 title = { Text("Himangshu Raj Gogoi") },
-                description = { Text("Maintainer of this RajTune fork") },
+                description = { Text("Maintainer · himangshurajg-bit.github.io/personal-portfolio") },
+                onClick = { uriHandler.openUri("https://himangshurajg-bit.github.io/personal-portfolio/") }
+              ),
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.telegram),
+                title = { Text("Telegram @Himangshurajg") },
+                description = { Text("Message the maintainer on Telegram") },
+                onClick = { uriHandler.openUri("https://t.me/Himangshurajg") }
               ),
               Material3SettingsItem(
                 icon = painterResource(R.drawable.chat_msg),

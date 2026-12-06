@@ -1978,7 +1978,8 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
     ),
 
     // About Screen - Social & Support Links
-    SearchableSetting("Website", "Visit the RajTune website", "About", "settings/about"),
+    SearchableSetting("Website", "Visit Himangshu's personal website", "About", "settings/about"),
+    SearchableSetting("Telegram", "Message Himangshu on Telegram @Himangshurajg", "About", "settings/about"),
     SearchableSetting("Instagram", "Follow RajTune on Instagram", "About", "settings/about"),
     SearchableSetting("X (Twitter)", "Follow RajTune on X", "About", "settings/about"),
     SearchableSetting("Buy Me a Coffee", "Support the developer", "About", "settings/about"),
