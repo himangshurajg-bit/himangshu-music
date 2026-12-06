@@ -282,10 +282,9 @@ fun MiniPlayer(
             0.dp
           },
         animationSpec =
-          tween(
-            durationMillis = 220,
-            delayMillis = if (isInlineWithNav) 25 else 0,
-            easing = androidx.compose.animation.core.FastOutSlowInEasing,
+          androidx.compose.animation.core.spring(
+            stiffness = 500f,
+            dampingRatio = 0.9f,
           ),
         label = "legacyMiniPlayerInlineStartPadding",
       )
@@ -437,10 +436,9 @@ private fun NewMiniPlayer(
           12.dp
         },
       animationSpec =
-        tween(
-          durationMillis = 220,
-          delayMillis = if (isInlineWithNav) 25 else 0,
-          easing = androidx.compose.animation.core.FastOutSlowInEasing,
+        androidx.compose.animation.core.spring(
+          stiffness = 500f,
+          dampingRatio = 0.9f,
         ),
       label = "miniPlayerInlineStartPadding",
     )
