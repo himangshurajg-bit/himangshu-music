@@ -205,12 +205,13 @@ jobs:
           # attribute and android:hasCode=false (no android:isSplit); the
           # base instead declares requiredSplitTypes="base__abi". Verified
           # against the real generated APK set.
-          base_xml=$("$BT/aapt2" dump xmltree dist/RajTune-base-gms-release.apk --file AndroidManifest.xml)
-          if echo "$base_xml" | grep -q 'split="config\.'; then
+          base_xml_file="/tmp/base-manifest.xml"
+          "$BT/aapt2" dump xmltree dist/RajTune-base-gms-release.apk --file AndroidManifest.xml > "$base_xml_file"
+          if grep -q 'split="config\.' "$base_xml_file"; then
             echo "Base APK carries split metadata; it is not a plain base"
             exit 1
           fi
-          echo "$base_xml" | grep -Eq 'android:requiredSplitTypes\(0x[0-9a-f]+\)="base__abi"' || { echo "Base APK is missing requiredSplitTypes=base__abi"; exit 1; }
+          grep -Eq 'android:requiredSplitTypes\(0x[0-9a-f]+\)="base__abi"' "$base_xml_file" || { echo "Base APK is missing requiredSplitTypes=base__abi"; exit 1; }
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             f="dist/RajTune-split-${abi}-gms-release.apk"
             underscored="${abi//-/_}"
@@ -219,9 +220,10 @@ jobs:
               echo "Split for $abi contains classes.dex; it is a standalone APK, not a config split"
               exit 1
             fi
-            xml=$("$BT/aapt2" dump xmltree "$f" --file AndroidManifest.xml)
-            echo "$xml" | grep -q "split=\"config.${underscored}\"" || { echo "Split for $abi lacks split=config.${underscored}"; exit 1; }
-            echo "$xml" | grep -Eq 'android:hasCode\(0x[0-9a-f]+\)=false' || { echo "Split for $abi declares code; it is not a config split"; exit 1; }
+            xml_file="/tmp/${abi}-manifest.xml"
+            "$BT/aapt2" dump xmltree "$f" --file AndroidManifest.xml > "$xml_file"
+            grep -q "split=\"config.${underscored}\"" "$xml_file" || { echo "Split for $abi lacks split=config.${underscored}"; exit 1; }
+            grep -Eq 'android:hasCode\(0x[0-9a-f]+\)=false' "$xml_file" || { echo "Split for $abi declares code; it is not a config split"; exit 1; }
           done
 
           # Every artifact must share the same package, versionCode and signing
