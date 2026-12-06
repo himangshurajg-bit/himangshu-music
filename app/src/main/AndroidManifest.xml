@@ -98,6 +98,12 @@
             android:name="org.apache.http.legacy"
             android:required="false" />
 
+        <!-- App implements WorkManager Configuration.Provider, so the default
+             WorkManagerInitializer must be removed from the merged manifest. -->
+        <provider
+            android:name="androidx.work.WorkManagerInitializer"
+            tools:node="remove" />
+
         <activity
             android:name=".ui.screens.CrashActivity"
             android:exported="false"
