@@ -158,36 +158,26 @@ jobs:
           echo "APK set contents:"
           find apkset -type f -printf '%P %s bytes\n' | sort
 
-          # bundletool puts the generated APKs under apkset/splits/, not at the
-          # archive root. The base is 'base-master[_N].apk' and each ABI config
-          # split is 'base-<abi>[_N].apk', where _N is the SDK packaging
-          # variant suffix. Pick the highest variant suffix so the base and all
-          # ABI splits come from the same bundletool variant.
-          mapfile -t masters < <(find apkset -maxdepth 2 -type f -name 'base-master*.apk' -print | sort -V)
-          if [[ "${#masters[@]}" -eq 0 ]]; then
-            echo "Missing base-master APK under apkset/splits"
+          # bundletool writes the APK set as toc.pb plus splits/*.apk, not at
+          # the archive root. splits/ holds one complete set per SDK
+          # variant: the no-suffix set (base-master.apk, base-<abi>.apk)
+          # targets the lowest supported API (minSdk 26) and installs on
+          # every supported device, while _2/_3 are size optimizations for
+          # newer API ranges only. Publish the no-suffix baseline set so a
+          # single side-loaded set covers the full API 26-36 range; never
+          # mix variants (base and splits must share the same variant).
+          base_apk="apkset/splits/base-master.apk"
+          if [[ ! -s "$base_apk" ]]; then
+            echo "Missing baseline base-master.apk in apkset/splits"
+            find apkset -type f -printf '%P %s bytes\n' | sort
             exit 1
           fi
-          base_apk="${masters[-1]}"
-          base_name="$(basename "$base_apk")"
-          base_suffix="${base_name#base-master}"
-          base_suffix="${base_suffix%.apk}"
           declare -A split_for_abi
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             underscored="${abi//-/_}"
-            split="apkset/splits/base-${underscored}${base_suffix}.apk"
+            split="apkset/splits/base-${underscored}.apk"
             if [[ ! -s "$split" ]]; then
-              # Fallback for bundletool naming variants: find the APK whose
-              # manifest carries this config split.
-              while IFS= read -r candidate; do
-                if "$BT/aapt2" dump xmltree "$candidate" AndroidManifest.xml | grep -q "android:split=\"config.${underscored}\""; then
-                  split="$candidate"
-                  break
-                fi
-              done < <(find apkset -maxdepth 2 -type f -name '*.apk' -print | sort -V)
-            fi
-            if [[ ! -s "$split" ]]; then
-              echo "Missing config split for $abi (expected $split)"
+              echo "Missing baseline config split for $abi ($split)"
               exit 1
             fi
             split_for_abi[$abi]="$split"
