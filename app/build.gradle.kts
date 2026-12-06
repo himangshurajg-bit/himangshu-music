@@ -18,6 +18,10 @@ plugins {
   alias(libs.plugins.protobufPlugin)
 }
 
+// Releases also build a plain universal APK for legacy updaters (see build-release-apk.yml);
+// "-PnoSplits" disables config splitting for that compatibility build only.
+val splitsDisabled = project.hasProperty("noSplits")
+
 val hasGoogleServicesConfig = file("google-services.json").exists()
 
 if (hasGoogleServicesConfig) {
@@ -44,8 +48,8 @@ android {
     applicationId = "com.himangshu.rajgogoi.music"
     minSdk = 26
     targetSdk = 36
-    versionCode = 191
-    versionName = "1.4.30"
+    versionCode = 192
+    versionName = "1.4.31"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables.useSupportLibrary = true
@@ -228,7 +232,24 @@ android {
       excludes += "META-INF/DEPENDENCIES"
     }
   }
+
+  // Split release: a base APK (code/resources/assets, no native libs) plus one
+  // config split per ABI holding that ABI's native libraries. Installing an
+  // update with PackageInstaller.MODE_INHERIT_EXISTING only needs the splits
+  // whose sha256 changed, so most users download dramatically less per update
+  // while every split keeps the same applicationId, version and release
+  // signature. The legacy single-APK flow is kept for older releases and is
+  // the fallback when a split install fails.
+  splits {
+    abi {
+      isEnable = !splitsDisabled
+      reset()
+      include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+      isUniversalApk = false
+    }
+  }
 }
+
 
 protobuf {
   protoc { artifact = "com.google.protobuf:protoc:${libs.versions.protobuf.get()}" }
