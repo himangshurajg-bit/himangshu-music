@@ -77,8 +77,7 @@ object SplitInstaller {
       var sessionId = -1
       try {
         val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setInstallFlags(PackageInstaller.FLAG_SESSION_FLAGS_INSTALL_INHERIT_EXISTING)
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_INHERIT_EXISTING)
         sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->
           for (file in files) {
