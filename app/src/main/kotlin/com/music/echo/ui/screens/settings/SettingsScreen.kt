@@ -9,7 +9,6 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
@@ -23,10 +22,8 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -39,14 +36,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
-import echo.music.iad1tya.LocalPlayerConnection
 import echo.music.iad1tya.R
 import echo.music.iad1tya.echomusic.updater.getUpdateAvailableState
 import echo.music.iad1tya.ui.component.IconButton
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
 import echo.music.iad1tya.ui.screens.Screens
-import echo.music.iad1tya.ui.screens.ambient.AmbientGlowBackground
 import echo.music.iad1tya.ui.utils.backToMain
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,9 +53,6 @@ fun SettingsScreen(
 ) {
   val uriHandler = LocalUriHandler.current
   val context = LocalContext.current
-  val playerConnection = LocalPlayerConnection.current
-  val mediaMetadata by
-    playerConnection?.mediaMetadata?.collectAsState() ?: remember { mutableStateOf(null) }
   val isAndroid12OrLater = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
   val isUpdateAvailable =
     getUpdateAvailableState(context) &&
@@ -94,13 +86,6 @@ fun SettingsScreen(
   val aboutDesc = stringResource(R.string.setting_desc_about)
 
   val scrollState = rememberScrollState()
-  AmbientGlowBackground(
-    mediaMetadata = mediaMetadata,
-    modifier = Modifier.fillMaxSize(),
-    intensity = 0.28f,
-    paletteColorCount = 3,
-  )
-
   Column(
     Modifier.windowInsetsPadding(
         LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal),
@@ -164,17 +149,33 @@ fun SettingsScreen(
       }
 
       if (
-        "himangshu connect".contains(searchLower) ||
+        "profiles".contains(searchLower) ||
+          "pin".contains(searchLower) ||
+          "lock".contains(searchLower)
+      ) {
+        add(
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == "Profiles & PIN Lock"),
+            icon = painterResource(R.drawable.person),
+            title = { Text("Profiles & PIN Lock") },
+            description = { Text("Switch listener profiles and protect with a 6-digit PIN") },
+            onClick = { navController.navigate("settings/profiles") },
+          ),
+        )
+      }
+
+      if (
+        "echo connect".contains(searchLower) ||
           "sync".contains(searchLower) ||
           "desktop".contains(searchLower)
       ) {
         add(
           Material3SettingsItem(
-            isHighlighted = (highlightKey == "Himangshu Connect"),
-            icon = painterResource(R.drawable.ic_himangshu_connect),
-            title = { Text("Himangshu Connect") },
+            isHighlighted = (highlightKey == "Echo Connect"),
+            icon = painterResource(R.drawable.ic_echo_connect),
+            title = { Text("Echo Connect") },
             description = { Text("Pair with Desktop, sync account, playlists & playback") },
-            onClick = { navController.navigate("settings/himangshu_connect") },
+            onClick = { navController.navigate("settings/echo_connect") },
           ),
         )
       }
@@ -472,7 +473,7 @@ fun SettingsScreen(
       Spacer(modifier = Modifier.height(16.dp))
 
       // Let's just create groups manually using itemsList which preserves order
-      val accountGroup = itemsList.take(3) // Account, Himangshu Connect, AI
+      val accountGroup = itemsList.take(3) // Account, Echo Connect, AI
       val listeningSummaryGroup = itemsList.drop(3).take(2) // Listening Summary, Echo Wrapped
       val playerGroup = itemsList.drop(5).take(4) // Appearance, Player, Music Flow, Listen Together
       val dataGroup = itemsList.drop(9).take(4) // Content, Privacy, Storage, Backup
@@ -522,10 +523,5 @@ fun SettingsScreen(
         Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
       }
     },
-    colors =
-      TopAppBarDefaults.topAppBarColors(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-      ),
   )
 }
