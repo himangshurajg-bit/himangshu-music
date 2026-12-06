@@ -198,13 +198,6 @@ import echo.music.iad1tya.playback.queues.ListQueue
 import echo.music.iad1tya.playback.queues.YouTubeQueue
 import echo.music.iad1tya.ui.component.*
 import echo.music.iad1tya.ui.component.AppFloatingNavBar
-import echo.music.iad1tya.ui.component.GlassIconAction
-import echo.music.iad1tya.ui.component.glass.GlassLevel
-import echo.music.iad1tya.ui.component.glass.glassSurface
-import echo.music.iad1tya.ui.component.glass.LocalSettingsGlass
-import echo.music.iad1tya.ui.component.glass.SettingsAmbientGlow
-import echo.music.iad1tya.ui.component.glass.liquidSheen
-import echo.music.iad1tya.ui.theme.rajGlass
 import echo.music.iad1tya.ui.component.GlassEffectConfig
 import echo.music.iad1tya.ui.component.LocalAppBackdrop
 import echo.music.iad1tya.ui.component.LocalGlassEffectConfig
@@ -276,7 +269,6 @@ class MainActivity : ComponentActivity() {
     const val ACTION_OUTPUT_SWITCHER = "echo.music.iad1tya.action.OUTPUT_SWITCHER"
     const val ACTION_SONG_OPTIONS = "echo.music.iad1tya.action.SONG_OPTIONS"
     const val ACTION_LYRICS = "echo.music.iad1tya.action.LYRICS"
-    const val ACTION_AOD_MODE = "echo.music.iad1tya.action.AOD_MODE"
     const val ACTION_MEDIA_OUTPUT = "com.android.settings.panel.action.MEDIA_OUTPUT"
     const val EXTRA_MEDIA_OUTPUT_PACKAGE_NAME = "com.android.settings.panel.extra.PACKAGE_NAME"
     const val EXTRA_AUTO_START_RECOGNITION = "auto_start_recognition"
@@ -291,13 +283,10 @@ class MainActivity : ComponentActivity() {
 
   @Inject
   lateinit var listenTogetherManager: echo.music.iad1tya.listentogether.ListenTogetherManager
-  private val activityNavController = ActivityNavControllerState()
+  private lateinit var navController: NavHostController
   private var pendingIntent: Intent? = null
 
   private var playerConnection by mutableStateOf<PlayerConnection?>(null)
-
-  /** True only between a successful [bindService] and its matching [unbindService]. */
-  private var isServiceBound = false
 
   /** Voice requests seen so far; only the latest one may start playback. */
   private var voiceRequestCount = 0
@@ -353,15 +342,11 @@ class MainActivity : ComponentActivity() {
       }
     }
 
-    isServiceBound =
-      bindService(Intent(this, MusicService::class.java), serviceConnection, BIND_AUTO_CREATE)
+    bindService(Intent(this, MusicService::class.java), serviceConnection, BIND_AUTO_CREATE)
   }
 
   override fun onStop() {
-    if (isServiceBound) {
-      unbindService(serviceConnection)
-      isServiceBound = false
-    }
+    unbindService(serviceConnection)
     super.onStop()
   }
 
@@ -379,12 +364,10 @@ class MainActivity : ComponentActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    val controller = activityNavController.currentOrNull()
-    if (controller != null) {
-      handleDeepLinkIntent(intent, controller)
-      handleRecognitionIntent(intent, controller)
-      handleAodModeIntent(intent, controller)
-      handleAssistantSearchIntent(intent, controller)
+    if (::navController.isInitialized) {
+      handleDeepLinkIntent(intent, navController)
+      handleRecognitionIntent(intent, navController)
+      handleAssistantSearchIntent(intent, navController)
     } else {
       pendingIntent = intent
     }
@@ -434,7 +417,7 @@ class MainActivity : ComponentActivity() {
     }
 
     if (java.io.File(filesDir, "clear_export_state").exists()) {
-      lifecycleScope.launch {
+      lifecycleScope.launch(Dispatchers.IO) {
         dataStore.edit { preferences ->
           preferences.remove(echo.music.iad1tya.constants.ExportingSongIdsKey)
           preferences.remove(echo.music.iad1tya.constants.ExportedSongIdsKey)
@@ -444,22 +427,7 @@ class MainActivity : ComponentActivity() {
       }
     }
 
-    lifecycleScope.launch {
-      val aiRecommendationsEnabled =
-        dataStore.data.map { it[AiRecommendationsKey] ?: false }.first()
-      if (aiRecommendationsEnabled) {
-        val lastUpdate = dataStore.data.map { it[LastAiRecommendationUpdateDayKey] ?: 0L }.first()
-        val currentDay = System.currentTimeMillis() / (1000 * 60 * 60 * 24)
-        if (lastUpdate != currentDay) {
-          dataStore.edit { it[LastAiRecommendationUpdateDayKey] = currentDay }
-          try {
-            AiRecommendationHelper.generateRecommendations(this@MainActivity)
-          } catch (e: Exception) {
-            Timber.w(e, "AI recommendations generation failed (network/DB); app continues")
-          }
-        }
-      }
-
+    lifecycleScope.launch(Dispatchers.IO) {
       dataStore.data
         .map {
           (try {
@@ -469,19 +437,21 @@ class MainActivity : ComponentActivity() {
           }) ?: false
         }
         .distinctUntilChanged()
-        .collectLatest {
-          if (it) {
-            window.setFlags(
-              WindowManager.LayoutParams.FLAG_SECURE,
-              WindowManager.LayoutParams.FLAG_SECURE,
-            )
-          } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        .collectLatest { secure ->
+          withContext(Dispatchers.Main) {
+            if (secure) {
+              window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE,
+              )
+            } else {
+              window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
           }
         }
     }
 
-    lifecycleScope.launch {
+    lifecycleScope.launch(Dispatchers.IO) {
       val aiRecommendationsEnabled =
         dataStore.data.map { it[AiRecommendationsKey] ?: false }.first()
       if (aiRecommendationsEnabled) {
@@ -489,11 +459,7 @@ class MainActivity : ComponentActivity() {
         val currentDay = System.currentTimeMillis() / (1000 * 60 * 60 * 24)
         if (lastUpdate != currentDay) {
           dataStore.edit { it[LastAiRecommendationUpdateDayKey] = currentDay }
-          try {
-            AiRecommendationHelper.generateRecommendations(this@MainActivity)
-          } catch (e: Exception) {
-            Timber.w(e, "AI recommendations generation failed (network/DB); app continues")
-          }
+          AiRecommendationHelper.generateRecommendations(this@MainActivity)
         }
       }
 
@@ -561,7 +527,6 @@ class MainActivity : ComponentActivity() {
       playerConnection?.isEffectivelyPlaying?.collectAsState(initial = false)
         ?: remember { mutableStateOf(false) }
     val enableHighRefreshRate by rememberPreference(EnableHighRefreshRateKey, defaultValue = true)
-    val animationsEnabled by rememberPreference(AnimationsEnabledKey, defaultValue = true)
     val context = LocalContext.current
     var showUpdateDialog by remember { androidx.compose.runtime.mutableStateOf(false) }
     var availableUpdateVersion by remember { androidx.compose.runtime.mutableStateOf("") }
@@ -574,12 +539,6 @@ class MainActivity : ComponentActivity() {
     }
     var availableUpdateDescription by remember {
       androidx.compose.runtime.mutableStateOf<String?>(null)
-    }
-    var availableUpdateVersionCode by remember {
-      androidx.compose.runtime.mutableStateOf(0L)
-    }
-    var availableUpdateForce by remember {
-      androidx.compose.runtime.mutableStateOf(false)
     }
     var whatsNewInfo by remember {
       androidx.compose.runtime.mutableStateOf<echo.music.iad1tya.echomusic.updater.WhatsNewInfo?>(
@@ -608,8 +567,7 @@ class MainActivity : ComponentActivity() {
         // Only mark the version seen once its changelog is actually shown (see
         // onDismiss below) — if the fetch fails here, retry on the next launch
         // instead of losing that version's release notes forever.
-        whatsNewInfo =
-          echo.music.iad1tya.echomusic.updater.fetchChangelogForVersion(context, currentVersion)
+        whatsNewInfo = echo.music.iad1tya.echomusic.updater.fetchChangelogForVersion(currentVersion)
       }
     }
 
@@ -617,13 +575,11 @@ class MainActivity : ComponentActivity() {
       val prefs = context.dataStore.data.first()
 
       if (getAutoUpdateCheckSetting(context)) {
-        echo.music.iad1tya.echomusic.updater.scheduleOtaChecks(context)
 
         delay(2000L)
         checkForUpdate(
           context = context,
-          manualCheck = false,
-          onSuccess = { latestVersion, isAvailable, changelog, _, _, description, _, _, _, _, _, versionCode, forceUpdate ->
+          onSuccess = { latestVersion, isAvailable, changelog, _, _, description, _, _ ->
             val currentVersion = BuildConfig.VERSION_NAME
             Log.d(
               "UpdateCheck",
@@ -635,20 +591,16 @@ class MainActivity : ComponentActivity() {
               availableUpdateVersion = latestVersion
               availableUpdateChangelog = changelog
               availableUpdateDescription = description
-              availableUpdateVersionCode = versionCode
-              availableUpdateForce = forceUpdate
               showUpdateDialog = true
             }
 
             if (isAvailable && getUpdateNotificationsSetting(context)) {
               Log.d("UpdateCheck", "Posting update notification for $latestVersion")
-              UpdateNotificationHelper.showUpdateNotification(context, latestVersion, versionCode)
+              UpdateNotificationHelper.showUpdateNotification(context, latestVersion)
             }
           },
-          onError = { message -> Log.e("UpdateCheck", "Startup check failed: $message") },
+          onError = { Log.e("UpdateCheck", "Startup check failed") },
         )
-      } else {
-        echo.music.iad1tya.echomusic.updater.cancelOtaChecks(context)
       }
     }
 
@@ -818,29 +770,7 @@ class MainActivity : ComponentActivity() {
           version = availableUpdateVersion,
           changelog = availableUpdateChangelog,
           description = availableUpdateDescription,
-          forceUpdate = availableUpdateForce,
-          onSkip = {
-            echo.music.iad1tya.echomusic.updater.saveSkippedVersion(
-              context,
-              availableUpdateVersion,
-              availableUpdateVersionCode,
-            )
-            showUpdateDialog = false
-          },
-          onDismiss = {
-            showUpdateDialog = false
-            if (!availableUpdateForce) {
-              echo.music.iad1tya.echomusic.updater.saveSnoozedOffer(
-                context,
-                availableUpdateVersion,
-                availableUpdateVersionCode,
-              )
-            }
-          },
-          onUpdate = {
-            showUpdateDialog = false
-            activityNavController.navigateToUpdate()
-          },
+          onDismiss = { showUpdateDialog = false },
         )
       } else {
         whatsNewInfo?.let { info ->
@@ -884,10 +814,6 @@ class MainActivity : ComponentActivity() {
         val bottomInsetDp = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
 
         val navController = rememberNavController()
-        DisposableEffect(navController) {
-          activityNavController.attach(navController)
-          onDispose { activityNavController.detach(navController) }
-        }
         val blockedArtists by
           dataStore.data
             .map { it[BlockedArtistsKey] ?: emptySet() }
@@ -1225,13 +1151,9 @@ class MainActivity : ComponentActivity() {
           if (activeIntent != null) {
             handleWidgetAction(activeIntent)
           }
-          if (activeIntent?.getBooleanExtra(echo.music.iad1tya.echomusic.UpdateNotificationHelper.EXTRA_OPEN_UPDATES, false) == true) {
-            navController.navigate("update") { launchSingleTop = true }
-            activeIntent.removeExtra(echo.music.iad1tya.echomusic.UpdateNotificationHelper.EXTRA_OPEN_UPDATES)
-          } else if (pendingIntent != null) {
+          if (pendingIntent != null) {
             handleDeepLinkIntent(pendingIntent!!, navController)
             handleRecognitionIntent(pendingIntent!!, navController)
-            handleAodModeIntent(pendingIntent!!, navController)
             handleAssistantSearchIntent(pendingIntent!!, navController)
             pendingIntent = null
           } else if (
@@ -1241,8 +1163,6 @@ class MainActivity : ComponentActivity() {
             handleDeepLinkIntent(intent, navController)
           } else if (intent != null && intent.action == ACTION_RECOGNITION) {
             handleRecognitionIntent(intent, navController)
-          } else if (intent != null && intent.action == ACTION_AOD_MODE) {
-            handleAodModeIntent(intent, navController)
           } else if (
             intent != null &&
               intent.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH
@@ -1255,17 +1175,12 @@ class MainActivity : ComponentActivity() {
           val listener =
             Consumer<Intent> { newIntent ->
               handleWidgetAction(newIntent)
-              if (newIntent.getBooleanExtra(echo.music.iad1tya.echomusic.UpdateNotificationHelper.EXTRA_OPEN_UPDATES, false)) {
-                navController.navigate("update") { launchSingleTop = true }
-                newIntent.removeExtra(echo.music.iad1tya.echomusic.UpdateNotificationHelper.EXTRA_OPEN_UPDATES)
-              } else if (
+              if (
                 newIntent.action == Intent.ACTION_VIEW || newIntent.action == Intent.ACTION_SEND
               ) {
                 handleDeepLinkIntent(newIntent, navController)
               } else if (newIntent.action == ACTION_RECOGNITION) {
                 handleRecognitionIntent(newIntent, navController)
-              } else if (newIntent.action == ACTION_AOD_MODE) {
-                handleAodModeIntent(newIntent, navController)
               } else if (
                 newIntent.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH
               ) {
@@ -1279,7 +1194,7 @@ class MainActivity : ComponentActivity() {
 
         val currentTitle =
           when (navBackStackEntry?.destination?.route) {
-            Screens.Home.route -> "RajTune"
+            Screens.Home.route -> "Echo Music"
             Screens.Search.route -> stringResource(R.string.search)
             Screens.Library.route -> stringResource(R.string.filter_library)
             Screens.ListenTogether.route -> stringResource(R.string.together)
@@ -1412,7 +1327,6 @@ class MainActivity : ComponentActivity() {
           LocalSyncUtils provides syncUtils,
           LocalListenTogetherManager provides listenTogetherManager,
           LocalExpandPlayer provides expandPlayer,
-          LocalAnimationsDisabled provides animationsDisabled(animationsEnabled),
         ) {
           Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -1423,11 +1337,6 @@ class MainActivity : ComponentActivity() {
                 exit = fadeOut(animationSpec = tween(durationMillis = 200)),
               ) {
                 Row {
-                  val headerGlass = rajGlass()
-                  // The header pane: a soft glass surface the title and icons sit on, rounded only at
-                  // the bottom so it reads as a floating pane. Everything that moves here follows the
-                  // scroll behaviour, so the motion is driven by the gesture and stops when it stops.
-                  val headerShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
                   TopAppBar(
                     title = {
                       Text(
@@ -1437,36 +1346,25 @@ class MainActivity : ComponentActivity() {
                             fontWeight = FontWeight.Bold,
                             fontSize = 24.sp,
                           ),
-                        // The title settles as the bar condenses: a touch smaller, a touch higher,
-                        // never enough to lose legibility on the fill.
-                        modifier =
-                          Modifier.graphicsLayer {
-                            val condensed = topAppBarScrollBehavior.state.collapsedFraction
-                            alpha = 1f - 0.12f * condensed
-                            translationY = -2.dp.toPx() * condensed
-                            val scale = 1f - 0.02f * condensed
-                            scaleX = scale
-                            scaleY = scale
-                          },
                       )
                     },
                     actions = {
                       if (showHistoryButton) {
-                        GlassIconAction(onClick = { navController.navigate("history") }) {
+                        IconButton(onClick = { navController.navigate("history") }) {
                           Icon(
                             painter = painterResource(R.drawable.music_history),
                             contentDescription = stringResource(R.string.history),
                           )
                         }
                       }
-                      GlassIconAction(onClick = { navController.navigate("stats") }) {
+                      IconButton(onClick = { navController.navigate("stats") }) {
                         Icon(
                           painter = painterResource(R.drawable.stats),
                           contentDescription = stringResource(R.string.stats),
                         )
                       }
                       if (listenTogetherInTopBar) {
-                        GlassIconAction(
+                        IconButton(
                           onClick = { navController.navigate("listen_together_from_topbar") },
                         ) {
                           Icon(
@@ -1544,8 +1442,8 @@ class MainActivity : ComponentActivity() {
                     scrollBehavior = topAppBarScrollBehavior,
                     colors =
                       TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
                         actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1553,28 +1451,13 @@ class MainActivity : ComponentActivity() {
                     windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top),
                     modifier =
                       Modifier.windowInsetsPadding(
-                          if (showRail) {
-                            WindowInsets(left = NavigationBarHeight)
-                              .add(cutoutInsets.only(WindowInsetsSides.Start))
-                          } else {
-                            cutoutInsets.only(WindowInsetsSides.Start + WindowInsetsSides.End)
-                          },
-                        )
-                        .glassSurface(
-                          level = GlassLevel.Card,
-                          shape = headerShape,
-                          carriesText = true,
-                          elevation = 10.dp,
-                        )
-                        // A sheen that tracks the scroll instead of looping: the highlight crosses
-                        // the pane as the feed moves under it, and holds still when the feed does.
-                        .liquidSheen(
-                          color = headerGlass.borderLight,
-                          progress = { topAppBarScrollBehavior.state.collapsedFraction },
-                          alpha = 0.14f,
-                          bandFraction = 1.25f,
-                          shape = headerShape,
-                        ),
+                        if (showRail) {
+                          WindowInsets(left = NavigationBarHeight)
+                            .add(cutoutInsets.only(WindowInsetsSides.Start))
+                        } else {
+                          cutoutInsets.only(WindowInsetsSides.Start + WindowInsetsSides.End)
+                        },
+                      ),
                   )
                 }
               }
@@ -1633,7 +1516,6 @@ class MainActivity : ComponentActivity() {
                     showLyricsRequested = showLyricsRequested,
                     onLyricsShown = { showLyricsRequested = false },
                     isInlineWithNav = isDefaultNavCollapsed,
-                    dockedInNavBar = hasDockedPlayerAccessory,
                   )
 
                   val navSlideDistance =
@@ -1803,7 +1685,6 @@ class MainActivity : ComponentActivity() {
                     showLyricsRequested = showLyricsRequested,
                     onLyricsShown = { showLyricsRequested = false },
                     isInlineWithNav = isDefaultNavCollapsed,
-                    dockedInNavBar = hasDockedPlayerAccessory,
                   )
                 }
 
@@ -1897,18 +1778,8 @@ class MainActivity : ComponentActivity() {
                 )
               }
               Box(Modifier.weight(1f)) {
-                // The whole settings section shares one live backdrop and one lit-tile setting: every
-                // route under "settings" gets the mixing wash behind it and the stronger rim on its
-                // tiles, and nothing outside settings does. The provider wraps the NavHost itself,
-                // because the NavHost's trailing lambda is a NavGraphBuilder scope, not a composable.
-                val onSettingsRoute = currentRoute?.startsWith("settings") == true
-                CompositionLocalProvider(LocalSettingsGlass provides onSettingsRoute) {
-                  Box(modifier = Modifier.fillMaxSize()) {
-                    if (onSettingsRoute) {
-                      SettingsAmbientGlow(modifier = Modifier.fillMaxSize())
-                    }
-                    NavHost(
-                      navController = navController,
+                NavHost(
+                  navController = navController,
                   startDestination =
                     when (tabOpenedFromShortcut ?: defaultOpenTab) {
                       NavigationTab.HOME -> Screens.Home
@@ -1984,7 +1855,17 @@ class MainActivity : ComponentActivity() {
                       } + fadeOut(tween(400, easing = EmphasizedEasing))
                   },
                   modifier =
-                    Modifier.layerBackdrop(appBackdrop)
+                    Modifier.then(
+                        if (
+                          glassEffectConfig.isEnabledFor(echo.music.iad1tya.ui.component.GlassComponent.NAV_BAR) ||
+                            glassEffectConfig.isEnabledFor(echo.music.iad1tya.ui.component.GlassComponent.MINI_PLAYER) ||
+                            glassEffectConfig.isEnabledFor(echo.music.iad1tya.ui.component.GlassComponent.PLAYER)
+                        ) {
+                          Modifier.layerBackdrop(appBackdrop)
+                        } else {
+                          Modifier
+                        },
+                      )
                       .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                 ) {
                   navigationBuilder(
@@ -1993,8 +1874,6 @@ class MainActivity : ComponentActivity() {
                     activity = this@MainActivity,
                     snackbarHostState = snackbarHostState,
                   )
-                }
-                  }
                 }
               }
             }
@@ -2026,7 +1905,7 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                 ) {
                   Text(
-                    "Enter the 6-digit Himangshu Connect code shown on ${pairReq.peer.name} to bind devices and sync.",
+                    "Enter the 6-digit Echo Connect code shown on ${pairReq.peer.name} to bind devices and sync.",
                   )
                   androidx.compose.material3.OutlinedTextField(
                     value = codeInput,
@@ -2358,14 +2237,6 @@ class MainActivity : ComponentActivity() {
     navController.navigate(if (autoStart) "recognition?autoStart=true" else "recognition") {
       launchSingleTop = true
     }
-  }
-
-  private fun handleAodModeIntent(
-    intent: Intent,
-    navController: NavHostController,
-  ) {
-    if (intent.action != ACTION_AOD_MODE) return
-    navController.navigate("aod_screen") { launchSingleTop = true }
   }
 
   private fun handleAssistantSearchIntent(
