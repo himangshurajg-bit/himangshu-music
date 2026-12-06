@@ -88,7 +88,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t apks <<<(find app/build/outputs/apk -type f -name '*.apk' -print)
+          mapfile -t apks < <(find app/build/outputs/apk -type f -name '*.apk' -print)
           if [[ "${#apks[@]}" -ne 1 ]]; then
             echo "Expected exactly one monolith APK; found ${#apks[@]}"
             printf '%s\n' "${apks[@]}"
@@ -121,7 +121,7 @@ jobs:
             -PnoSplits=true \
             :app:bundleUniversalGmsRelease
 
-          mapfile -t aabs <<<(find app/build/outputs/bundle -type f -name '*.aab' -print)
+          mapfile -t aabs < <(find app/build/outputs/bundle -type f -name '*.aab' -print)
           if [[ "${#aabs[@]}" -ne 1 ]]; then
             echo "Expected exactly one AAB; found ${#aabs[@]}"
             printf '%s\n' "${aabs[@]}"
@@ -153,6 +153,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set -x
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
 
           echo "APK set contents:"
@@ -314,7 +315,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t apks <<<(find app/build/outputs/apk -type f -name '*.apk' -print)
+          mapfile -t apks < <(find app/build/outputs/apk -type f -name '*.apk' -print)
           if [[ "${#apks[@]}" -ne 1 ]]; then
             echo "Expected exactly one debug APK; found ${#apks[@]}"
             printf '%s\n' "${apks[@]}"
