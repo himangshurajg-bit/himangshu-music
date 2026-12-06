@@ -18,6 +18,10 @@ plugins {
   alias(libs.plugins.protobufPlugin)
 }
 
+// Releases also build a plain universal APK for legacy updaters (see build-release-apk.yml);
+// "-PnoSplits" disables config splitting for that compatibility build only.
+val splitsDisabled = project.hasProperty("noSplits")
+
 val hasGoogleServicesConfig = file("google-services.json").exists()
 
 if (hasGoogleServicesConfig) {
@@ -44,8 +48,8 @@ android {
     applicationId = "com.himangshu.rajgogoi.music"
     minSdk = 26
     targetSdk = 36
-    versionCode = 191
-    versionName = "1.4.30"
+    versionCode = 192
+    versionName = "1.4.31"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables.useSupportLibrary = true
@@ -112,25 +116,26 @@ android {
       dimension = "abi"
       buildConfigField("String", "ARCHITECTURE", "\"universal\"")
     }
+    // NOTE: no ndk abiFilters here on purpose — AGP forbids ndk abiFilters
+    // together with ABI splits (see the splits block below). Per-ABI native
+    // separation now happens at packaging time via config splits, which carry
+    // the same signing key, so the flavors' BuildConfig values stay for any
+    // tooling that still selects these variants.
     create("arm64") {
       dimension = "abi"
       buildConfigField("String", "ARCHITECTURE", "\"arm64\"")
-      ndk { abiFilters.add("arm64-v8a") }
     }
     create("armeabi") {
       dimension = "abi"
       buildConfigField("String", "ARCHITECTURE", "\"armeabi\"")
-      ndk { abiFilters.add("armeabi-v7a") }
     }
     create("x86") {
       dimension = "abi"
       buildConfigField("String", "ARCHITECTURE", "\"x86\"")
-      ndk { abiFilters.add("x86") }
     }
     create("x86_64") {
       dimension = "abi"
       buildConfigField("String", "ARCHITECTURE", "\"x86_64\"")
-      ndk { abiFilters.add("x86_64") }
     }
   }
 
@@ -228,7 +233,24 @@ android {
       excludes += "META-INF/DEPENDENCIES"
     }
   }
+
+  // Split release: a base APK (code/resources/assets, no native libs) plus one
+  // config split per ABI holding that ABI's native libraries. Installing an
+  // update with PackageInstaller.MODE_INHERIT_EXISTING only needs the splits
+  // whose sha256 changed, so most users download dramatically less per update
+  // while every split keeps the same applicationId, version and release
+  // signature. The legacy single-APK flow is kept for older releases and is
+  // the fallback when a split install fails.
+  splits {
+    abi {
+      isEnable = !splitsDisabled
+      reset()
+      include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+      isUniversalApk = false
+    }
+  }
 }
+
 
 protobuf {
   protoc { artifact = "com.google.protobuf:protoc:${libs.versions.protobuf.get()}" }

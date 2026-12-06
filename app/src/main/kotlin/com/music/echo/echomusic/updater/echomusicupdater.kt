@@ -120,7 +120,10 @@ sealed class EchoUpdateStatus {
     val releaseDate: String,
     val description: String?,
     val imageUrl: String?,
-    val apkUrl: String?
+    // Legacy single-APK URL (also the fallback when a split update fails).
+    val apkUrl: String?,
+    val manifest: UpdateManifest? = null,
+    val splitSelection: List<ManifestSplitAsset> = emptyList()
   ) : EchoUpdateStatus()
 
   data class NoUpdate(val version: String) : EchoUpdateStatus()
@@ -141,6 +144,11 @@ fun UpdateScreen(navController: NavHostController) {
   var isDownloadComplete by remember { mutableStateOf(false) }
   var downloadedFile by remember { mutableStateOf<File?>(null) }
   var downloadedVersion by remember { mutableStateOf<String?>(null) }
+  var splitFiles by remember { mutableStateOf<List<File>?>(null) }
+  var splitDownloadedVersion by remember { mutableStateOf<String?>(null) }
+  var splitFailed by remember { mutableStateOf(false) }
+  var downloadBytes by remember { mutableStateOf(0L) }
+  var downloadTotalBytes by remember { mutableStateOf(0L) }
   val snackbarHostState = remember { SnackbarHostState() }
 
   val currentVersion = BuildConfig.VERSION_NAME
@@ -159,6 +167,8 @@ fun UpdateScreen(navController: NavHostController) {
         WorkInfo.State.RUNNING -> {
           isDownloading = true
           downloadProgress = workInfo.progress.getFloat("progress", 0f)
+          downloadBytes = workInfo.progress.getLong("bytes_downloaded", 0L)
+          downloadTotalBytes = workInfo.progress.getLong("total_bytes", 0L)
         }
         WorkInfo.State.SUCCEEDED -> {
           isDownloading = false
@@ -166,15 +176,30 @@ fun UpdateScreen(navController: NavHostController) {
           val filePath = workInfo.outputData.getString("file_path")
           downloadedFile = filePath?.let(::File)
           downloadedVersion = workInfo.outputData.getString("version")
+          val splitPaths = workInfo.outputData.getStringArray("file_paths")
+          if (splitPaths != null && splitPaths.isNotEmpty()) {
+            splitFiles = splitPaths.map(::File)
+            splitDownloadedVersion = workInfo.outputData.getString("version")
+          } else {
+            splitFiles = null
+            splitDownloadedVersion = null
+          }
         }
         WorkInfo.State.FAILED -> {
           isDownloading = false
           isDownloadComplete = false
+          if (workInfo.outputData.getString("split_error") != null) {
+            splitFailed = true
+            splitFiles = null
+            splitDownloadedVersion = null
+          }
           scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.download_failed)) }
         }
         WorkInfo.State.CANCELLED -> {
           isDownloading = false
           downloadProgress = 0f
+          downloadBytes = 0L
+          downloadTotalBytes = 0L
         }
         else -> {}
       }
@@ -183,15 +208,24 @@ fun UpdateScreen(navController: NavHostController) {
     onDispose { workLiveData.removeObserver(observer) }
   }
 
-  LaunchedEffect(status, downloadedFile, downloadedVersion) {
+  LaunchedEffect(status, downloadedFile, downloadedVersion, splitFiles, splitDownloadedVersion) {
     val file = downloadedFile
     if (file != null && !file.isFile) {
       downloadedFile = null
       downloadedVersion = null
       downloadProgress = 0f
     }
+    if (splitFiles != null && splitFiles?.any { !it.isFile } == true) {
+      splitFiles = null
+      splitDownloadedVersion = null
+    }
     val offeredVersion = (status as? EchoUpdateStatus.Available)?.version
-    isDownloadComplete = file?.isFile == true && downloadedVersion != null && downloadedVersion == offeredVersion
+    val legacyComplete =
+      file?.isFile == true && downloadedVersion != null && downloadedVersion == offeredVersion
+    val splitComplete =
+      splitFiles?.all { it.isFile } == true &&
+        splitDownloadedVersion != null && splitDownloadedVersion == offeredVersion
+    isDownloadComplete = legacyComplete || splitComplete
   }
 
   fun launchApkInstaller(file: File) {
@@ -211,15 +245,56 @@ fun UpdateScreen(navController: NavHostController) {
     }
   }
 
+  var pendingInstallAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
   val installPermissionLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.StartActivityForResult()
   ) {
-    val file = downloadedFile
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()) {
-      if (file != null && file.isFile) launchApkInstaller(file)
-      else scope.launch { snackbarHostState.showSnackbar("The downloaded update is no longer available. Download it again.") }
+      val action = pendingInstallAction
+      pendingInstallAction = null
+      if (action != null) {
+        action()
+      } else {
+        val file = downloadedFile
+        if (file != null && file.isFile) launchApkInstaller(file)
+        else scope.launch { snackbarHostState.showSnackbar("The downloaded update is no longer available. Download it again.") }
+      }
     } else {
       scope.launch { snackbarHostState.showSnackbar("Allow RajTune to install unknown apps, then tap Install again.") }
+    }
+  }
+
+  fun startInstall(onReady: () -> Unit) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+      !context.packageManager.canRequestPackageInstalls()
+    ) {
+      pendingInstallAction = onReady
+      val permissionIntent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+        .setData(Uri.parse("package:${context.packageName}"))
+      installPermissionLauncher.launch(permissionIntent)
+    } else {
+      onReady()
+    }
+  }
+
+  fun launchSplitInstaller(files: List<File>, version: String) {
+    if (files.any { !it.isFile }) {
+      splitFiles = null
+      splitDownloadedVersion = null
+      isDownloadComplete = false
+      scope.launch { snackbarHostState.showSnackbar("The downloaded update is no longer available. Download it again.") }
+      return
+    }
+    scope.launch {
+      if (SplitInstaller.installSplits(context, files, version) == SplitInstallOutcome.FAILED) {
+        splitFiles = null
+        splitDownloadedVersion = null
+        isDownloadComplete = false
+        splitFailed = true
+        snackbarHostState.showSnackbar("Split install failed. Update again to use the full download.")
+      }
+      // On STARTED the system install prompt is in charge.
     }
   }
 
@@ -228,7 +303,7 @@ fun UpdateScreen(navController: NavHostController) {
     scope.launch {
       checkForUpdate(
         context = context,
-        onSuccess = { tag, isAvailable, changelog, size, date, description, imageUrl, apkUrl ->
+        onSuccess = { tag, isAvailable, changelog, size, date, description, imageUrl, apkUrl, manifest, splitSelection ->
           saveLastCheckedTime(
             context,
             LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMMM yyyy, h:mm a"))
@@ -243,7 +318,9 @@ fun UpdateScreen(navController: NavHostController) {
                 releaseDate = date,
                 description = description,
                 imageUrl = imageUrl,
-                apkUrl = apkUrl
+                apkUrl = apkUrl,
+                manifest = manifest,
+                splitSelection = splitSelection
               )
             } else {
               EchoUpdateStatus.NoUpdate(tag)
@@ -344,29 +421,66 @@ fun UpdateScreen(navController: NavHostController) {
                   onClick = {
                     if (isDownloadComplete) {
                       val file = downloadedFile
-                      if (file == null || !file.exists()) {
-                        isDownloadComplete = false
-                        downloadedFile = null
-                        downloadProgress = 0f
-                        return@AnimatedActionButton
-                      }
-                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                        !context.packageManager.canRequestPackageInstalls()
-                      ) {
-                        val permissionIntent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
-                          .setData(Uri.parse("package:${context.packageName}"))
-                        installPermissionLauncher.launch(permissionIntent)
+                      val splitComplete = splitFiles?.all { it.isFile } == true &&
+                        splitDownloadedVersion == currentStatus.version
+                      if (file != null && file.isFile && !splitComplete) {
+                        startInstall { launchApkInstaller(file) }
                       } else {
-                        launchApkInstaller(file)
+                        val splitDownload = splitFiles
+                        if (splitDownload.isNullOrEmpty()) {
+                          isDownloadComplete = false
+                          downloadedFile = null
+                          downloadProgress = 0f
+                          return@AnimatedActionButton
+                        }
+                        startInstall { launchSplitInstaller(splitDownload, currentStatus.version) }
                       }
+                    } else if (currentStatus.manifest != null &&
+                      currentStatus.splitSelection.isNotEmpty() && !splitFailed
+                    ) {
+                      // Split update: download only the artifacts whose sha256
+                      // changed (plus this device's ABI split), then merge-install.
+                      val selection = currentStatus.splitSelection
+                      val constraints =
+                        Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+                      val downloadRequest =
+                        OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
+                          .setInputData(
+                            workDataOf(
+                              "split_urls" to selection.map { it.url }.toTypedArray(),
+                              "split_names" to selection.map { it.name }.toTypedArray(),
+                              "split_sha256" to selection.map { it.sha256 }.toTypedArray(),
+                              "split_sizes" to LongArray(selection.size) { selection[it].sizeBytes },
+                              "version" to currentStatus.version,
+                              "file_size" to currentStatus.size
+                            )
+                          )
+                          .setConstraints(constraints)
+                          .setBackoffCriteria(
+                            BackoffPolicy.EXPONENTIAL,
+                            10,
+                            java.util.concurrent.TimeUnit.SECONDS
+                          )
+                          .addTag("update_download")
+                          .build()
+                      WorkManager.getInstance(context)
+                        .enqueueUniqueWork(
+                          "update_download",
+                          ExistingWorkPolicy.REPLACE,
+                          downloadRequest
+                        )
+                      isDownloading = true
+                      downloadBytes = 0L
+                      downloadTotalBytes = 0L
                     } else {
+                      // Legacy single-APK flow — also the fallback after a failed
+                      // split update, and the only flow for older releases.
                       val urlToDownload =
                         currentStatus.apkUrl
                           ?: "https://github.com/himangshurajg-bit/himangshu-music/releases/download/${currentStatus.version}/RajTune-universal-gms-release.apk"
-
+                      splitFailed = false
                       val constraints =
                         Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-
                       val downloadRequest =
                         OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
                           .setInputData(
@@ -567,6 +681,16 @@ fun UpdateScreen(navController: NavHostController) {
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                       )
                     }
+                    if (downloadTotalBytes > 0) {
+                      Spacer(modifier = Modifier.height(8.dp))
+                      Text(
+                        text = "${formatMiB(downloadBytes)} / ${formatMiB(downloadTotalBytes)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                      )
+                    }
                     Spacer(modifier = Modifier.height(24.dp))
                   }
                 }
@@ -681,7 +805,9 @@ suspend fun checkForUpdate(
       date: String,
       description: String?,
       imageUrl: String?,
-      apkUrl: String?
+      apkUrl: String?,
+      manifest: UpdateManifest?,
+      splitSelection: List<ManifestSplitAsset>
     ) -> Unit,
   onError: (String) -> Unit,
 ) {
@@ -742,6 +868,73 @@ suspend fun checkForUpdate(
         val formattedReleaseDate = formatGitHubDate(publishedAt)
         val assets = targetRelease.getJSONArray("assets")
 
+        // Split releases also publish update-manifest.json. When one is present
+        // and parses, this build prefers it: only the artifacts whose sha256
+        // changed are downloaded, and the legacy universal APK (always shipped
+        // alongside) stays the fallback.
+        val manifestAsset = (0 until assets.length())
+          .map { assets.getJSONObject(it) }
+          .firstOrNull { it.optString("name").equals("update-manifest.json", ignoreCase = true) }
+        if (manifestAsset != null) {
+          val manifestUrl = manifestAsset.optString("browser_download_url").takeIf { url ->
+            runCatching {
+              URL(url).let {
+                it.protocol == "https" && it.host == "github.com" &&
+                  it.path.contains("/releases/download/")
+              }
+            }.getOrDefault(false)
+          }
+          if (!manifestUrl.isNullOrBlank()) {
+            try {
+              val manifestText = openTimedStream(manifestUrl).bufferedReader().use { it.readText() }
+              val manifest = parseUpdateManifest(manifestText)
+              val installed = collectInstalledSplitHashes(context)
+              val plan = manifest?.let {
+                planSplitUpdate(it, Build.SUPPORTED_ABIS.firstOrNull(), installed)
+              }
+              if (manifest != null && plan != null) {
+                val splitSizeMB = String.format(
+                  "%.1f",
+                  plan.sumOf { it.sizeBytes } / (1024.0 * 1024.0)
+                )
+                val legacyUrl = (0 until assets.length())
+                  .map { assets.getJSONObject(it) }
+                  .firstOrNull { asset ->
+                    val name = asset.optString("name").lowercase()
+                    name.endsWith(".apk") && !name.contains("debug") &&
+                      name.contains("universal") && name.contains("gms") && name.contains("release")
+                  }
+                  ?.optString("browser_download_url")
+                  ?.takeIf { url ->
+                    runCatching {
+                      URL(url).let {
+                        it.protocol == "https" && it.host == "github.com" &&
+                          it.path.contains("/releases/download/")
+                      }
+                    }.getOrDefault(false)
+                  }
+                withContext(Dispatchers.Main) {
+                  onSuccess(
+                    displayTag,
+                    true,
+                    changelogList,
+                    splitSizeMB,
+                    formattedReleaseDate,
+                    description,
+                    imageUrl,
+                    legacyUrl?.takeIf { it.isNotBlank() },
+                    manifest,
+                    plan
+                  )
+                }
+                return@withContext
+              }
+            } catch (e: Exception) {
+              Log.w("UpdateCheck", "Split manifest unavailable; trying the legacy APK", e)
+            }
+          }
+        }
+
         val compatibleAsset = (0 until assets.length())
           .map { assets.getJSONObject(it) }
           .firstOrNull { asset ->
@@ -766,7 +959,9 @@ suspend fun checkForUpdate(
               formattedReleaseDate,
               description,
               imageUrl,
-              apkDownloadUrl
+              apkDownloadUrl,
+              null,
+              emptyList()
             )
           }
           return@withContext
@@ -778,7 +973,7 @@ suspend fun checkForUpdate(
         if (isNewerVersion(tagVersion, currentVersion)) {
           onError("A newer release is available, but it does not include a compatible RajTune APK yet.")
         } else {
-          onSuccess(currentVersion, false, emptyList(), "", "", null, null, null)
+          onSuccess(currentVersion, false, emptyList(), "", "", null, null, null, null, emptyList())
         }
       }
     } catch (e: Exception) {
@@ -809,6 +1004,9 @@ data class WhatsNewInfo(
  * URLConnection defaults both connect and read timeouts to 0 (infinite) — opening a stream without
  * setting them can hang this Dispatchers.IO call indefinitely on a stalled request.
  */
+private fun formatMiB(bytes: Long): String =
+  if (bytes <= 0) "0.0 MiB" else String.format("%.1f MiB", bytes / (1024.0 * 1024.0))
+
 private fun openTimedStream(url: String): java.io.InputStream =
   (URL(url).openConnection() as java.net.URLConnection)
     .apply {

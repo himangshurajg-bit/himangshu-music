@@ -71,7 +71,38 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: printf '%s' "$KEYSTORE_BASE64" | base64 --decode > keystore.jks
-      - name: Build signed universal GMS release APK
+      - name: Build universal (monolith) release for legacy updaters
+        if: steps.signing.outputs.configured == 'true'
+        env:
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+        run: >-
+          ./gradlew --no-daemon --max-workers=2
+          -Pkotlin.compiler.execution.strategy=in-process
+          -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8'
+          -PnoSplits=true
+          :app:assembleUniversalGmsRelease
+      - name: Stage monolith APK
+        if: steps.signing.outputs.configured == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find app/build/outputs/apk -type f -name '*.apk' -print)
+          if [[ "${#apks[@]}" -ne 1 ]]; then
+            echo "Expected exactly one monolith APK; found ${#apks[@]}"
+            printf '%s\n' "${apks[@]}"
+            exit 1
+          fi
+          apk="${apks[0]}"
+          name='RajTune-universal-gms-release.apk'
+          mkdir -p dist
+          cp "$apk" "dist/$name"
+          test -s "dist/$name"
+          unzip -tqq "dist/$name"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner" verify --verbose --print-certs "dist/$name"
+          sha256sum "dist/$name"
+      - name: Build split release (base + per-ABI config splits)
         if: steps.signing.outputs.configured == 'true'
         env:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -82,6 +113,124 @@ jobs:
           -Pkotlin.compiler.execution.strategy=in-process
           -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8'
           :app:assembleUniversalGmsRelease
+      - name: Stage base + splits, verify signature, and generate update-manifest.json
+        if: steps.signing.outputs.configured == 'true'
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
+
+          mapfile -t apks < <(find app/build/outputs/apk -type f -name '*.apk' -print)
+          echo "Build outputs:"
+          printf '%s\n' "${apks[@]}"
+
+          base=""
+          declare -A split_for_abi
+          for apk in "${apks[@]}"; do
+            case "$apk" in
+              *-arm64-v8a.apk) split_for_abi["arm64-v8a"]="$apk" ;;
+              *-armeabi-v7a.apk) split_for_abi["armeabi-v7a"]="$apk" ;;
+              *-x86_64.apk) split_for_abi["x86_64"]="$apk" ;;
+              *-x86.apk) split_for_abi["x86"]="$apk" ;;
+              *) base="$apk" ;;
+            esac
+          done
+
+          if [[ -z "$base" ]]; then
+            echo "No base APK found among the build outputs"
+            exit 1
+          fi
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            if [[ -z "${split_for_abi[$abi]:-}" ]]; then
+              echo "Missing config split for $abi"
+              exit 1
+            fi
+          done
+
+          mkdir -p dist
+          cp "$base" dist/RajTune-base-gms-release.apk
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            cp "${split_for_abi[$abi]}" "dist/RajTune-split-${abi}-gms-release.apk"
+          done
+          ls -la dist/
+
+          # The base must hold the code; the native libraries must live in splits.
+          unzip -l dist/RajTune-base-gms-release.apk | grep -q "classes.dex" || { echo "Base APK has no classes.dex"; exit 1; }
+          if unzip -l dist/RajTune-base-gms-release.apk | grep -q "libonnxruntime.so"; then
+            echo "Base APK still contains native libraries; splits were not applied"
+            exit 1
+          fi
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            unzip -l "dist/RajTune-split-${abi}-gms-release.apk" | grep -q "lib/${abi}/libonnxruntime.so" \
+              || { echo "Split for $abi is missing its native library"; exit 1; }
+          done
+
+          # Every artifact must share the same package, versionCode and signing
+          # certificate — this is what lets PackageInstaller merge them, and
+          # what Android requires for updates to install at all.
+          PKG="com.himangshu.rajgogoi.music"
+          ref_cert=""
+          ref_version=""
+          for f in dist/*.apk; do
+            unzip -tqq "$f"
+            "$BT/apksigner" verify --verbose --print-certs "$f" >/tmp/apksigner.out 2>&1 \
+              || { echo "Signature verification failed for $f"; exit 1; }
+            cert=$(grep "Signer #1 certificate SHA-256 digest:" /tmp/apksigner.out | head -n1 | sed 's/.*digest: *//' | tr -d ' ')
+            if [[ -z "$cert" ]]; then
+              echo "Could not read signing certificate for $f"
+              exit 1
+            fi
+            badging=$("$BT/aapt2" dump badging "$f" | head -n1)
+            echo "$f"
+            echo "  cert=$cert"
+            echo "  $badging"
+            [[ "$badging" == *"$PKG"* ]] || { echo "Wrong package in $f"; exit 1; }
+            version=$(echo "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+            if [[ -z "$ref_cert" ]]; then
+              ref_cert="$cert"
+              ref_version="$version"
+            else
+              [[ "$cert" == "$ref_cert" ]] || { echo "Signing certificate mismatch in $f"; exit 1; }
+              [[ "$version" == "$ref_version" ]] || { echo "versionCode mismatch in $f"; exit 1; }
+            fi
+          done
+          echo "All artifacts share package $PKG, versionCode $ref_version and one signing certificate."
+
+          python3 - <<'PYMANIFEST'
+          import hashlib, json, os
+          from pathlib import Path
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ["RELEASE_TAG"]
+          dist = Path("dist")
+
+          def info(p):
+              data = p.read_bytes()
+              return {
+                  "name": p.name,
+                  "url": f"https://github.com/{repo}/releases/download/{tag}/{p.name}",
+                  "size": len(data),
+                  "sha256": hashlib.sha256(data).hexdigest(),
+              }
+
+          manifest = {
+              "kind": "split",
+              "version": tag,
+              "package": "com.himangshu.rajgogoi.music",
+              "versionCode": 192,  # keep in sync with app/build.gradle.kts
+              "base": info(dist / "RajTune-base-gms-release.apk"),
+              "splits": {
+                  abi: info(dist / f"RajTune-split-{abi}-gms-release.apk")
+                  for abi in ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"]
+              },
+              "fallbackApk": info(dist / "RajTune-universal-gms-release.apk"),
+          }
+          (dist / "update-manifest.json").write_text(json.dumps(manifest, indent=2))
+          print(json.dumps(manifest, indent=2))
+          PYMANIFEST
+          sha256sum dist/*
       - name: Build debug preview only when no release key is configured
         if: steps.signing.outputs.configured != 'true'
         run: |
@@ -93,48 +242,37 @@ jobs:
           ./gradlew --no-daemon --max-workers=2 \
             -Pkotlin.compiler.execution.strategy=in-process \
             -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' \
+            -PnoSplits=true \
             :app:assembleUniversalGmsDebug
-      - name: Verify and stage APK
-        id: apk
+      - name: Verify and stage debug preview
+        if: steps.signing.outputs.configured != 'true'
         shell: bash
         run: |
           set -euo pipefail
           mapfile -t apks < <(find app/build/outputs/apk -type f -name '*.apk' -print)
-          if [[ "${{ steps.signing.outputs.configured }}" == "true" ]]; then
-            name='RajTune-universal-gms-release.apk'
-            expected_build_type='release'
-          else
-            name='RajTune-universal-gms-debug.apk'
-            expected_build_type='debug'
-          fi
           if [[ "${#apks[@]}" -ne 1 ]]; then
-            echo "Expected exactly one APK from the $expected_build_type variant; found ${#apks[@]}"
+            echo "Expected exactly one debug APK; found ${#apks[@]}"
             printf '%s\n' "${apks[@]}"
             exit 1
           fi
           apk="${apks[0]}"
+          name='RajTune-universal-gms-debug.apk'
           mkdir -p dist
           cp "$apk" "dist/$name"
           test -s "dist/$name"
           unzip -tqq "dist/$name"
-          if [[ "${{ steps.signing.outputs.configured }}" == "true" ]]; then
-            "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner" verify --verbose --print-certs "dist/$name"
-          fi
           sha256sum "dist/$name"
-          echo "path=dist/$name" >> "$GITHUB_OUTPUT"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
       - name: Keep APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: RajTune-APK
-          path: ${{ steps.apk.outputs.path }}
+          path: dist
           if-no-files-found: error
-      - name: Publish signed release APK
+      - name: Publish split release
         if: steps.signing.outputs.configured == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
-          APK_PATH: ${{ steps.apk.outputs.path }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^[A-Za-z0-9._-]+$ ]]
@@ -143,7 +281,14 @@ jobs:
             echo "Missing release notes: $notes_file"
             exit 1
           fi
-          gh release create "$RELEASE_TAG" "$APK_PATH" \
+          gh release create "$RELEASE_TAG" \
+            dist/RajTune-universal-gms-release.apk \
+            dist/RajTune-base-gms-release.apk \
+            dist/RajTune-split-arm64-v8a-gms-release.apk \
+            dist/RajTune-split-armeabi-v7a-gms-release.apk \
+            dist/RajTune-split-x86_64-gms-release.apk \
+            dist/RajTune-split-x86-gms-release.apk \
+            dist/update-manifest.json \
             --title "RajTune $RELEASE_TAG" \
             --notes-file "$notes_file"
       - name: Explain why no release was published

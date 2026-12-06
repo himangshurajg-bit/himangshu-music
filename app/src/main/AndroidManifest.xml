@@ -772,6 +772,11 @@
             android:name=".listentogether.ListenTogetherActionReceiver"
             android:exported="false" />
 
+        <!-- Result of a PackageInstaller split-update commit -->
+        <receiver
+            android:name=".echomusic.updater.UpdateSplitInstallReceiver"
+            android:exported="false" />
+
         <receiver
             android:name="androidx.media3.session.MediaButtonReceiver"
             android:exported="true">

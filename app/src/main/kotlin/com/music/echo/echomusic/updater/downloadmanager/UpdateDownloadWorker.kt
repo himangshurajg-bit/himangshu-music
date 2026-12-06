@@ -9,6 +9,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import echo.music.iad1tya.R
+import echo.music.iad1tya.echomusic.updater.sha256Hex
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -44,6 +45,17 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
           }
         setForeground(foregroundInfo)
       } catch (e: Exception) {}
+
+      val splitUrls = inputData.getStringArray("split_urls")
+      if (splitUrls != null && splitUrls.isNotEmpty()) {
+        return@withContext downloadSplits(
+          version = version,
+          urls = splitUrls,
+          names = inputData.getStringArray("split_names"),
+          expectedSha256 = inputData.getStringArray("split_sha256"),
+          expectedSizes = inputData.getLongArray("split_sizes")
+        )
+      }
 
       var partialDownload: File? = null
       try {
@@ -202,4 +214,141 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
         Result.failure()
       }
     }
+
+  /**
+   * Downloads every selected split artifact, verifies each file's size and
+   * sha256 against the manifest, and succeeds with their paths. Any failure
+   * deletes every downloaded file so the UI falls back to a fresh attempt
+   * (and then to the legacy full-APK flow).
+   */
+  private suspend fun downloadSplits(
+    version: String,
+    urls: Array<String>,
+    names: Array<String>?,
+    expectedSha256: Array<String>?,
+    expectedSizes: LongArray?
+  ): Result {
+    val downloaded = mutableListOf<File>()
+    try {
+      val externalDownloadsDir =
+        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+          ?: throw IOException("App storage is unavailable")
+      val downloadDir = File(externalDownloadsDir, "echo_updates")
+      if (!downloadDir.exists() && !downloadDir.mkdirs()) {
+        return Result.failure()
+      }
+      val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+      val totalPlanned = expectedSizes?.takeIf { it.size == urls.size }?.sum() ?: 0L
+      var bytesSoFar = 0L
+
+      for (i in urls.indices) {
+        val rawName = names?.getOrNull(i)?.takeIf { it.isNotBlank() } ?: "split-$i.apk"
+        val safeName = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val target = File(downloadDir, "update-$safeVersion-$safeName")
+
+        val url = URL(urls[i])
+        if (url.protocol != "https" || url.host !in setOf("github.com", "nightly.link")) {
+          downloaded.forEach { it.delete() }
+          target.delete()
+          return Result.failure(workDataOf("split_error" to "INVALID_URL", "version" to version))
+        }
+        val connection = url.openConnection() as HttpURLConnection
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 15000
+        connection.readTimeout = 30000
+        connection.connect()
+        if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+          val code = connection.responseCode
+          connection.disconnect()
+          downloaded.forEach { it.delete() }
+          target.delete()
+          if (code >= 500) return Result.retry()
+          return Result.failure(workDataOf("split_error" to "HTTP_$code", "version" to version))
+        }
+        val buffer = ByteArray(64 * 1024)
+        connection.inputStream.use { inputStream ->
+          FileOutputStream(target, false).use { outputStream ->
+            while (true) {
+              val bytesRead = inputStream.read(buffer)
+              if (bytesRead == -1) break
+              if (isStopped) {
+                outputStream.close()
+                connection.disconnect()
+                downloaded.forEach { it.delete() }
+                target.delete()
+                return Result.retry()
+              }
+              outputStream.write(buffer, 0, bytesRead)
+              bytesSoFar += bytesRead
+              if (totalPlanned > 0) {
+                val progress = (bytesSoFar.toFloat() / totalPlanned.toFloat()).coerceIn(0f, 1f)
+                setProgress(
+                  workDataOf(
+                    "progress" to progress,
+                    "bytes_downloaded" to bytesSoFar,
+                    "total_bytes" to totalPlanned
+                  )
+                )
+              }
+            }
+            outputStream.flush()
+          }
+        }
+        connection.disconnect()
+
+        val expectedSize = expectedSizes?.getOrNull(i) ?: 0L
+        if (target.length() == 0L || (expectedSize > 0 && target.length() != expectedSize)) {
+          downloaded.forEach { it.delete() }
+          target.delete()
+          return Result.failure(workDataOf("split_error" to "SIZE_MISMATCH", "version" to version))
+        }
+        val expectedHash = expectedSha256?.getOrNull(i)?.takeIf { it.isNotBlank() }
+        if (expectedHash != null) {
+          val actual = sha256Hex(target)
+          if (!actual.equals(expectedHash, ignoreCase = true)) {
+            downloaded.forEach { it.delete() }
+            target.delete()
+            DownloadNotificationManager.showDownloadFailed(
+              version,
+              "Integrity check failed for $rawName"
+            )
+            return Result.failure(workDataOf("split_error" to "HASH_MISMATCH", "version" to version))
+          }
+        }
+        downloaded += target
+      }
+
+      val isAnyValidApk = downloaded.isNotEmpty() &&
+        downloaded.all { candidate ->
+          runCatching { ZipFile(candidate).use { zip -> zip.getEntry("AndroidManifest.xml") != null } }
+            .getOrDefault(false)
+        }
+      if (!isAnyValidApk) {
+        downloaded.forEach { it.delete() }
+        DownloadNotificationManager.showDownloadFailed(version, "The downloaded files are not valid APKs")
+        return Result.failure(workDataOf("split_error" to "INVALID_APK", "version" to version))
+      }
+
+      return Result.success(
+        workDataOf(
+          "file_paths" to downloaded.map { it.absolutePath }.toTypedArray(),
+          "version" to version
+        )
+      )
+    } catch (e: IOException) {
+      downloaded.forEach { it.delete() }
+      DownloadNotificationManager.showDownloadFailed(
+        version,
+        e.message ?: context.getString(R.string.download_failed)
+      )
+      return Result.failure(workDataOf("split_error" to "IO", "version" to version))
+    } catch (e: Exception) {
+      downloaded.forEach { it.delete() }
+      DownloadNotificationManager.showDownloadFailed(
+        version,
+        e.message ?: context.getString(R.string.download_failed)
+      )
+      return Result.failure(workDataOf("split_error" to "ERROR", "version" to version))
+    }
+  }
 }
