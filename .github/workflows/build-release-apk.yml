@@ -265,7 +265,7 @@ jobs:
           echo "All artifacts share package $PKG, versionCode $ref_version and one signing certificate."
 
           python3 - <<'PYMANIFEST'
-          import hashlib, json, os
+          import hashlib, json, os, re
           from pathlib import Path
 
           repo = os.environ["GITHUB_REPOSITORY"]
@@ -285,7 +285,7 @@ jobs:
               "kind": "split",
               "version": tag,
               "package": "com.himangshu.rajgogoi.music",
-              "versionCode": 192,  # keep in sync with app/build.gradle.kts
+              "versionCode": int(re.search(r"versionCode\s*=\s*(\d+)", Path("app/build.gradle.kts").read_text()).group(1)),
               "base": info(dist / "RajTune-base-gms-release.apk"),
               "splits": {
                   abi: info(dist / f"RajTune-split-{abi}-gms-release.apk")

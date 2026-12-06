@@ -60,22 +60,17 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
       var partialDownload: File? = null
       try {
         val url = URL(apkUrl)
-        if (url.protocol != "https" || url.host !in setOf("github.com", "nightly.link")) {
-          return@withContext Result.failure()
-        }
-        val connection = url.openConnection() as HttpURLConnection
-        connection.requestMethod = "GET"
-        connection.connectTimeout = 15000
-        connection.readTimeout = 15000
-        connection.connect()
-
-        if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-          DownloadNotificationManager.showDownloadFailed(
-            version,
-            context.getString(R.string.server_error, connection.responseCode)
-          )
-          connection.disconnect()
-          if (connection.responseCode >= 500) {
+        val opened = openGetFollowingRedirects(url, readTimeoutMs = 15000)
+        val connection = opened.connection
+        if (connection == null) {
+          val code = opened.httpCode
+          if (code > 0) {
+            DownloadNotificationManager.showDownloadFailed(
+              version,
+              context.getString(R.string.server_error, code)
+            )
+          }
+          if (code >= 500) {
             return@withContext Result.retry()
           }
           return@withContext Result.failure()
@@ -215,6 +210,63 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
       }
     }
 
+
+  private data class Opened(val connection: HttpURLConnection?, val httpCode: Int)
+
+  /**
+   * Opens a GET request and follows redirects manually (up to 10 hops).
+   *
+   * GitHub release download URLs (github.com/releases/download/...) answer
+   * with a 302 redirect to release-assets.githubusercontent.com, which
+   * HttpURLConnection does not follow automatically (it only follows
+   * redirects within the same host). Without this, every release-asset
+   * download fails with HTTP 302. Every hop is validated: https only and an
+   * allow-listed host, so a stray Location header cannot turn the
+   * downloader into an open fetcher.
+   */
+  private fun openGetFollowingRedirects(startUrl: URL, readTimeoutMs: Int): Opened {
+    val allowedHosts =
+      setOf(
+        "github.com",
+        "release-assets.githubusercontent.com",
+        "objects.githubusercontent.com",
+        "objects-origin.githubusercontent.com",
+        "nightly.link"
+      )
+    var current = startUrl
+    var lastCode = -1
+    var hops = 0
+    while (hops < 10) {
+      hops++
+      if (current.protocol != "https" || current.host !in allowedHosts) {
+        return Opened(null, lastCode)
+      }
+      val conn = current.openConnection() as HttpURLConnection
+      conn.requestMethod = "GET"
+      conn.connectTimeout = 15000
+      conn.readTimeout = readTimeoutMs
+      conn.connect()
+      val code = conn.responseCode
+      lastCode = code
+      if (code == HttpURLConnection.HTTP_OK) return Opened(conn, code)
+      if (code in 300..399) {
+        val location = conn.getHeaderField("Location")
+        conn.disconnect()
+        if (location.isNullOrBlank()) return Opened(null, code)
+        current =
+          try {
+            URL(current, location)
+          } catch (_: Exception) {
+            return Opened(null, code)
+          }
+        continue
+      }
+      conn.disconnect()
+      return Opened(null, code)
+    }
+    return Opened(null, lastCode)
+  }
+
   /**
    * Downloads every selected split artifact, verifies each file's size and
    * sha256 against the manifest, and succeeds with their paths. Any failure
@@ -247,23 +299,15 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
         val target = File(downloadDir, "update-$safeVersion-$safeName")
 
         val url = URL(urls[i])
-        if (url.protocol != "https" || url.host !in setOf("github.com", "nightly.link")) {
-          downloaded.forEach { it.delete() }
-          target.delete()
-          return Result.failure(workDataOf("split_error" to "INVALID_URL", "version" to version))
-        }
-        val connection = url.openConnection() as HttpURLConnection
-        connection.requestMethod = "GET"
-        connection.connectTimeout = 15000
-        connection.readTimeout = 30000
-        connection.connect()
-        if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-          val code = connection.responseCode
-          connection.disconnect()
+        val opened = openGetFollowingRedirects(url, readTimeoutMs = 30000)
+        val connection = opened.connection
+        if (connection == null) {
+          val code = opened.httpCode
           downloaded.forEach { it.delete() }
           target.delete()
           if (code >= 500) return Result.retry()
-          return Result.failure(workDataOf("split_error" to "HTTP_$code", "version" to version))
+          val reason = if (code > 0) "HTTP_$code" else "INVALID_URL"
+          return Result.failure(workDataOf("split_error" to reason, "version" to version))
         }
         val buffer = ByteArray(64 * 1024)
         connection.inputStream.use { inputStream ->
