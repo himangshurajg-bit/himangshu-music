@@ -201,7 +201,7 @@ jobs:
             echo "Base APK still contains native libraries; the split set was not applied"
             exit 1
           fi
-          if "$BT/aapt2" dump xmltree dist/RajTune-base-gms-release.apk AndroidManifest.xml | grep -q "android:isSplit"; then
+          if "$BT/aapt2" dump xmltree dist/RajTune-base-gms-release.apk --file AndroidManifest.xml | grep -q "android:isSplit"; then
             echo "Base APK carries split metadata; it is not a plain base"
             exit 1
           fi
@@ -213,9 +213,9 @@ jobs:
               echo "Split for $abi contains classes.dex; it is a standalone APK, not a config split"
               exit 1
             fi
-            xml=$("$BT/aapt2" dump xmltree "$f" AndroidManifest.xml)
-            echo "$xml" | grep -q "android:isSplit=true" || { echo "Split for $abi lacks android:isSplit=true"; exit 1; }
-            echo "$xml" | grep -q "android:split=\"config.${underscored}\"" || { echo "Split for $abi lacks android:split=\"config.${underscored}\""; exit 1; }
+            xml=$("$BT/aapt2" dump xmltree "$f" --file AndroidManifest.xml)
+            echo "$xml" | grep -Eq 'android:isSplit\(0x[0-9a-f]+\)=true' || { echo "Split for $abi lacks android:isSplit=true"; exit 1; }
+            echo "$xml" | grep -Eq "android:split\(0x[0-9a-f]+\)=\"config.${underscored}\"" || { echo "Split for $abi lacks android:split=\"config.${underscored}\""; exit 1; }
           done
 
           # Every artifact must share the same package, versionCode and signing
