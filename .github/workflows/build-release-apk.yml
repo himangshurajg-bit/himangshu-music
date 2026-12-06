@@ -145,7 +145,7 @@ jobs:
           mkdir -p apkset
           unzip -q -o app.apks -d apkset
           echo "APK set contents:"
-          find apkset -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+          find apkset -type f -printf '%P %s bytes\n' | sort
       - name: Stage base + config splits, verify signature, and generate update-manifest.json
         if: steps.signing.outputs.configured == 'true'
         env:
@@ -156,27 +156,45 @@ jobs:
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
 
           echo "APK set contents:"
-          find apkset -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+          find apkset -type f -printf '%P %s bytes\n' | sort
 
-          # bundletool names the base 'base-master.apk' and each ABI config
-          # split 'split_config.<abi with underscores>.apk'.
-          if [[ ! -s apkset/base-master.apk ]]; then
-            echo "Missing base-master.apk in the bundletool APK set"
+          # bundletool puts the generated APKs under apkset/splits/, not at the
+          # archive root. The base is 'base-master[_N].apk' and each ABI config
+          # split is 'base-<abi>[_N].apk', where _N is the SDK packaging
+          # variant suffix. Pick the highest variant suffix so the base and all
+          # ABI splits come from the same bundletool variant.
+          mapfile -t masters < <(find apkset -maxdepth 2 -type f -name 'base-master*.apk' -print | sort -V)
+          if [[ "${#masters[@]}" -eq 0 ]]; then
+            echo "Missing base-master APK under apkset/splits"
             exit 1
           fi
+          base_apk="${masters[-1]}"
+          base_name="$(basename "$base_apk")"
+          base_suffix="${base_name#base-master}"
+          base_suffix="${base_suffix%.apk}"
           declare -A split_for_abi
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             underscored="${abi//-/_}"
-            split="apkset/split_config.${underscored}.apk"
+            split="apkset/splits/base-${underscored}${base_suffix}.apk"
             if [[ ! -s "$split" ]]; then
-              echo "Missing config split for $abi ($split)"
+              # Fallback for bundletool naming variants: find the APK whose
+              # manifest carries this config split.
+              while IFS= read -r candidate; do
+                if "$BT/aapt2" dump xmltree "$candidate" AndroidManifest.xml | grep -q "android:split=\"config.${underscored}\""; then
+                  split="$candidate"
+                  break
+                fi
+              done < <(find apkset -maxdepth 2 -type f -name '*.apk' -print | sort -V)
+            fi
+            if [[ ! -s "$split" ]]; then
+              echo "Missing config split for $abi (expected $split)"
               exit 1
             fi
             split_for_abi[$abi]="$split"
           done
 
           mkdir -p dist
-          cp apkset/base-master.apk dist/RajTune-base-gms-release.apk
+          cp "$base_apk" dist/RajTune-base-gms-release.apk
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             cp "${split_for_abi[$abi]}" "dist/RajTune-split-${abi}-gms-release.apk"
           done
