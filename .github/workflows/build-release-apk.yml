@@ -88,7 +88,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t apks < <(find app/build/outputs/apk -type f -name '*.apk' -print)
+          mapfile -t apks <<<(find app/build/outputs/apk -type f -name '*.apk' -print)
           if [[ "${#apks[@]}" -ne 1 ]]; then
             echo "Expected exactly one monolith APK; found ${#apks[@]}"
             printf '%s\n' "${apks[@]}"
@@ -121,7 +121,7 @@ jobs:
             -PnoSplits=true \
             :app:bundleUniversalGmsRelease
 
-          mapfile -t aabs < <(find app/build/outputs/bundle -type f -name '*.aab' -print)
+          mapfile -t aabs <<<(find app/build/outputs/bundle -type f -name '*.aab' -print)
           if [[ "${#aabs[@]}" -ne 1 ]]; then
             echo "Expected exactly one AAB; found ${#aabs[@]}"
             printf '%s\n' "${aabs[@]}"
@@ -153,7 +153,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          set -x
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
 
           echo "APK set contents:"
@@ -239,16 +238,12 @@ jobs:
           ref_cert=""
           ref_version=""
           for f in dist/*.apk; do
-            unzip -tqq "$f"
+            unzip -tqq "$f" || { echo "Corrupt APK: $f"; exit 1; }
             "$BT/apksigner" verify --verbose --print-certs "$f" >/tmp/apksigner.out 2>&1 \
               || { echo "Signature verification failed for $f"; exit 1; }
-            # Extract from the file directly (awk always exits 0): piping
-            # this through grep would let pipefail kill the step if the
-            # label ever differs, with no diagnostic output.
-            cert=$(awk 'tolower($0) ~ /sha-256 digest:/ && /certificate/ {print $NF}' /tmp/apksigner.out | tail -n1 | tr -d ':')
+            cert=$(grep "certificate SHA-256 digest:" /tmp/apksigner.out | head -n1 | sed 's/.*digest: *//' | tr -d ' ') || true
             if [[ -z "$cert" ]]; then
               echo "Could not read signing certificate for $f"
-              cat /tmp/apksigner.out
               exit 1
             fi
             "$BT/aapt2" dump badging "$f" > /tmp/badging.txt
@@ -257,7 +252,7 @@ jobs:
             echo "  cert=$cert"
             echo "  $badging"
             [[ "$badging" == *"$PKG"* ]] || { echo "Wrong package in $f"; exit 1; }
-            version=$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$badging")
+            version=$(echo "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
             if [[ -z "$ref_cert" ]]; then
               ref_cert="$cert"
               ref_version="$version"
@@ -319,7 +314,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t apks < <(find app/build/outputs/apk -type f -name '*.apk' -print)
+          mapfile -t apks <<<(find app/build/outputs/apk -type f -name '*.apk' -print)
           if [[ "${#apks[@]}" -ne 1 ]]; then
             echo "Expected exactly one debug APK; found ${#apks[@]}"
             printf '%s\n' "${apks[@]}"
