@@ -102,18 +102,50 @@ jobs:
           unzip -tqq "dist/$name"
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner" verify --verbose --print-certs "dist/$name"
           sha256sum "dist/$name"
-      - name: Build split release (base + per-ABI config splits)
+      - name: Build split release (AAB + bundletool APK set)
         if: steps.signing.outputs.configured == 'true'
         env:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-        run: >-
-          ./gradlew --no-daemon --max-workers=2
-          -Pkotlin.compiler.execution.strategy=in-process
-          -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8'
-          :app:assembleUniversalGmsRelease
-      - name: Stage base + splits, verify signature, and generate update-manifest.json
+          BUNDLETOOL_VERSION: '1.18.3'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Gradle's splits.abi block only emits standalone per-ABI APKs, which
+          # PackageInstaller cannot merge-install. True config splits come from
+          # the AAB via bundletool: a base APK plus one config split per ABI.
+          ./gradlew --no-daemon --max-workers=2 \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' \
+            :app:bundleUniversalGmsRelease
+
+          mapfile -t aabs < <(find app/build/outputs/bundle -type f -name '*.aab' -print)
+          if [[ "${#aabs[@]}" -ne 1 ]]; then
+            echo "Expected exactly one AAB; found ${#aabs[@]}"
+            printf '%s\n' "${aabs[@]}"
+            exit 1
+          fi
+          aab="${aabs[0]}"
+          echo "AAB: $aab"
+
+          curl -fsSL --retry 3 -o bundletool.jar \
+            "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar"
+          java -jar bundletool.jar version
+
+          java -jar bundletool.jar build-apks \
+            --bundle="$aab" \
+            --output=app.apks \
+            --ks=keystore.jks \
+            --ks-pass="pass:${STORE_PASSWORD}" \
+            --ks-key-alias="${KEY_ALIAS}" \
+            --key-pass="pass:${KEY_PASSWORD}"
+
+          mkdir -p apkset
+          unzip -q -o app.apks -d apkset
+          echo "APK set contents:"
+          find apkset -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+      - name: Stage base + config splits, verify signature, and generate update-manifest.json
         if: steps.signing.outputs.configured == 'true'
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
@@ -122,49 +154,59 @@ jobs:
           set -euo pipefail
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
 
-          mapfile -t apks < <(find app/build/outputs/apk -type f -name '*.apk' -print)
-          echo "Build outputs:"
-          printf '%s\n' "${apks[@]}"
+          echo "APK set contents:"
+          find apkset -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
 
-          base=""
-          declare -A split_for_abi
-          for apk in "${apks[@]}"; do
-            case "$apk" in
-              *-arm64-v8a.apk) split_for_abi["arm64-v8a"]="$apk" ;;
-              *-armeabi-v7a.apk) split_for_abi["armeabi-v7a"]="$apk" ;;
-              *-x86_64.apk) split_for_abi["x86_64"]="$apk" ;;
-              *-x86.apk) split_for_abi["x86"]="$apk" ;;
-              *) base="$apk" ;;
-            esac
-          done
-
-          if [[ -z "$base" ]]; then
-            echo "No base APK found among the build outputs"
+          # bundletool names the base 'base-master.apk' and each ABI config
+          # split 'split_config.<abi with underscores>.apk'.
+          if [[ ! -s apkset/base-master.apk ]]; then
+            echo "Missing base-master.apk in the bundletool APK set"
             exit 1
           fi
+          declare -A split_for_abi
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
-            if [[ -z "${split_for_abi[$abi]:-}" ]]; then
-              echo "Missing config split for $abi"
+            underscored="${abi//-/_}"
+            split="apkset/split_config.${underscored}.apk"
+            if [[ ! -s "$split" ]]; then
+              echo "Missing config split for $abi ($split)"
               exit 1
             fi
+            split_for_abi[$abi]="$split"
           done
 
           mkdir -p dist
-          cp "$base" dist/RajTune-base-gms-release.apk
+          cp apkset/base-master.apk dist/RajTune-base-gms-release.apk
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             cp "${split_for_abi[$abi]}" "dist/RajTune-split-${abi}-gms-release.apk"
           done
           ls -la dist/
 
-          # The base must hold the code; the native libraries must live in splits.
+          # The base must hold all the code, resources and assets, and none of
+          # the native libraries; each config split must hold only its own
+          # ABI's libraries and carry the split metadata PackageInstaller needs.
           unzip -l dist/RajTune-base-gms-release.apk | grep -q "classes.dex" || { echo "Base APK has no classes.dex"; exit 1; }
-          if unzip -l dist/RajTune-base-gms-release.apk | grep -q "libonnxruntime.so"; then
-            echo "Base APK still contains native libraries; splits were not applied"
+          unzip -l dist/RajTune-base-gms-release.apk | grep -q "resources.arsc" || { echo "Base APK has no resources.arsc"; exit 1; }
+          unzip -l dist/RajTune-base-gms-release.apk | grep -q "assets/beat_this_final0_q8.onnx" || { echo "Base APK is missing assets/beat_this_final0_q8.onnx"; exit 1; }
+          unzip -l dist/RajTune-base-gms-release.apk | grep -q "assets/vocals_umxhq_int8.onnx" || { echo "Base APK is missing assets/vocals_umxhq_int8.onnx"; exit 1; }
+          if unzip -l dist/RajTune-base-gms-release.apk | grep -q "lib/"; then
+            echo "Base APK still contains native libraries; the split set was not applied"
+            exit 1
+          fi
+          if "$BT/aapt2" dump xmltree dist/RajTune-base-gms-release.apk AndroidManifest.xml | grep -q "android:isSplit"; then
+            echo "Base APK carries split metadata; it is not a plain base"
             exit 1
           fi
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
-            unzip -l "dist/RajTune-split-${abi}-gms-release.apk" | grep -q "lib/${abi}/libonnxruntime.so" \
-              || { echo "Split for $abi is missing its native library"; exit 1; }
+            f="dist/RajTune-split-${abi}-gms-release.apk"
+            underscored="${abi//-/_}"
+            unzip -l "$f" | grep -q "lib/${abi}/libonnxruntime.so" || { echo "Split for $abi is missing its native library"; exit 1; }
+            if unzip -l "$f" | grep -q "classes.dex"; then
+              echo "Split for $abi contains classes.dex; it is a standalone APK, not a config split"
+              exit 1
+            fi
+            xml=$("$BT/aapt2" dump xmltree "$f" AndroidManifest.xml)
+            echo "$xml" | grep -q "android:isSplit=true" || { echo "Split for $abi lacks android:isSplit=true"; exit 1; }
+            echo "$xml" | grep -q "android:split=\"config.${underscored}\"" || { echo "Split for $abi lacks android:split=\"config.${underscored}\""; exit 1; }
           done
 
           # Every artifact must share the same package, versionCode and signing

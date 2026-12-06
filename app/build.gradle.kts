@@ -249,6 +249,20 @@ android {
       isUniversalApk = false
     }
   }
+
+  // The release workflow turns the AAB into true config splits with
+  // bundletool (see build-release-apk.yml): Gradle's splits.abi block only
+  // produces standalone per-ABI APKs, which PackageInstaller cannot merge.
+  // Only ABI config splits are wanted, so language/density resources stay in
+  // the base APK instead of getting their own splits.
+  bundle {
+    language {
+      enableSplit = false
+    }
+    density {
+      enableSplit = false
+    }
+  }
 }
 
 
