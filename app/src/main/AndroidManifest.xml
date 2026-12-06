@@ -703,6 +703,138 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- ZG monogram launcher icon choices (optional; RajTune default remains @mipmap/ic_launcher) -->
+        <activity-alias
+            android:name=".MainActivityZgBoldWhite"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/zg_bold_white"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/zg_bold_white_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityZgBoldBlack"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/zg_bold_black"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/zg_bold_black_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityZgSerifWhite"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/zg_serif_white"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/zg_serif_white_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityZgItalicBlack"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/zg_italic_black"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/zg_italic_black_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityZgThinWhite"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/zg_thin_white"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/zg_thin_white_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityZgCircledBlack"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/zg_circled_black"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/zg_circled_black_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityZgExtraboldWhite"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/zg_extrabold_white"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/zg_extrabold_white_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityZgCircleGBlack"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/zg_circle_g_black"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/zg_circle_g_black_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityZgBlockWhite"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/zg_block_white"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/zg_block_white_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityZgOrbitBlack"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/zg_orbit_black"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/zg_orbit_black_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.FileProvider"

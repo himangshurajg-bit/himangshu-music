@@ -58,7 +58,17 @@ enum class AppIconType(val value: Int) {
   ARCHIVETUNE_AT6(59),
   ARCHIVETUNE_MINECRAFT(60),
   ARCHIVETUNE_RAMADHAN(61),
-  ARCHIVETUNE_MINECRAFT_SAKURA(62)
+  ARCHIVETUNE_MINECRAFT_SAKURA(62),
+  ZG_BOLD_WHITE(63),
+  ZG_BOLD_BLACK(64),
+  ZG_SERIF_WHITE(65),
+  ZG_ITALIC_BLACK(66),
+  ZG_THIN_WHITE(67),
+  ZG_CIRCLED_BLACK(68),
+  ZG_EXTRABOLD_WHITE(69),
+  ZG_CIRCLE_G_BLACK(70),
+  ZG_BLOCK_WHITE(71),
+  ZG_ORBIT_BLACK(72)
 }
 
 object IconUtils {
@@ -119,6 +129,16 @@ object IconUtils {
     val archiveTuneMinecraft = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneMinecraft")
     val archiveTuneRamadhan = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneRamadhan")
     val archiveTuneMinecraftSakura = ComponentName(context, "echo.music.iad1tya.MainActivityArchiveTuneMinecraftSakura")
+    val zg_bold_white = ComponentName(context, "echo.music.iad1tya.MainActivityZgBoldWhite")
+    val zg_bold_black = ComponentName(context, "echo.music.iad1tya.MainActivityZgBoldBlack")
+    val zg_serif_white = ComponentName(context, "echo.music.iad1tya.MainActivityZgSerifWhite")
+    val zg_italic_black = ComponentName(context, "echo.music.iad1tya.MainActivityZgItalicBlack")
+    val zg_thin_white = ComponentName(context, "echo.music.iad1tya.MainActivityZgThinWhite")
+    val zg_circled_black = ComponentName(context, "echo.music.iad1tya.MainActivityZgCircledBlack")
+    val zg_extrabold_white = ComponentName(context, "echo.music.iad1tya.MainActivityZgExtraboldWhite")
+    val zg_circle_g_black = ComponentName(context, "echo.music.iad1tya.MainActivityZgCircleGBlack")
+    val zg_block_white = ComponentName(context, "echo.music.iad1tya.MainActivityZgBlockWhite")
+    val zg_orbit_black = ComponentName(context, "echo.music.iad1tya.MainActivityZgOrbitBlack")
 
     pm.setComponentEnabledSetting(
       dynamic,
@@ -442,6 +462,66 @@ object IconUtils {
     pm.setComponentEnabledSetting(
       archiveTuneMinecraftSakura,
       if (iconType == AppIconType.ARCHIVETUNE_MINECRAFT_SAKURA) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      zg_bold_white,
+      if (iconType == AppIconType.ZG_BOLD_WHITE) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      zg_bold_black,
+      if (iconType == AppIconType.ZG_BOLD_BLACK) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      zg_serif_white,
+      if (iconType == AppIconType.ZG_SERIF_WHITE) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      zg_italic_black,
+      if (iconType == AppIconType.ZG_ITALIC_BLACK) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      zg_thin_white,
+      if (iconType == AppIconType.ZG_THIN_WHITE) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      zg_circled_black,
+      if (iconType == AppIconType.ZG_CIRCLED_BLACK) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      zg_extrabold_white,
+      if (iconType == AppIconType.ZG_EXTRABOLD_WHITE) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      zg_circle_g_black,
+      if (iconType == AppIconType.ZG_CIRCLE_G_BLACK) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      zg_block_white,
+      if (iconType == AppIconType.ZG_BLOCK_WHITE) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+      PackageManager.DONT_KILL_APP
+    )
+    pm.setComponentEnabledSetting(
+      zg_orbit_black,
+      if (iconType == AppIconType.ZG_ORBIT_BLACK) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
       else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
       PackageManager.DONT_KILL_APP
     )

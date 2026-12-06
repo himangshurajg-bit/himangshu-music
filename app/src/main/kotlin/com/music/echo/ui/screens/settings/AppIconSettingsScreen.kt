@@ -432,6 +432,66 @@ fun AppIconSettingsScreen(
           "ArchiveTune community icon by Sucuboy_u",
           R.mipmap.archivetune_minecraft_sakura_icon
         ),
+        AppIconOption(
+          AppIconType.ZG_BOLD_WHITE,
+          "ZG Bold on White",
+          "ZG monogram launcher icon",
+          R.mipmap.zg_bold_white
+        ),
+        AppIconOption(
+          AppIconType.ZG_BOLD_BLACK,
+          "ZG Bold on Black",
+          "ZG monogram launcher icon",
+          R.mipmap.zg_bold_black
+        ),
+        AppIconOption(
+          AppIconType.ZG_SERIF_WHITE,
+          "ZG Serif on White",
+          "ZG monogram launcher icon",
+          R.mipmap.zg_serif_white
+        ),
+        AppIconOption(
+          AppIconType.ZG_ITALIC_BLACK,
+          "ZG Italic on Black",
+          "ZG monogram launcher icon",
+          R.mipmap.zg_italic_black
+        ),
+        AppIconOption(
+          AppIconType.ZG_THIN_WHITE,
+          "ZG Thin on White",
+          "ZG monogram launcher icon",
+          R.mipmap.zg_thin_white
+        ),
+        AppIconOption(
+          AppIconType.ZG_CIRCLED_BLACK,
+          "ZG Circled on Black",
+          "ZG monogram launcher icon",
+          R.mipmap.zg_circled_black
+        ),
+        AppIconOption(
+          AppIconType.ZG_EXTRABOLD_WHITE,
+          "ZG Extra Bold on White",
+          "ZG monogram launcher icon",
+          R.mipmap.zg_extrabold_white
+        ),
+        AppIconOption(
+          AppIconType.ZG_CIRCLE_G_BLACK,
+          "ZG Circle G on Black",
+          "ZG monogram launcher icon",
+          R.mipmap.zg_circle_g_black
+        ),
+        AppIconOption(
+          AppIconType.ZG_BLOCK_WHITE,
+          "ZG Block on White",
+          "ZG monogram launcher icon",
+          R.mipmap.zg_block_white
+        ),
+        AppIconOption(
+          AppIconType.ZG_ORBIT_BLACK,
+          "ZG Orbit on Black",
+          "ZG monogram launcher icon",
+          R.mipmap.zg_orbit_black
+        ),
       ).sortedBy { it.title.lowercase() }
 
     Column(
