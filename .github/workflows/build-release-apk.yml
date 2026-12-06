@@ -193,11 +193,15 @@ jobs:
           # The base must hold all the code, resources and assets, and none of
           # the native libraries; each config split must hold only its own
           # ABI's libraries and carry the split metadata PackageInstaller needs.
-          unzip -l dist/RajTune-base-gms-release.apk | grep -q "classes.dex" || { echo "Base APK has no classes.dex"; exit 1; }
-          unzip -l dist/RajTune-base-gms-release.apk | grep -q "resources.arsc" || { echo "Base APK has no resources.arsc"; exit 1; }
-          unzip -l dist/RajTune-base-gms-release.apk | grep -q "assets/beat_this_final0_q8.onnx" || { echo "Base APK is missing assets/beat_this_final0_q8.onnx"; exit 1; }
-          unzip -l dist/RajTune-base-gms-release.apk | grep -q "assets/vocals_umxhq_int8.onnx" || { echo "Base APK is missing assets/vocals_umxhq_int8.onnx"; exit 1; }
-          if unzip -l dist/RajTune-base-gms-release.apk | grep -q "lib/"; then
+          # Write listings to files: piping a large listing into
+          # `grep -q` makes the producer die with SIGPIPE once grep
+          # matches, and pipefail then fails a check that would pass.
+          unzip -l dist/RajTune-base-gms-release.apk > /tmp/base-listing.txt
+          grep -q "classes.dex" /tmp/base-listing.txt || { echo "Base APK has no classes.dex"; exit 1; }
+          grep -q "resources.arsc" /tmp/base-listing.txt || { echo "Base APK has no resources.arsc"; exit 1; }
+          grep -q "assets/beat_this_final0_q8.onnx" /tmp/base-listing.txt || { echo "Base APK is missing assets/beat_this_final0_q8.onnx"; exit 1; }
+          grep -q "assets/vocals_umxhq_int8.onnx" /tmp/base-listing.txt || { echo "Base APK is missing assets/vocals_umxhq_int8.onnx"; exit 1; }
+          if grep -q "lib/" /tmp/base-listing.txt; then
             echo "Base APK still contains native libraries; the split set was not applied"
             exit 1
           fi
@@ -215,8 +219,9 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             f="dist/RajTune-split-${abi}-gms-release.apk"
             underscored="${abi//-/_}"
-            unzip -l "$f" | grep -q "lib/${abi}/libonnxruntime.so" || { echo "Split for $abi is missing its native library"; exit 1; }
-            if unzip -l "$f" | grep -q "classes.dex"; then
+            unzip -l "$f" > /tmp/${abi}-listing.txt
+            grep -q "lib/${abi}/libonnxruntime.so" /tmp/${abi}-listing.txt || { echo "Split for $abi is missing its native library"; exit 1; }
+            if grep -q "classes.dex" /tmp/${abi}-listing.txt; then
               echo "Split for $abi contains classes.dex; it is a standalone APK, not a config split"
               exit 1
             fi
@@ -236,12 +241,13 @@ jobs:
             unzip -tqq "$f"
             "$BT/apksigner" verify --verbose --print-certs "$f" >/tmp/apksigner.out 2>&1 \
               || { echo "Signature verification failed for $f"; exit 1; }
-            cert=$(grep "Signer #1 certificate SHA-256 digest:" /tmp/apksigner.out | head -n1 | sed 's/.*digest: *//' | tr -d ' ')
+            cert=$(grep "Signer #1 certificate SHA-256 digest:" /tmp/apksigner.out | sed 's/.*digest: *//' | tr -d ' ')
             if [[ -z "$cert" ]]; then
               echo "Could not read signing certificate for $f"
               exit 1
             fi
-            badging=$("$BT/aapt2" dump badging "$f" | head -n1)
+            "$BT/aapt2" dump badging "$f" > /tmp/badging.txt
+            badging=$(head -n1 /tmp/badging.txt)
             echo "$f"
             echo "  cert=$cert"
             echo "  $badging"
