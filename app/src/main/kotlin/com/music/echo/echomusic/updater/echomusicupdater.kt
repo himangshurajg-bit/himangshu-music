@@ -123,7 +123,9 @@ sealed class EchoUpdateStatus {
     // Legacy single-APK URL (also the fallback when a split update fails).
     val apkUrl: String?,
     val manifest: UpdateManifest? = null,
-    val splitSelection: List<ManifestSplitAsset> = emptyList()
+    val splitSelection: List<ManifestSplitAsset> = emptyList(),
+    // Universal APK size in MB when a split manifest is present.
+    val universalSize: String? = null
   ) : EchoUpdateStatus()
 
   data class NoUpdate(val version: String) : EchoUpdateStatus()
@@ -298,12 +300,83 @@ fun UpdateScreen(navController: NavHostController) {
     }
   }
 
+  fun startSplitDownload(currentStatus: EchoUpdateStatus.Available) {
+    val selection = currentStatus.splitSelection
+    if (selection.isEmpty()) return
+    val constraints =
+      Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+    val downloadRequest =
+      OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
+        .setInputData(
+          workDataOf(
+            "split_urls" to selection.map { it.url }.toTypedArray(),
+            "split_names" to selection.map { it.name }.toTypedArray(),
+            "split_sha256" to selection.map { it.sha256 }.toTypedArray(),
+            "split_sizes" to LongArray(selection.size) { selection[it].sizeBytes },
+            "version" to currentStatus.version,
+            "file_size" to currentStatus.size
+          )
+        )
+        .setConstraints(constraints)
+        .setBackoffCriteria(
+          BackoffPolicy.EXPONENTIAL,
+          10,
+          java.util.concurrent.TimeUnit.SECONDS
+        )
+        .addTag("update_download")
+        .build()
+    WorkManager.getInstance(context)
+      .enqueueUniqueWork(
+        "update_download",
+        ExistingWorkPolicy.REPLACE,
+        downloadRequest
+      )
+    isDownloading = true
+    downloadBytes = 0L
+    downloadTotalBytes = 0L
+  }
+
+  fun startFullDownload(currentStatus: EchoUpdateStatus.Available, sizeLabel: String? = null) {
+    val urlToDownload =
+      currentStatus.apkUrl
+        ?: "https://github.com/himangshurajg-bit/himangshu-music/releases/download/${currentStatus.version}/RajTune-universal-gms-release.apk"
+    splitFailed = false
+    val constraints =
+      Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+    val downloadRequest =
+      OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
+        .setInputData(
+          workDataOf(
+            "apk_url" to urlToDownload,
+            "version" to currentStatus.version,
+            "file_size" to (sizeLabel ?: currentStatus.universalSize ?: currentStatus.size)
+          )
+        )
+        .setConstraints(constraints)
+        .setBackoffCriteria(
+          BackoffPolicy.EXPONENTIAL,
+          10,
+          java.util.concurrent.TimeUnit.SECONDS
+        )
+        .addTag("update_download")
+        .build()
+    WorkManager.getInstance(context)
+      .enqueueUniqueWork(
+        "update_download",
+        ExistingWorkPolicy.REPLACE,
+        downloadRequest
+      )
+    isDownloading = true
+    downloadBytes = 0L
+    downloadTotalBytes = 0L
+  }
+
   fun triggerUpdateCheck() {
     status = EchoUpdateStatus.Checking
     scope.launch {
       checkForUpdate(
         context = context,
-        onSuccess = { tag, isAvailable, changelog, size, date, description, imageUrl, apkUrl, manifest, splitSelection ->
+        onSuccess = { tag, isAvailable, changelog, size, date, description, imageUrl, apkUrl, manifest, splitSelection, universalSize ->
           saveLastCheckedTime(
             context,
             LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMMM yyyy, h:mm a"))
@@ -320,7 +393,8 @@ fun UpdateScreen(navController: NavHostController) {
                 imageUrl = imageUrl,
                 apkUrl = apkUrl,
                 manifest = manifest,
-                splitSelection = splitSelection
+                splitSelection = splitSelection,
+                universalSize = universalSize
               )
             } else {
               EchoUpdateStatus.NoUpdate(tag)
@@ -402,27 +476,29 @@ fun UpdateScreen(navController: NavHostController) {
               )
             }
             is EchoUpdateStatus.Available -> {
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-              ) {
-                AnimatedActionButton(
-                  text = stringResource(R.string.later),
-                  onClick = { navController.navigateUp() },
-                  modifier = Modifier.weight(1f),
-                  isOutlined = true,
-                  enabled = !isDownloading
-                )
-                AnimatedActionButton(
-                  text =
-                    if (isDownloading) "${(downloadProgress * 100).toInt()}%"
-                    else if (isDownloadComplete) stringResource(R.string.install)
-                    else stringResource(R.string.update_available),
-                  onClick = {
-                    if (isDownloadComplete) {
+              val hasDual =
+                currentStatus.manifest != null &&
+                  currentStatus.splitSelection.isNotEmpty() &&
+                  !currentStatus.apkUrl.isNullOrBlank()
+              if (isDownloadComplete) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                  AnimatedActionButton(
+                    text = stringResource(R.string.later),
+                    onClick = { navController.navigateUp() },
+                    modifier = Modifier.weight(1f),
+                    isOutlined = true,
+                    enabled = !isDownloading
+                  )
+                  AnimatedActionButton(
+                    text = stringResource(R.string.install),
+                    onClick = {
                       val file = downloadedFile
-                      val splitComplete = splitFiles?.all { it.isFile } == true &&
-                        splitDownloadedVersion == currentStatus.version
+                      val splitComplete =
+                        splitFiles?.all { it.isFile } == true &&
+                          splitDownloadedVersion == currentStatus.version
                       if (file != null && file.isFile && !splitComplete) {
                         startInstall { launchApkInstaller(file) }
                       } else {
@@ -435,81 +511,81 @@ fun UpdateScreen(navController: NavHostController) {
                         }
                         startInstall { launchSplitInstaller(splitDownload, currentStatus.version) }
                       }
-                    } else if (currentStatus.manifest != null &&
-                      currentStatus.splitSelection.isNotEmpty() && !splitFailed
-                    ) {
-                      // Split update: download only the artifacts whose sha256
-                      // changed (plus this device's ABI split), then merge-install.
-                      val selection = currentStatus.splitSelection
-                      val constraints =
-                        Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-                      val downloadRequest =
-                        OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
-                          .setInputData(
-                            workDataOf(
-                              "split_urls" to selection.map { it.url }.toTypedArray(),
-                              "split_names" to selection.map { it.name }.toTypedArray(),
-                              "split_sha256" to selection.map { it.sha256 }.toTypedArray(),
-                              "split_sizes" to LongArray(selection.size) { selection[it].sizeBytes },
-                              "version" to currentStatus.version,
-                              "file_size" to currentStatus.size
-                            )
-                          )
-                          .setConstraints(constraints)
-                          .setBackoffCriteria(
-                            BackoffPolicy.EXPONENTIAL,
-                            10,
-                            java.util.concurrent.TimeUnit.SECONDS
-                          )
-                          .addTag("update_download")
-                          .build()
-                      WorkManager.getInstance(context)
-                        .enqueueUniqueWork(
-                          "update_download",
-                          ExistingWorkPolicy.REPLACE,
-                          downloadRequest
-                        )
-                      isDownloading = true
-                      downloadBytes = 0L
-                      downloadTotalBytes = 0L
-                    } else {
-                      // Legacy single-APK flow — also the fallback after a failed
-                      // split update, and the only flow for older releases.
-                      val urlToDownload =
-                        currentStatus.apkUrl
-                          ?: "https://github.com/himangshurajg-bit/himangshu-music/releases/download/${currentStatus.version}/RajTune-universal-gms-release.apk"
-                      splitFailed = false
-                      val constraints =
-                        Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-                      val downloadRequest =
-                        OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
-                          .setInputData(
-                            workDataOf(
-                              "apk_url" to urlToDownload,
-                              "version" to currentStatus.version,
-                              "file_size" to currentStatus.size
-                            )
-                          )
-                          .setConstraints(constraints)
-                          .setBackoffCriteria(
-                            BackoffPolicy.EXPONENTIAL,
-                            10,
-                            java.util.concurrent.TimeUnit.SECONDS
-                          )
-                          .addTag("update_download")
-                          .build()
-                      WorkManager.getInstance(context)
-                        .enqueueUniqueWork(
-                          "update_download",
-                          ExistingWorkPolicy.REPLACE,
-                          downloadRequest
-                        )
-                      isDownloading = true
-                    }
-                  },
-                  modifier = Modifier.weight(1f),
-                  enabled = !isDownloading || isDownloadComplete
+                    },
+                    modifier = Modifier.weight(1f),
+                    enabled = !isDownloading || isDownloadComplete
+                  )
+                }
+              } else if (isDownloading) {
+                AnimatedActionButton(
+                  text = "${(downloadProgress * 100).toInt()}%",
+                  onClick = {},
+                  modifier = Modifier.fillMaxWidth(),
+                  enabled = false
                 )
+              } else if (hasDual) {
+                Column(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalArrangement = Arrangement.spacedBy(12.dp),
+                  horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                  AnimatedActionButton(
+                    text =
+                      stringResource(
+                        R.string.small_update_button,
+                        currentStatus.size
+                      ),
+                    onClick = { startSplitDownload(currentStatus) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isDownloading
+                  )
+                  AnimatedActionButton(
+                    text =
+                      stringResource(
+                        R.string.full_download_button,
+                        currentStatus.universalSize ?: currentStatus.size
+                      ),
+                    onClick = { startFullDownload(currentStatus) },
+                    modifier = Modifier.fillMaxWidth(),
+                    isOutlined = true,
+                    enabled = !isDownloading
+                  )
+                  TextButton(
+                    onClick = { navController.navigateUp() },
+                    enabled = !isDownloading
+                  ) {
+                    Text(text = stringResource(R.string.later))
+                  }
+                }
+              } else {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                  AnimatedActionButton(
+                    text = stringResource(R.string.later),
+                    onClick = { navController.navigateUp() },
+                    modifier = Modifier.weight(1f),
+                    isOutlined = true,
+                    enabled = !isDownloading
+                  )
+                  AnimatedActionButton(
+                    text = stringResource(R.string.update_available),
+                    onClick = {
+                      if (
+                        currentStatus.manifest != null &&
+                          currentStatus.splitSelection.isNotEmpty() &&
+                          !splitFailed
+                      ) {
+                        startSplitDownload(currentStatus)
+                      } else {
+                        startFullDownload(currentStatus)
+                      }
+                    },
+                    modifier = Modifier.weight(1f),
+                    enabled = !isDownloading
+                  )
+                }
               }
             }
           }
@@ -595,11 +671,33 @@ fun UpdateScreen(navController: NavHostController) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                   )
-                  Text(
-                    text = stringResource(R.string.update_size_v, currentStatus.size),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                  )
+                  if (!currentStatus.universalSize.isNullOrBlank()) {
+                    Text(
+                      text =
+                        stringResource(
+                          R.string.small_update_size_v,
+                          currentStatus.size
+                        ),
+                      style = MaterialTheme.typography.bodyMedium,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                      text =
+                        stringResource(
+                          R.string.full_download_size_v,
+                          currentStatus.universalSize
+                        ),
+                      style = MaterialTheme.typography.bodyMedium,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                  } else {
+                    Text(
+                      text =
+                        stringResource(R.string.update_size_v, currentStatus.size),
+                      style = MaterialTheme.typography.bodyMedium,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                  }
                   Spacer(modifier = Modifier.height(24.dp))
                   if (!currentStatus.imageUrl.isNullOrBlank()) {
                     AsyncImage(
@@ -807,7 +905,8 @@ suspend fun checkForUpdate(
       imageUrl: String?,
       apkUrl: String?,
       manifest: UpdateManifest?,
-      splitSelection: List<ManifestSplitAsset>
+      splitSelection: List<ManifestSplitAsset>,
+      universalSize: String?
     ) -> Unit,
   onError: (String) -> Unit,
 ) {
@@ -897,14 +996,14 @@ suspend fun checkForUpdate(
                   "%.1f",
                   plan.sumOf { it.sizeBytes } / (1024.0 * 1024.0)
                 )
-                val legacyUrl = (0 until assets.length())
+                val legacyAsset = (0 until assets.length())
                   .map { assets.getJSONObject(it) }
                   .firstOrNull { asset ->
                     val name = asset.optString("name").lowercase()
                     name.endsWith(".apk") && !name.contains("debug") &&
                       name.contains("universal") && name.contains("gms") && name.contains("release")
                   }
-                  ?.optString("browser_download_url")
+                val legacyUrl = legacyAsset?.optString("browser_download_url")
                   ?.takeIf { url ->
                     runCatching {
                       URL(url).let {
@@ -913,6 +1012,9 @@ suspend fun checkForUpdate(
                       }
                     }.getOrDefault(false)
                   }
+                val universalSizeMB = legacyAsset?.optLong("size", 0L)?.let { bytes ->
+                  if (bytes > 0) String.format("%.1f", bytes / (1024.0 * 1024.0)) else null
+                }
                 withContext(Dispatchers.Main) {
                   onSuccess(
                     displayTag,
@@ -924,7 +1026,8 @@ suspend fun checkForUpdate(
                     imageUrl,
                     legacyUrl?.takeIf { it.isNotBlank() },
                     manifest,
-                    plan
+                    plan,
+                    universalSizeMB
                   )
                 }
                 return@withContext
@@ -961,7 +1064,8 @@ suspend fun checkForUpdate(
               imageUrl,
               apkDownloadUrl,
               null,
-              emptyList()
+              emptyList(),
+              null
             )
           }
           return@withContext
@@ -973,7 +1077,7 @@ suspend fun checkForUpdate(
         if (isNewerVersion(tagVersion, currentVersion)) {
           onError("A newer release is available, but it does not include a compatible RajTune APK yet.")
         } else {
-          onSuccess(currentVersion, false, emptyList(), "", "", null, null, null, null, emptyList())
+          onSuccess(currentVersion, false, emptyList(), "", "", null, null, null, null, emptyList(), null)
         }
       }
     } catch (e: Exception) {

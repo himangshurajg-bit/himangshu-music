@@ -599,7 +599,7 @@ class MainActivity : ComponentActivity() {
         delay(2000L)
         checkForUpdate(
           context = context,
-          onSuccess = { latestVersion, isAvailable, changelog, _, _, description, _, _, _, _ ->
+          onSuccess = { latestVersion, isAvailable, changelog, _, _, description, _, _, _, _, _ ->
             val currentVersion = BuildConfig.VERSION_NAME
             Log.d(
               "UpdateCheck",

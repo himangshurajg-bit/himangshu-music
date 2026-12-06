@@ -80,4 +80,8 @@
     <string name="new_update">New update</string>
     <string name="release_date_v">Released on: %1$s</string>
     <string name="update_size_v">Size: %1$s MB</string>
+    <string name="small_update_size_v">Small update: %1$s MB</string>
+    <string name="full_download_size_v">Full download: %1$s MB</string>
+    <string name="small_update_button">Small update · %1$s MB</string>
+    <string name="full_download_button">Full download · %1$s MB</string>
 </resources>
