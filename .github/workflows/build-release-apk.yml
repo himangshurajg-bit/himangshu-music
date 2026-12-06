@@ -118,6 +118,7 @@ jobs:
           ./gradlew --no-daemon --max-workers=2 \
             -Pkotlin.compiler.execution.strategy=in-process \
             -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' \
+            -PnoSplits=true \
             :app:bundleUniversalGmsRelease
 
           mapfile -t aabs < <(find app/build/outputs/bundle -type f -name '*.aab' -print)
