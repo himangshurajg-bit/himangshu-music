@@ -1,8 +1,5 @@
 package echo.music.iad1tya.ui.screens.settings
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.provider.Settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -31,8 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import echo.music.iad1tya.BuildConfig
@@ -42,7 +37,9 @@ import echo.music.iad1tya.constants.AudioNormalizationKey
 import echo.music.iad1tya.constants.AudioOffload
 import echo.music.iad1tya.constants.AudioQuality
 import echo.music.iad1tya.constants.AudioQualityKey
+import echo.music.iad1tya.constants.AutoDownloadOnListenKey
 import echo.music.iad1tya.constants.AutoDownloadOnLikeKey
+import echo.music.iad1tya.constants.AutoDownloadLimitKey
 import echo.music.iad1tya.constants.AutoLoadMoreKey
 import echo.music.iad1tya.constants.AutoSkipNextOnErrorKey
 import echo.music.iad1tya.constants.AutomixCrossfadeKey
@@ -54,8 +51,6 @@ import echo.music.iad1tya.constants.CrossfadeGaplessKey
 import echo.music.iad1tya.constants.DisableLoadMoreWhenRepeatAllKey
 import echo.music.iad1tya.constants.DownloadOnWifiOnlyKey
 import echo.music.iad1tya.constants.DownloadWithMetadataKey
-import echo.music.iad1tya.constants.DefaultExternalDownloaderPackage
-import echo.music.iad1tya.constants.ExternalDownloaderAppKey
 import echo.music.iad1tya.constants.EnableBitPerfectUsbDacKey
 import echo.music.iad1tya.constants.EnableExportAsMp3Key
 import echo.music.iad1tya.constants.EnableGoogleCastKey
@@ -69,6 +64,7 @@ import echo.music.iad1tya.constants.PreloadNextSongEnabledKey
 import echo.music.iad1tya.constants.PreloadNextSongLimitKey
 import echo.music.iad1tya.constants.PreventDuplicateTracksInQueueKey
 import echo.music.iad1tya.constants.RememberShuffleAndRepeatKey
+import echo.music.iad1tya.constants.ScreenOffVolumeKeyControlsKey
 import echo.music.iad1tya.constants.ResumeOnBluetoothConnectKey
 import echo.music.iad1tya.constants.SeekExtraSeconds
 import echo.music.iad1tya.constants.ShufflePlaylistFirstKey
@@ -80,9 +76,7 @@ import echo.music.iad1tya.constants.UsbDacVolumeModeKey
 import echo.music.iad1tya.constants.VarispeedKey
 import echo.music.iad1tya.ui.component.DefaultDialog
 import echo.music.iad1tya.ui.component.EnumDialog
-import echo.music.iad1tya.ui.component.TextFieldDialog
 import echo.music.iad1tya.ui.component.IconButton
-import echo.music.iad1tya.ui.component.InfoLabel
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
 import echo.music.iad1tya.ui.utils.backToMain
@@ -181,12 +175,14 @@ fun PlayerSettings(
     rememberPreference(DisableLoadMoreWhenRepeatAllKey, defaultValue = false)
   val (autoDownloadOnLike, onAutoDownloadOnLikeChange) =
     rememberPreference(AutoDownloadOnLikeKey, defaultValue = false)
+  val (autoDownloadOnListen, onAutoDownloadOnListenChange) =
+    rememberPreference(AutoDownloadOnListenKey, defaultValue = false)
+  val (autoDownloadLimit, onAutoDownloadLimitChange) =
+    rememberPreference(AutoDownloadLimitKey, defaultValue = 25)
   val (downloadOnWifiOnly, onDownloadOnWifiOnlyChange) =
     rememberPreference(DownloadOnWifiOnlyKey, defaultValue = false)
   val (downloadWithMetadata, onDownloadWithMetadataChange) =
     rememberPreference(DownloadWithMetadataKey, defaultValue = true)
-  val (externalDownloaderApp, onExternalDownloaderAppChange) =
-    rememberPreference(ExternalDownloaderAppKey, defaultValue = DefaultExternalDownloaderPackage)
   val (similarContentEnabled, similarContentEnabledChange) =
     rememberPreference(key = SimilarContent, defaultValue = true)
   val (autoSkipNextOnError, onAutoSkipNextOnErrorChange) =
@@ -204,6 +200,8 @@ fun PlayerSettings(
   val (lanSyncEnabled, onLanSyncEnabledChange) =
     rememberPreference(echo.music.iad1tya.constants.LanSyncEnabledKey, defaultValue = true)
   val (pauseOnMute, onPauseOnMuteChange) = rememberPreference(PauseOnMute, defaultValue = false)
+  val (screenOffVolumeKeyControls, onScreenOffVolumeKeyControlsChange) =
+    rememberPreference(ScreenOffVolumeKeyControlsKey, defaultValue = true)
   val (resumeOnBluetoothConnect, onResumeOnBluetoothConnectChange) =
     rememberPreference(ResumeOnBluetoothConnectKey, defaultValue = false)
   val (autoplayOnAutomotiveConnect, onAutoplayOnAutomotiveConnectChange) =
@@ -215,7 +213,7 @@ fun PlayerSettings(
   var showAudioQualityWifiDialog by remember { mutableStateOf(false) }
   var showAudioQualityCellularDialog by remember { mutableStateOf(false) }
   var showDownloadQualityDialog by remember { mutableStateOf(false) }
-  var showExternalDownloaderDialog by remember { mutableStateOf(false) }
+  var showAutoDownloadLimitDialog by remember { mutableStateOf(false) }
   var showPlaybackEngineDialog by remember { mutableStateOf(false) }
 
   val (playbackEngine, onPlaybackEngineChange) =
@@ -229,6 +227,27 @@ fun PlayerSettings(
       echo.music.iad1tya.constants.DownloadQualityKey,
       defaultValue = echo.music.iad1tya.constants.DownloadQuality.YOUTUBE,
     )
+
+  if (showAutoDownloadLimitDialog) {
+    EnumDialog(
+      onDismiss = { showAutoDownloadLimitDialog = false },
+      onSelect = {
+        onAutoDownloadLimitChange(it)
+        showAutoDownloadLimitDialog = false
+      },
+      title = stringResource(R.string.auto_download_limit),
+      current = autoDownloadLimit,
+      values = listOf(10, 25, 50, 100, 0),
+      valueText = {
+        if (it == 0) stringResource(R.string.auto_download_limit_unlimited)
+        else pluralStringResource(R.plurals.auto_download_limit_songs, it, it)
+      },
+      valueDescription = {
+        if (it == 0) stringResource(R.string.auto_download_limit_unlimited_desc)
+        else stringResource(R.string.auto_download_limit_finite_desc, it)
+      }
+    )
+  }
 
   if (showAudioQualityWifiDialog) {
     EnumDialog(
@@ -269,23 +288,6 @@ fun PlayerSettings(
         ),
       valueText = { it.label },
       valueDescription = { "${it.detail} (${it.hourly})" },
-    )
-  }
-
-  if (showExternalDownloaderDialog) {
-    TextFieldDialog(
-      title = { Text(stringResource(R.string.downloader_app_package)) },
-      initialTextFieldValue =
-        TextFieldValue(
-          text = externalDownloaderApp,
-          selection = TextRange(externalDownloaderApp.length),
-        ),
-      placeholder = { Text(stringResource(R.string.downloader_app_package_hint)) },
-      extraContent = { InfoLabel(text = stringResource(R.string.downloader_app_package_hint)) },
-      onDone = { onExternalDownloaderAppChange(it.trim()) },
-      onReset = { onExternalDownloaderAppChange(DefaultExternalDownloaderPackage) },
-      resetText = stringResource(R.string.reset),
-      onDismiss = { showExternalDownloaderDialog = false },
     )
   }
 
@@ -495,16 +497,6 @@ fun PlayerSettings(
               },
               onClick = { showAudioQualityCellularDialog = true },
             ),
-          )
-
-          add(
-            Material3SettingsItem(
-              isHighlighted = (highlightKey == stringResource(R.string.external_downloader)),
-              icon = painterResource(R.drawable.download),
-              title = { Text(stringResource(R.string.external_downloader)) },
-              description = { Text(stringResource(R.string.external_downloader_desc)) },
-              onClick = { showExternalDownloaderDialog = true }
-            )
           )
 
           add(
@@ -950,15 +942,6 @@ fun PlayerSettings(
           )
           add(
             Material3SettingsItem(
-              isHighlighted = false,
-              icon = painterResource(R.drawable.graphic_eq),
-              title = { Text("8D stereo audio") },
-              description = { Text("Real-time stereo motion, EQ and ambience controls") },
-              onClick = { navController.navigate("settings/8d-audio") },
-            )
-          )
-          add(
-            Material3SettingsItem(
               isHighlighted = (highlightKey == stringResource(R.string.audio_offload)),
               icon = painterResource(R.drawable.graphic_eq),
               title = { Text(stringResource(R.string.audio_offload)) },
@@ -1203,6 +1186,41 @@ fun PlayerSettings(
             onClick = { onAutoDownloadOnLikeChange(!autoDownloadOnLike) },
           ),
           Material3SettingsItem(
+            isHighlighted = (highlightKey == stringResource(R.string.auto_download_on_listen)),
+            icon = painterResource(R.drawable.download),
+            title = { Text(stringResource(R.string.auto_download_on_listen)) },
+            description = { Text(stringResource(R.string.auto_download_on_listen_desc)) },
+            trailingContent = {
+              Switch(
+                checked = autoDownloadOnListen,
+                onCheckedChange = onAutoDownloadOnListenChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id = if (autoDownloadOnListen) R.drawable.check else R.drawable.close
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                  )
+                }
+              )
+            },
+            onClick = { onAutoDownloadOnListenChange(!autoDownloadOnListen) }
+          ),
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == stringResource(R.string.auto_download_limit)),
+            icon = painterResource(R.drawable.download),
+            title = { Text(stringResource(R.string.auto_download_limit)) },
+            description = {
+              Text(
+                if (autoDownloadLimit == 0) stringResource(R.string.auto_download_limit_unlimited)
+                else pluralStringResource(R.plurals.auto_download_limit_songs, autoDownloadLimit, autoDownloadLimit)
+              )
+            },
+            onClick = { showAutoDownloadLimitDialog = true }
+          ),
+          Material3SettingsItem(
             isHighlighted = (highlightKey == stringResource(R.string.enable_similar_content)),
             icon = painterResource(R.drawable.similar),
             title = { Text(stringResource(R.string.enable_similar_content)) },
@@ -1378,7 +1396,7 @@ fun PlayerSettings(
           ),
           Material3SettingsItem(
             icon = painterResource(R.drawable.cast_tv),
-            title = { Text("Himangshu Connect (LAN Sync)") },
+            title = { Text("Echo Connect (LAN Sync)") },
             description = {
               Text(
                 "Discover Echo Music Desktop on your Wi-Fi for playback handoff, remote control, and podcast sync",
@@ -1423,6 +1441,30 @@ fun PlayerSettings(
               )
             },
             onClick = { onPauseOnMuteChange(!pauseOnMute) },
+          ),
+          Material3SettingsItem(
+            isHighlighted =
+              (highlightKey == stringResource(R.string.screen_off_volume_key_controls)),
+            icon = painterResource(R.drawable.volume_up),
+            title = { Text(stringResource(R.string.screen_off_volume_key_controls)) },
+            description = { Text(stringResource(R.string.screen_off_volume_key_controls_desc)) },
+            trailingContent = {
+              Switch(
+                checked = screenOffVolumeKeyControls,
+                onCheckedChange = onScreenOffVolumeKeyControlsChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id = if (screenOffVolumeKeyControls) R.drawable.check else R.drawable.close
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                  )
+                }
+              )
+            },
+            onClick = { onScreenOffVolumeKeyControlsChange(!screenOffVolumeKeyControls) }
           ),
           Material3SettingsItem(
             isHighlighted = (highlightKey == stringResource(R.string.resume_on_bluetooth_connect)),
@@ -1471,24 +1513,6 @@ fun PlayerSettings(
               )
             },
             onClick = { onAutoplayOnAutomotiveConnectChange(!autoplayOnAutomotiveConnect) },
-          ),
-          Material3SettingsItem(
-            icon = painterResource(R.drawable.screenshot),
-            title = { Text("Always-on player (AOD)") },
-            description = { Text("Open a dim, minimal player screen while you listen") },
-            onClick = { navController.navigate("aod_screen") }
-          ),
-          Material3SettingsItem(
-            icon = painterResource(R.drawable.screenshot),
-            title = { Text("Android system screen saver") },
-            description = { Text("Open Android settings to enable RajTune as a screen saver") },
-            onClick = {
-              try {
-                context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
-              } catch (_: ActivityNotFoundException) {
-                context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))
-              }
-            }
           ),
           Material3SettingsItem(
             isHighlighted =
