@@ -1311,12 +1311,11 @@ object LyricsUtils {
     val trimmed = decodedLyrics.trim()
     val isTtmlOrXml =
       trimmed.startsWith("<") || trimmed.contains("<tt") || trimmed.contains("<p begin")
-    val hasEnhancedTags =
-      trimmed.contains("<") &&
-        trimmed.contains(">") &&
-        RICH_SYNC_WORD_REGEX.containsMatchIn(trimmed)
 
-    if (isTtmlOrXml || hasEnhancedTags || autoParser.canParse(decodedLyrics)) {
+    // Only use AutoParser for TTML/XML lyrics. Routing standard or enhanced LRC
+    // (such as BetterLyrics `{agent:...}` / `{bg}` or YouLyPlus `<mm:ss.SSS>` word-sync)
+    // through AutoParser drops `{agent:...}`/`{bg}` metadata and mis-parses enhanced tags.
+    if (isTtmlOrXml && autoParser.canParse(decodedLyrics)) {
       try {
         val parsed = autoParser.parse(decodedLyrics)
         if (parsed.lines.isNotEmpty()) {
@@ -1335,14 +1334,25 @@ object LyricsUtils {
                       }
                       .filter { it.text.isNotEmpty() }
 
-                  val text = line.syllables.joinToString("") { it.content }.trim()
+                  var text = line.syllables.joinToString("") { it.content }.trim()
+                  val agentMatch = AGENT_REGEX.find(text)
+                  val agent = agentMatch?.groupValues?.get(1)
+                  if (agentMatch != null) {
+                    text = text.replaceFirst(AGENT_REGEX, "").trim()
+                  }
+                  val hasBgMarker = BACKGROUND_REGEX.containsMatchIn(text)
+                  if (hasBgMarker) {
+                    text = text.replaceFirst(BACKGROUND_REGEX, "").trim()
+                  }
                   if (text.isNotBlank()) {
                     val entry =
                       LyricsEntry(
                         time = line.start.toLong(),
                         text = text,
                         words = if (words.isNotEmpty()) words else null,
-                        isBackground = line is KaraokeLine.AccompanimentKaraokeLine,
+                        agent = agent,
+                        isBackground =
+                          hasBgMarker || line is KaraokeLine.AccompanimentKaraokeLine,
                       )
                     if (!line.translation.isNullOrBlank()) {
                       entry.translatedTextFlow.value = line.translation
@@ -1351,12 +1361,23 @@ object LyricsUtils {
                   } else null
                 }
                 is SyncedLine -> {
-                  val text = line.content.trim()
+                  var text = line.content.trim()
+                  val agentMatch = AGENT_REGEX.find(text)
+                  val agent = agentMatch?.groupValues?.get(1)
+                  if (agentMatch != null) {
+                    text = text.replaceFirst(AGENT_REGEX, "").trim()
+                  }
+                  val isBackground = BACKGROUND_REGEX.containsMatchIn(text)
+                  if (isBackground) {
+                    text = text.replaceFirst(BACKGROUND_REGEX, "").trim()
+                  }
                   if (text.isNotBlank()) {
                     val entry =
                       LyricsEntry(
                         time = line.start.toLong(),
                         text = text,
+                        agent = agent,
+                        isBackground = isBackground,
                       )
                     if (!line.translation.isNullOrBlank()) {
                       entry.translatedTextFlow.value = line.translation
@@ -1368,22 +1389,7 @@ object LyricsUtils {
               }
             }
           if (accompanistEntries.isNotEmpty()) {
-            val rawLines =
-              decodedLyrics.lines().filter {
-                it.isNotBlank() &&
-                  !it.trim().startsWith("[offset:") &&
-                  !it.trim().startsWith("[ar:") &&
-                  !it.trim().startsWith("[ti:") &&
-                  !it.trim().startsWith("[al:") &&
-                  !it.trim().startsWith("[by:")
-              }
-            if (
-              isTtmlOrXml ||
-                accompanistEntries.any { it.words?.isNotEmpty() == true } ||
-                accompanistEntries.size >= rawLines.size
-            ) {
-              return accompanistEntries.sorted()
-            }
+            return accompanistEntries.sorted()
           }
         }
       } catch (e: Exception) {
