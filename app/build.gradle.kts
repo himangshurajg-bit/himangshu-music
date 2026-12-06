@@ -116,25 +116,26 @@ android {
       dimension = "abi"
       buildConfigField("String", "ARCHITECTURE", "\"universal\"")
     }
+    // NOTE: no ndk abiFilters here on purpose — AGP forbids ndk abiFilters
+    // together with ABI splits (see the splits block below). Per-ABI native
+    // separation now happens at packaging time via config splits, which carry
+    // the same signing key, so the flavors' BuildConfig values stay for any
+    // tooling that still selects these variants.
     create("arm64") {
       dimension = "abi"
       buildConfigField("String", "ARCHITECTURE", "\"arm64\"")
-      ndk { abiFilters.add("arm64-v8a") }
     }
     create("armeabi") {
       dimension = "abi"
       buildConfigField("String", "ARCHITECTURE", "\"armeabi\"")
-      ndk { abiFilters.add("armeabi-v7a") }
     }
     create("x86") {
       dimension = "abi"
       buildConfigField("String", "ARCHITECTURE", "\"x86\"")
-      ndk { abiFilters.add("x86") }
     }
     create("x86_64") {
       dimension = "abi"
       buildConfigField("String", "ARCHITECTURE", "\"x86_64\"")
-      ndk { abiFilters.add("x86_64") }
     }
   }
 
