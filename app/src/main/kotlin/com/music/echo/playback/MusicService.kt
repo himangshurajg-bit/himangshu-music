@@ -3285,6 +3285,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     reason: Int,
   ) {
     cutoffGuard.onTrackChanged(mediaItem?.mediaId)
+    silenceSkipJob?.cancel()
+    silenceSkipJob = null
+    playerSilenceProcessors.values.forEach { it.resetTracking() }
     val prevItem = trackedMediaItem
     resumePodcastPosition(mediaItem, prevItem, reason)
     applyEpisodeSpeed()
@@ -4466,6 +4469,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   }
 
   private suspend fun performInstantSilenceSkip() {
+    val targetMediaId = player.currentMediaItem?.mediaId ?: return
     val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return
     if (duration <= INSTANT_SILENCE_SKIP_STEP_MS) return
 
@@ -4476,6 +4480,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       while (
         coroutineContext.isActive &&
           instantSilenceSkipEnabled.value &&
+          player.currentMediaItem?.mediaId == targetMediaId &&
           silenceProcessor.isCurrentlySilent()
       ) {
         val current = player.currentPosition
