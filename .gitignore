@@ -39,4 +39,6 @@ lastfm-empty/build/
 BitChord-main/
 ArchiveTune-main/
 PixelMusic-main/
-/app/google-services.json
+
+# Rust build artifacts
+rust/target/
