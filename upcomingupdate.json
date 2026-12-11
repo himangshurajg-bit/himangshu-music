@@ -9,7 +9,8 @@
     "YouTube song menu: hand a selected track to YTDLnis (com.deniscerri.ytdl) for audio downloading, with a clear fallback when the downloader is not installed",
     "In-app always-on player: dimmed playback screen with album artwork, elapsed/total progress, shared playback controls, clock and inline lyrics",
     "Android system music screen saver: separate DreamService with session artwork, progress, playback controls and synced lyrics; enable it in Android Settings → Screen saver",
-    "Home: simpler layout ordered like YouTube Music: filters first with Surprise me, shortcuts, YouTube Music's top sections, then personal ones; lighter section titles and song rows; community playlists off by default and the featured carousel switchable in Content settings"
+    "Home: simpler layout ordered like YouTube Music: filters first with Surprise me, shortcuts, YouTube Music's top sections, then personal ones; lighter section titles and song rows; community playlists off by default and the featured carousel switchable in Content settings",
+    "Hi-Res Audio: opt-in true Hi-Res USB DAC extension on top of bit-perfect output — routes to the DAC at each track's native rate up to a 48/96/192 kHz cap (Auto uses the DAC's own max), with a Hi-Res format badge in the player; needs a USB DAC, otherwise normal output is used"
   ],
   "bug_fixes": [
     "Lyrics: fix 'Refetch' wiping saved lyrics when the fetch fails or returns nothing usable. Fetching now happens off the database executor, keeps the stored lyrics on failure or when offline, and only replaces them when a provider returned real lyrics",
