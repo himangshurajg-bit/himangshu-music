@@ -1,50 +1,11 @@
 {
   "features": [
     "Home: soft glass tiles and a glow light system - reusable glassSurface/GlassCard/GlassPill surfaces and accentGlow/pressGlow modifiers with theme tokens, applied to the home tiles, cards, hero caption and player, with text-safe fills, a fixed glow budget and a fill-only fallback where blur is too expensive",
-    "Updater: publish a structured changelog.json with every release so the update screen shows New features and Bug fixes sections instead of falling back to parsing the release notes as markdown",
-    "Updater: refuse a release built for another build flavor or with a build number Android cannot install over the running build, before anything is downloaded",
-    "Updater: verify the downloaded update's applicationId, build number and signing certificate before handing it to the installer, so a bad release fails with a reason instead of Android's 'App not installed'",
-    "Local Taste Engine: Offline, account-free algorithmic recommendation engine with skip tracking and taste mix generation",
-    "Local Taste Engine (Slice 2): Multi-source Last.fm recommendation pipeline (similar tracks, similar artists, top genres) with 1-hour taste snapshot caching and additive scoring bonuses",
-    "Local Taste Engine (Slice 3): Genre awareness with additive scoring bonus (+1.0), YouTube taste signals extraction, cross-screen generation status synchronization, and 'From Taste' quick action",
-    "Music Flow: optional full-screen vertical swipe discovery (Home shortcut) that plays personalized songs through the existing player, with like/playlist/share/lyrics actions, Not interested / Less like this feedback, Restore previous queue, offline downloaded-song fallback and settings under Settings → Music Flow",
-    "Android Auto: optional autoplay of the restored queue on automotive connect (Settings → Player, default off) and Home browse node with YouTube Home sections, suggested and recent content alongside local library",
-    "Library UI: separate the Library overview into swipeable In App Library and Spotify underlined source tabs with separate sort controls, circular horizontal playlist preview, adaptive grid and inline track search for Spotify playlists, and animated refresh sync status messages (#808)",
-    "YouTube song menu: hand a selected track to YTDLnis (com.deniscerri.ytdl) for audio downloading, with a clear fallback when the downloader is not installed",
-    "In-app always-on player: dimmed playback screen with album artwork, elapsed/total progress, shared playback controls, clock and inline lyrics",
-    "Android system music screen saver: separate DreamService with session artwork, progress, playback controls and synced lyrics; enable it in Android Settings → Screen saver",
-    "Home: simpler layout ordered like YouTube Music: filters first with Surprise me, shortcuts, YouTube Music's top sections, then personal ones; lighter section titles and song rows; community playlists off by default and the featured carousel switchable in Content settings"
+    "Home: bouncy liquid press feedback across the interface - springy press compression, a gentle tilt toward your touch and a springy release on tiles, cards, chips, menus and player controls, with springy item placement on Home; respects reduced-motion settings, and swipe, drag and scrub gestures are untouched",
+    "Home: stronger ambient glow behind content, and a friendly empty state with a Retry button when Home has no sections to show yet"
   ],
   "bug_fixes": [
-    "Updater: launch the install confirmation Android hands back for a pending PackageInstaller session (STATUS_PENDING_USER_ACTION), which could leave a split update stalled with a false failure, and treat a cancelled prompt as a cancellation instead of an error",
-    "Updater: verify the universal APK's sha256 and size before installing it, and cap download retries at three attempts instead of retrying a broken download forever",
-    "Updater: show the release date in local time (it was printed as UTC), pick the ABI split that is actually installed rather than the device's preferred ABI, and cache the installed-APK hashes so an update check no longer re-hashes ~100 MB on every launch",
-    "Updater: show the real reason a download or install failed in the snackbar instead of the generic 'Download Failed'",
-    "Updater: never invent a download URL for a release with no universal APK, and stop a missing external storage directory from redirecting downloads to a relative path",
-    "Updater: delete update files left behind by earlier versions instead of keeping them until the update settings screen is opened a day later",
-    "Release workflow: fail the build when the release tag does not match versionName or the versionCode does not increase over the previous release, and publish releases as a draft that only becomes latest after every asset is uploaded and verified",
-    "Lyrics: fix 'Refetch' wiping saved lyrics when the fetch fails or returns nothing usable. Fetching now happens off the database executor, keeps the stored lyrics on failure or when offline, and only replaces them when a provider returned real lyrics",
-    "Updater: close the HTTP connection on failed update checks (non-200 responses) instead of leaking the socket",
-    "Stats: fix NullPointerException crash when opening Stats by making SongWithStats thumbnailUrl and play counts safely nullable, removing unsafe forced unwraps, and guarding date sequence boundaries (#646)",
-    "Playback: fix custom addon (BitChord) queue repeating the first track audio when advancing, caused by stale trackedMediaItem metadata and loose title-only matching; resolve per-mediaId metadata with strict title+artist+duration match and addon-aware preload",
-    "Android Auto: fix Home shelves rendering without artwork and shuffle-led shelves ('Casuale') browsing empty, by falling back to the first item thumbnail and mapping musicShuffleRenderer",
-    "Android Auto: embed browse artwork in the media item so covers load without the app in the foreground, and stop replacing failed artwork lookups with a blank bitmap",
-    "Prevent missing song-ID map crashes in Quick Picks and Forgotten Favorites by keeping randomized Room relation queries stable across statement resets",
-    "Fix artist names containing & showing as \"amp;\" (e.g. \"Sabin Rai, amp; The Pharaoh\") by decoding HTML entities and dropping orphan entity fragments from YouTube Music API display text at the :innertube parse boundary",
-    "Music Flow: show the translucent play icon on album artwork only while paused, hide it during playback, and keep direct tap playback control",
-    "Music Flow: synchronize lyrics to playback and saved timing offsets, follow paused seeks and song changes, preserve instrumental gaps, and animate line changes with a smooth slide and fade",
-    "Music Flow: automatically scroll long song titles and artist names",
-    "Lyrics: time out stalled providers so other lyrics sources can be tried",
-    "Android Auto: deliver artwork as signed content URIs, cache cluster covers, stabilize Home shelves across reconnects, and fall back to hqdefault when maxresdefault 404s (#677)",
-    "Playback: fix downloaded track playback mismatch when filtering explicit/video songs, and recognize completed offline downloads when contentLength is unset (#666, #674)",
-    "Playlists: allow removing duplicate songs from a playlist directly from the 'Add to playlist' dialog and fix premature dialog dismissal (#655, #675)",
-    "Settings: remove stale search results for lyrics options that no longer exist (provider toggles, per-language romanization, glow effect), so searching settings no longer points to missing options (#700)",
-    "Spotify authentication: retry transient network, HTTP 429 and server errors with bounded backoff and Retry-After handling; propagate coroutine cancellation",
-    "Artist page: the artist's video, or the Apple Music motion art of a top song, plays behind the photo instead of in a small square next to the name, with a chip naming the song; no more stretched YouTube clips, and a lighter fade over the header",
-    "Queue: fix snackbar saying a song was removed from the playlist when swiping it out of the playback queue (#866)",
-    "Home: show YouTube Music shelves made of list rows (Quick picks) and podcast episode cards, which were dropped",
-    "Home: hide the live 'Listen together' stations in every language, and respect the Show speed dial setting",
-    "Spotify: resolve login failures and session expiration using Vivi Music's mobile user-agent WebView flow, resilient nuance caching with GitHub Gist API fallback, server-time offset fallback, and automatic anonymous token recovery (#854, #884)"
+    "Home and shared grids: restore the gap between tiles - glass tiles now sit with clear spacing again instead of edge-to-edge, at the same thumbnail size as before"
   ],
   "contributors": [
     "PurveshShinde"
