@@ -27,10 +27,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.glassSurface
 import echo.music.iad1tya.ui.utils.scrollToOnHighlight
 
 @Composable
@@ -81,14 +84,19 @@ fun Material3SettingsGroup(
           }
 
         Card(
-          modifier = Modifier.fillMaxWidth().animateContentSize(),
+          modifier =
+            Modifier.fillMaxWidth()
+              .animateContentSize()
+              .glassSurface(
+                level = GlassLevel.Card,
+                shape = shape,
+                carriesText = true,
+                // A highlighted row keeps its tint, carried by the glass rather than a solid fill.
+                tint = if (item.isHighlighted) MaterialTheme.colorScheme.surfaceVariant else null,
+                elevation = 0.dp,
+              ),
           shape = shape,
-          colors =
-            CardDefaults.cardColors(
-              containerColor =
-                if (item.isHighlighted) MaterialTheme.colorScheme.surfaceVariant
-                else MaterialTheme.colorScheme.surfaceContainerHigh,
-            ),
+          colors = CardDefaults.cardColors(containerColor = Color.Transparent),
           elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         ) {
           Material3SettingsItemRow(item = item, compact = compact, scrollState = scrollState)
