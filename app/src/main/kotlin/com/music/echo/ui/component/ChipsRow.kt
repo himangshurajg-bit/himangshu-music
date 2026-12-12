@@ -56,7 +56,9 @@ import echo.music.iad1tya.R
 import echo.music.iad1tya.ui.screens.OptionStats
 import echo.music.iad1tya.ui.component.glass.glassPressSheen
 import echo.music.iad1tya.ui.component.glass.glassRim
+import echo.music.iad1tya.ui.component.glass.edgeLight
 import echo.music.iad1tya.ui.component.glass.glassSelectionSheen
+import echo.music.iad1tya.ui.component.glass.liquidGlide
 import echo.music.iad1tya.ui.component.glass.rememberGlassMotion
 import echo.music.iad1tya.ui.component.glass.selectionPopScale
 import echo.music.iad1tya.ui.theme.rajGlass
@@ -127,6 +129,9 @@ fun <E> ChipsRow(
               if (pressed) Modifier.glassRim(color = glass.glowPrimary, shape = chipShape, alpha = 0.65f)
               else Modifier
             )
+            // The rim light travels along the chip's edge, so a selected or pressed chip reads as
+            // lit glass instead of a tinted rectangle.
+            .edgeLight(color = glass.borderLight, shape = chipShape, alpha = 0.34f)
       ) {
       FilterChip(
         label = { Text(label) },
@@ -173,6 +178,7 @@ fun <E> ChipsRow(
         Box(
           modifier =
             Modifier.matchParentSize()
+              .liquidGlide(color = glass.borderLight, shape = chipShape, alpha = 0.10f)
               .glassPressSheen(
                 interactionSource = chipInteraction,
                 color = glass.glowPrimary,
