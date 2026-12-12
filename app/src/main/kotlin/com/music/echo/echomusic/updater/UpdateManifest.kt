@@ -1,5 +1,6 @@
 package echo.music.iad1tya.echomusic.updater
 
+import java.net.URL
 import org.json.JSONObject
 
 /** One downloadable artifact of a split release (the base APK or a config split). */
@@ -21,7 +22,19 @@ data class UpdateManifest(
   val version: String,
   val base: ManifestSplitAsset,
   val splits: Map<String, ManifestSplitAsset>,
-  val fallbackApk: ManifestSplitAsset?
+  val fallbackApk: ManifestSplitAsset?,
+  // Schema v2 release-policy fields. Older manifests omit them and get the
+  // defaults below (full rollout, never forced, stable channel), so v1 and v2
+  // manifests stay readable by both old and new apps.
+  val schemaVersion: Int = 1,
+  val versionName: String = "",
+  val versionCode: Long = 0L,
+  val packageName: String = "",
+  val channel: String = "stable",
+  val rolloutPercent: Int = 100,
+  val forceUpdate: Boolean = false,
+  val minVersionCode: Long = 0L,
+  val publishedAt: String = ""
 )
 
 /** sha256 of the artifacts that are currently installed on the device. */
@@ -44,6 +57,24 @@ fun normalizeSplitName(splitName: String): String {
 /** Normalizes an ABI string ("x86_64") to the same form as [normalizeSplitName] output. */
 fun abiKey(abi: String): String = abi.trim().lowercase().replace('_', '-')
 
+private val SHA256_REGEX = Regex("^[0-9a-fA-F]{64}$")
+
+/** True when [sha256] is a full 64-hex-digit SHA-256 digest. */
+fun isValidSha256(sha256: String): Boolean = SHA256_REGEX.matches(sha256.trim())
+
+/**
+ * True when [url] is an https GitHub release-asset download URL. Manifest URLs
+ * are only ever used to fetch executable APKs, so anything else (a different
+ * host, plain http, a non-download path) is rejected at parse time.
+ */
+fun isAllowedReleaseAssetUrl(url: String): Boolean =
+  runCatching {
+    val parsed = URL(url)
+    parsed.protocol == "https" &&
+      parsed.host.equals("github.com", ignoreCase = true) &&
+      parsed.path.contains("/releases/download/")
+  }.getOrDefault(false)
+
 /** Parses the release's `update-manifest.json`; returns null when it is malformed or incomplete. */
 fun parseUpdateManifest(jsonText: String): UpdateManifest? {
   return try {
@@ -59,11 +90,21 @@ fun parseUpdateManifest(jsonText: String): UpdateManifest? {
     }
     if (splits.isEmpty()) return null
     val fallback = root.optJSONObject("fallbackApk")?.let { parseManifestAsset(it, abi = null) }
+    val versionName = root.optString("versionName", "")
     UpdateManifest(
-      version = root.optString("version", ""),
+      version = root.optString("version", "").ifBlank { versionName },
       base = base,
       splits = splits,
-      fallbackApk = fallback
+      fallbackApk = fallback,
+      schemaVersion = root.optInt("schemaVersion", 1),
+      versionName = versionName,
+      versionCode = root.optLong("versionCode", 0L),
+      packageName = root.optString("package", ""),
+      channel = root.optString("channel", "stable").takeIf { it.isNotBlank() } ?: "stable",
+      rolloutPercent = root.optInt("rolloutPercent", 100).coerceIn(0, 100),
+      forceUpdate = root.optBoolean("forceUpdate", false),
+      minVersionCode = root.optLong("minVersionCode", 0L),
+      publishedAt = root.optString("publishedAt", "")
     )
   } catch (_: Exception) {
     null
@@ -73,7 +114,9 @@ fun parseUpdateManifest(jsonText: String): UpdateManifest? {
 private fun parseManifestAsset(obj: JSONObject, abi: String?): ManifestSplitAsset? {
   val name = obj.optString("name").takeIf { it.isNotBlank() } ?: return null
   val url = obj.optString("url").takeIf { it.isNotBlank() } ?: return null
+  if (!isAllowedReleaseAssetUrl(url)) return null
   val sha = obj.optString("sha256").takeIf { it.isNotBlank() } ?: return null
+  if (!isValidSha256(sha)) return null
   val size = obj.optLong("size", -1L).takeIf { it >= 0 } ?: return null
   return ManifestSplitAsset(name = name, abi = abi, url = url, sizeBytes = size, sha256 = sha.lowercase())
 }
@@ -98,11 +141,20 @@ fun planSplitUpdate(
   val abi = deviceAbi ?: return null
   val abiAsset = manifest.splits[abi] ?: return null
   val selected = mutableListOf<ManifestSplitAsset>()
-  if (installed.baseSha256 == null || !installed.baseSha256.equals(manifest.base.sha256, ignoreCase = true)) {
+  val baseChanged =
+    installed.baseSha256 == null ||
+      !installed.baseSha256.equals(manifest.base.sha256, ignoreCase = true)
+  if (baseChanged) {
     selected += manifest.base
   }
   val installedAbiHash = installed.abiSha256[abiKey(abi)]
-  if (installedAbiHash == null || !installedAbiHash.equals(abiAsset.sha256, ignoreCase = true)) {
+  val splitMissingOrChanged =
+    installedAbiHash == null || !installedAbiHash.equals(abiAsset.sha256, ignoreCase = true)
+  // Coherence: a new base carries a new versionCode, so always pair it with the
+  // device split built for that same versionCode instead of inheriting a split
+  // from the previous version inside the same MODE_INHERIT_EXISTING session.
+  // A split-only download happens only when the installed base already matches.
+  if (baseChanged || splitMissingOrChanged) {
     selected += abiAsset
   }
   if (selected.isEmpty()) {

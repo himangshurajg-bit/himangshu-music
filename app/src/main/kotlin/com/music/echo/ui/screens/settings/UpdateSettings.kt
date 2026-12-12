@@ -15,7 +15,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -36,11 +38,20 @@ import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
 import echo.music.iad1tya.echomusic.component.UpdateInfoDialog
 import echo.music.iad1tya.echomusic.updater.autoClearOldApks
+import echo.music.iad1tya.echomusic.updater.cancelOtaChecks
+import echo.music.iad1tya.echomusic.updater.clearSkippedVersion
+import echo.music.iad1tya.echomusic.updater.fetchTextCached
 import echo.music.iad1tya.echomusic.updater.getAutoUpdateCheckSetting
 import echo.music.iad1tya.echomusic.updater.getBetaUpdatesSetting
 import echo.music.iad1tya.echomusic.updater.getDownloadedApkCount
+import echo.music.iad1tya.echomusic.updater.getSkippedVersionCode
+import echo.music.iad1tya.echomusic.updater.getSkippedVersionTag
 import echo.music.iad1tya.echomusic.updater.getUpdateAvailableState
 import echo.music.iad1tya.echomusic.updater.getUpdateNotificationsSetting
+import echo.music.iad1tya.echomusic.updater.saveAutoUpdateCheckSetting
+import echo.music.iad1tya.echomusic.updater.saveBetaUpdatesSetting
+import echo.music.iad1tya.echomusic.updater.saveUpdateNotificationsSetting
+import echo.music.iad1tya.echomusic.updater.scheduleOtaChecks
 import echo.music.iad1tya.ui.component.IconButton
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
@@ -76,22 +87,52 @@ fun UpdateSettings(
   var apkCount by remember { mutableStateOf(getDownloadedApkCount(context)) }
   var showInfoDialog by remember { mutableStateOf(false) }
   var releaseNotes by remember { mutableStateOf<String?>(null) }
+  var skippedVersionTag by remember { mutableStateOf(getSkippedVersionTag(context)) }
+  var skippedVersionCode by remember { mutableStateOf(getSkippedVersionCode(context)) }
 
-  LaunchedEffect(Unit) {
+  LaunchedEffect(betaUpdatesEnabled) {
     autoClearOldApks(context)
     apkCount = getDownloadedApkCount(context)
 
-    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-      try {
-        val url =
-          java.net.URL("https://api.github.com/repos/himangshurajg-bit/himangshu-music/releases/latest")
-        val json = url.openStream().bufferedReader().use { it.readText() }
-        val targetRelease = JSONObject(json)
-        releaseNotes = targetRelease.getString("body")
-      } catch (e: Exception) {
-        e.printStackTrace()
+    // Timed, redirect-following, ETag-cached fetch (15s connect/read timeouts
+    // inside fetchTextCached) instead of an unbounded URL.openStream() that
+    // would hang this screen on a slow network. Beta users see the newest
+    // listed release, mirroring checkForUpdate's channel choice.
+    val notes =
+      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try {
+          if (betaUpdatesEnabled) {
+            val listJson =
+              fetchTextCached(
+                context,
+                "releases_list",
+                "https://api.github.com/repos/himangshurajg-bit/himangshu-music/releases?per_page=10",
+              )
+            val releases = org.json.JSONArray(listJson ?: "[]")
+            var body: String? = null
+            for (i in 0 until releases.length()) {
+              val candidate = releases.optJSONObject(i) ?: continue
+              if (candidate.optBoolean("draft", false)) continue
+              body = candidate.optString("body", "").takeIf { it.isNotBlank() }
+              if (body != null) break
+            }
+            body
+          } else {
+            val json =
+              fetchTextCached(
+                context,
+                "releases_latest",
+                "https://api.github.com/repos/himangshurajg-bit/himangshu-music/releases/latest",
+              )
+            json?.let { JSONObject(it).optString("body", "").takeIf { b -> b.isNotBlank() } }
+          }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          null
+        }
       }
-    }
+    releaseNotes = notes
   }
 
   if (showInfoDialog) {
@@ -141,6 +182,123 @@ fun UpdateSettings(
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
     )
+
+    Material3SettingsGroup(
+      scrollState = scrollState,
+      title = stringResource(R.string.app_updates_title),
+      items =
+        listOf(
+          Material3SettingsItem(
+            icon = painterResource(R.drawable.refresh),
+            title = { Text(stringResource(R.string.auto_update_check)) },
+            description = { Text(stringResource(R.string.auto_update_check_subtitle)) },
+            trailingContent = {
+              Switch(
+                checked = autoUpdateEnabled,
+                onCheckedChange = { enabled ->
+                  autoUpdateEnabled = enabled
+                  saveAutoUpdateCheckSetting(context, enabled)
+                  if (enabled) {
+                    scheduleOtaChecks(context)
+                  } else {
+                    cancelOtaChecks(context)
+                  }
+                },
+              )
+            },
+            onClick = {
+              val next = !autoUpdateEnabled
+              autoUpdateEnabled = next
+              saveAutoUpdateCheckSetting(context, next)
+              if (next) {
+                scheduleOtaChecks(context)
+              } else {
+                cancelOtaChecks(context)
+              }
+            },
+          ),
+          Material3SettingsItem(
+            icon = painterResource(R.drawable.notification),
+            title = { Text(stringResource(R.string.update_notifications)) },
+            description = { Text(stringResource(R.string.update_notifications_subtitle)) },
+            trailingContent = {
+              Switch(
+                checked = updateNotificationsEnabled,
+                onCheckedChange = { enabled ->
+                  updateNotificationsEnabled = enabled
+                  saveUpdateNotificationsSetting(context, enabled)
+                },
+              )
+            },
+            onClick = {
+              val next = !updateNotificationsEnabled
+              updateNotificationsEnabled = next
+              saveUpdateNotificationsSetting(context, next)
+            },
+          ),
+          Material3SettingsItem(
+            icon = painterResource(R.drawable.deployed_app_update),
+            title = { Text(stringResource(R.string.beta_updates)) },
+            description = { Text(stringResource(R.string.beta_updates_subtitle)) },
+            trailingContent = {
+              Switch(
+                checked = betaUpdatesEnabled,
+                onCheckedChange = { enabled ->
+                  betaUpdatesEnabled = enabled
+                  saveBetaUpdatesSetting(context, enabled)
+                },
+              )
+            },
+            onClick = {
+              val next = !betaUpdatesEnabled
+              betaUpdatesEnabled = next
+              saveBetaUpdatesSetting(context, next)
+            },
+          ),
+        ),
+    )
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    if (skippedVersionTag.isNotBlank() || skippedVersionCode > 0L) {
+      Material3SettingsGroup(
+        scrollState = scrollState,
+        title = stringResource(R.string.skipped_version_title),
+        items =
+          listOf(
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.visibility_off),
+              title = { Text(stringResource(R.string.skipped_version_title)) },
+              description = {
+                Text(
+                  stringResource(
+                    R.string.skipped_version,
+                    skippedVersionTag.ifBlank { skippedVersionCode.toString() },
+                  )
+                )
+              },
+              trailingContent = {
+                TextButton(
+                  onClick = {
+                    clearSkippedVersion(context)
+                    skippedVersionTag = ""
+                    skippedVersionCode = 0L
+                  }
+                ) {
+                  Text(stringResource(R.string.ota_clear))
+                }
+              },
+              onClick = {
+                clearSkippedVersion(context)
+                skippedVersionTag = ""
+                skippedVersionCode = 0L
+              },
+            )
+          ),
+      )
+
+      Spacer(modifier = Modifier.height(16.dp))
+    }
 
     releaseNotes?.let { notes ->
       echo.music.iad1tya.ui.component.PreferenceGroupTitle(title = "What's New")

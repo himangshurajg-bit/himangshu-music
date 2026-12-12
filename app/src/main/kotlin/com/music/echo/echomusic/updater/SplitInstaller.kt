@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageInfo
 import android.os.Build
 import android.util.Log
 import echo.music.iad1tya.echomusic.updater.downloadmanager.DownloadNotificationManager
@@ -36,19 +37,86 @@ fun sha256Hex(file: File): String {
   return digest.digest().joinToString("") { "%02x".format(it) }
 }
 
+/** Package identity read from an APK file before it is handed to an installer. */
+data class ApkIdentity(val packageName: String, val versionCode: Long)
+
+/** Installed versionCode without relying on BuildConfig (flavor-dependent). */
+fun getCurrentVersionCode(context: Context): Long {
+  val info: PackageInfo =
+    runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+      ?: return 0L
+  return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    info.longVersionCode
+  } else {
+    @Suppress("DEPRECATION") info.versionCode.toLong()
+  }
+}
+
+/**
+ * Verifies every file belongs to [expectedPackageName] (blank means this app)
+ * and, when [expectedVersionCode] is positive, to exactly that versionCode.
+ */
+fun verifyApkFiles(
+  context: Context,
+  files: List<File>,
+  expectedPackageName: String = "",
+  expectedVersionCode: Long = 0L
+): Boolean {
+  if (files.isEmpty()) return false
+  val wantedPackage = expectedPackageName.takeIf { it.isNotBlank() } ?: context.packageName
+  return files.all { file ->
+    val identity = inspectApkIdentity(context, file)
+    identity != null &&
+      identity.packageName == wantedPackage &&
+      (expectedVersionCode <= 0L || identity.versionCode == expectedVersionCode)
+  }
+}
+
+/** Reads package/version from [file] using [context]'s PackageManager. */
+fun inspectApkIdentity(context: Context, file: File): ApkIdentity? {
+  if (!file.isFile || file.length() == 0L) return null
+  val info =
+    runCatching {
+      context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+    }.getOrNull()
+      ?: return null
+  val versionCode =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      info.longVersionCode
+    } else {
+      @Suppress("DEPRECATION") info.versionCode.toLong()
+    }
+  return ApkIdentity(info.packageName.orEmpty(), versionCode)
+}
+
+/**
+ * SHA-256 with a small persistent cache keyed by path + length + mtime.
+ * Installed APK paths are stable until the next install, so repeat update
+ * checks no longer re-hash roughly 100 MB every launch.
+ */
+fun sha256HexCached(context: Context, file: File): String {
+  if (!file.isFile) return ""
+  val prefs = context.getSharedPreferences("ota_hash_cache", Context.MODE_PRIVATE)
+  val key = "sha256:${file.absolutePath}:${file.length()}:${file.lastModified()}"
+  prefs.getString(key, null)?.takeIf { isValidSha256(it) }?.let { return it }
+  val computed = sha256Hex(file)
+  prefs.edit().putString(key, computed).apply()
+  return computed
+}
+
 /** Hashes of the base APK and every installed config split, for the update planner. */
 fun collectInstalledSplitHashes(context: Context): InstalledSplitHashes {
   val appInfo =
     runCatching { context.packageManager.getApplicationInfo(context.packageName, 0) }.getOrNull()
       ?: return InstalledSplitHashes(null, emptyMap())
   val baseHash =
-    appInfo.sourceDir?.let { path -> runCatching { sha256Hex(File(path)) }.getOrNull() }
+    appInfo.sourceDir?.let { path -> runCatching { sha256HexCached(context, File(path)) }.getOrNull() }
   val splitNames = appInfo.splitNames ?: emptyArray()
   val splitDirs = appInfo.splitSourceDirs ?: emptyArray()
   val abiHashes = mutableMapOf<String, String>()
   for (i in splitNames.indices) {
     val dir = splitDirs.getOrNull(i) ?: continue
-    val hash = runCatching { sha256Hex(File(dir)) }.getOrNull() ?: continue
+    val hash = runCatching { sha256HexCached(context, File(dir)) }.getOrNull() ?: continue
     abiHashes[normalizeSplitName(splitNames[i])] = hash
   }
   return InstalledSplitHashes(baseHash, abiHashes)

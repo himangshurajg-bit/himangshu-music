@@ -46,7 +46,7 @@
     <string name="app_updates_subtitle">App updates</string>
     <string name="app_update_uptodate">Up to date</string>
     <string name="auto_update_check">Automatic update check</string>
-    <string name="auto_update_check_subtitle">Automatically check for updates when opening the update screen</string>
+    <string name="auto_update_check_subtitle">Periodically check for new versions in the background (about every 12 hours)</string>
     <string name="update_notifications">Update Notifications</string>
     <string name="update_notifications_subtitle">Show a notification when a new update is found</string>
     <string name="settings_check_updates_title">Check for updates</string>
@@ -84,4 +84,9 @@
     <string name="full_download_size_v">Full download: %1$s MB</string>
     <string name="small_update_button">Small update · %1$s MB</string>
     <string name="full_download_button">Full download · %1$s MB</string>
+    <string name="skip_this_version">Skip this version</string>
+    <string name="required_update_notice">This update is required. Please update to continue using RajTune.</string>
+    <string name="skipped_version">Skipping %1$s until you restore offers in Update Settings</string>
+    <string name="ota_clear">Clear</string>
+    <string name="skipped_version_title">Skipped version</string>
 </resources>

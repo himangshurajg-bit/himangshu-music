@@ -73,6 +73,8 @@ import androidx.navigation.NavHostController
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -96,10 +98,15 @@ import echo.music.iad1tya.ui.component.parseMarkdown
 import echo.music.iad1tya.ui.utils.parseMarkdownToSections
 import echo.music.iad1tya.ui.utils.parseSimpleMarkdown
 import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
 import java.net.URL
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.regex.Pattern
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -125,7 +132,10 @@ sealed class EchoUpdateStatus {
     val manifest: UpdateManifest? = null,
     val splitSelection: List<ManifestSplitAsset> = emptyList(),
     // Universal APK size in MB when a split manifest is present.
-    val universalSize: String? = null
+    val universalSize: String? = null,
+    // Manifest schema-v2 policy fields (0/false for legacy releases).
+    val versionCode: Long = 0L,
+    val forceUpdate: Boolean = false
   ) : EchoUpdateStatus()
 
   data class NoUpdate(val version: String) : EchoUpdateStatus()
@@ -230,7 +240,22 @@ fun UpdateScreen(navController: NavHostController) {
     isDownloadComplete = legacyComplete || splitComplete
   }
 
-  fun launchApkInstaller(file: File) {
+  fun launchApkInstaller(
+    file: File,
+    expectedPackageName: String = "",
+    expectedVersionCode: Long = 0L
+  ) {
+    if (!verifyApkFiles(context, listOf(file), expectedPackageName, expectedVersionCode)) {
+      downloadedFile = null
+      downloadedVersion = null
+      isDownloadComplete = false
+      scope.launch {
+        snackbarHostState.showSnackbar(
+          "The downloaded file failed verification. Download it again."
+        )
+      }
+      return
+    }
     try {
       val uri = FileProvider.getUriForFile(context, "${context.packageName}.FileProvider", file)
       val installIntent = Intent(Intent.ACTION_VIEW).apply {
@@ -259,7 +284,14 @@ fun UpdateScreen(navController: NavHostController) {
         action()
       } else {
         val file = downloadedFile
-        if (file != null && file.isFile) launchApkInstaller(file)
+        if (file != null && file.isFile) {
+          val available = status as? EchoUpdateStatus.Available
+          launchApkInstaller(
+            file,
+            available?.manifest?.packageName.orEmpty(),
+            available?.versionCode ?: 0L,
+          )
+        }
         else scope.launch { snackbarHostState.showSnackbar("The downloaded update is no longer available. Download it again.") }
       }
     } else {
@@ -280,7 +312,24 @@ fun UpdateScreen(navController: NavHostController) {
     }
   }
 
-  fun launchSplitInstaller(files: List<File>, version: String) {
+  fun launchSplitInstaller(
+    files: List<File>,
+    version: String,
+    expectedPackageName: String = "",
+    expectedVersionCode: Long = 0L
+  ) {
+    if (!verifyApkFiles(context, files, expectedPackageName, expectedVersionCode)) {
+      splitFiles = null
+      splitDownloadedVersion = null
+      isDownloadComplete = false
+      splitFailed = true
+      scope.launch {
+        snackbarHostState.showSnackbar(
+          "The downloaded files failed verification. Download the full update instead."
+        )
+      }
+      return
+    }
     if (files.any { !it.isFile }) {
       splitFiles = null
       splitDownloadedVersion = null
@@ -348,6 +397,8 @@ fun UpdateScreen(navController: NavHostController) {
         .setInputData(
           workDataOf(
             "apk_url" to urlToDownload,
+            "expected_sha256" to (currentStatus.manifest?.fallbackApk?.sha256 ?: ""),
+            "expected_size" to (currentStatus.manifest?.fallbackApk?.sizeBytes ?: 0L),
             "version" to currentStatus.version,
             "file_size" to (sizeLabel ?: currentStatus.universalSize ?: currentStatus.size)
           )
@@ -371,12 +422,13 @@ fun UpdateScreen(navController: NavHostController) {
     downloadTotalBytes = 0L
   }
 
-  fun triggerUpdateCheck() {
+  fun triggerUpdateCheck(manualCheck: Boolean = true) {
     status = EchoUpdateStatus.Checking
     scope.launch {
       checkForUpdate(
         context = context,
-        onSuccess = { tag, isAvailable, changelog, size, date, description, imageUrl, apkUrl, manifest, splitSelection, universalSize ->
+        manualCheck = manualCheck,
+        onSuccess = { tag, isAvailable, changelog, size, date, description, imageUrl, apkUrl, manifest, splitSelection, universalSize, versionCode, forceUpdate ->
           saveLastCheckedTime(
             context,
             LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMMM yyyy, h:mm a"))
@@ -394,7 +446,9 @@ fun UpdateScreen(navController: NavHostController) {
                 apkUrl = apkUrl,
                 manifest = manifest,
                 splitSelection = splitSelection,
-                universalSize = universalSize
+                universalSize = universalSize,
+                versionCode = versionCode,
+                forceUpdate = forceUpdate
               )
             } else {
               EchoUpdateStatus.NoUpdate(tag)
@@ -409,7 +463,8 @@ fun UpdateScreen(navController: NavHostController) {
 
   LaunchedEffect(Unit) {
     if (autoUpdateCheckEnabled) {
-      triggerUpdateCheck()
+      // Opening the screen is an automatic check: throttling, skip and snooze apply.
+      triggerUpdateCheck(manualCheck = false)
     }
   }
 
@@ -470,7 +525,7 @@ fun UpdateScreen(navController: NavHostController) {
             is EchoUpdateStatus.Error -> {
               AnimatedActionButton(
                 text = stringResource(R.string.check_for_update),
-                onClick = { triggerUpdateCheck() },
+                onClick = { triggerUpdateCheck(manualCheck = true) },
                 enabled = currentStatus !is EchoUpdateStatus.Checking && !isDownloading,
                 modifier = Modifier.fillMaxWidth()
               )
@@ -485,13 +540,15 @@ fun UpdateScreen(navController: NavHostController) {
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                  AnimatedActionButton(
-                    text = stringResource(R.string.later),
-                    onClick = { navController.navigateUp() },
-                    modifier = Modifier.weight(1f),
-                    isOutlined = true,
-                    enabled = !isDownloading
-                  )
+                  if (!currentStatus.forceUpdate) {
+                    AnimatedActionButton(
+                      text = stringResource(R.string.later),
+                      onClick = { navController.navigateUp() },
+                      modifier = Modifier.weight(1f),
+                      isOutlined = true,
+                      enabled = !isDownloading
+                    )
+                  }
                   AnimatedActionButton(
                     text = stringResource(R.string.install),
                     onClick = {
@@ -500,7 +557,13 @@ fun UpdateScreen(navController: NavHostController) {
                         splitFiles?.all { it.isFile } == true &&
                           splitDownloadedVersion == currentStatus.version
                       if (file != null && file.isFile && !splitComplete) {
-                        startInstall { launchApkInstaller(file) }
+                        startInstall {
+                          launchApkInstaller(
+                            file,
+                            currentStatus.manifest?.packageName.orEmpty(),
+                            currentStatus.versionCode,
+                          )
+                        }
                       } else {
                         val splitDownload = splitFiles
                         if (splitDownload.isNullOrEmpty()) {
@@ -509,7 +572,14 @@ fun UpdateScreen(navController: NavHostController) {
                           downloadProgress = 0f
                           return@AnimatedActionButton
                         }
-                        startInstall { launchSplitInstaller(splitDownload, currentStatus.version) }
+                        startInstall {
+                          launchSplitInstaller(
+                            splitDownload,
+                            currentStatus.version,
+                            currentStatus.manifest?.packageName.orEmpty(),
+                            currentStatus.versionCode,
+                          )
+                        }
                       }
                     },
                     modifier = Modifier.weight(1f),
@@ -550,25 +620,43 @@ fun UpdateScreen(navController: NavHostController) {
                     isOutlined = true,
                     enabled = !isDownloading
                   )
-                  TextButton(
-                    onClick = { navController.navigateUp() },
-                    enabled = !isDownloading
-                  ) {
-                    Text(text = stringResource(R.string.later))
+                  if (!currentStatus.forceUpdate) {
+                    TextButton(
+                      onClick = {
+                        saveSkippedVersion(context, currentStatus.version, currentStatus.versionCode)
+                        navController.navigateUp()
+                      },
+                      enabled = !isDownloading
+                    ) {
+                      Text(text = stringResource(R.string.skip_this_version))
+                    }
+                    TextButton(
+                      onClick = { navController.navigateUp() },
+                      enabled = !isDownloading
+                    ) {
+                      Text(text = stringResource(R.string.later))
+                    }
                   }
                 }
               } else {
+                Column(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalArrangement = Arrangement.spacedBy(12.dp),
+                  horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                  AnimatedActionButton(
-                    text = stringResource(R.string.later),
-                    onClick = { navController.navigateUp() },
-                    modifier = Modifier.weight(1f),
-                    isOutlined = true,
-                    enabled = !isDownloading
-                  )
+                  if (!currentStatus.forceUpdate) {
+                    AnimatedActionButton(
+                      text = stringResource(R.string.later),
+                      onClick = { navController.navigateUp() },
+                      modifier = Modifier.weight(1f),
+                      isOutlined = true,
+                      enabled = !isDownloading
+                    )
+                  }
                   AnimatedActionButton(
                     text = stringResource(R.string.update_available),
                     onClick = {
@@ -585,6 +673,18 @@ fun UpdateScreen(navController: NavHostController) {
                     modifier = Modifier.weight(1f),
                     enabled = !isDownloading
                   )
+                }
+                if (!currentStatus.forceUpdate) {
+                  TextButton(
+                    onClick = {
+                      saveSkippedVersion(context, currentStatus.version, currentStatus.versionCode)
+                      navController.navigateUp()
+                    },
+                    enabled = !isDownloading
+                  ) {
+                    Text(text = stringResource(R.string.skip_this_version))
+                  }
+                }
                 }
               }
             }
@@ -671,6 +771,14 @@ fun UpdateScreen(navController: NavHostController) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                   )
+                  if (currentStatus.forceUpdate) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                      text = stringResource(R.string.required_update_notice),
+                      style = MaterialTheme.typography.bodyMedium,
+                      color = MaterialTheme.colorScheme.error
+                    )
+                  }
                   if (!currentStatus.universalSize.isNullOrBlank()) {
                     Text(
                       text =
@@ -894,6 +1002,7 @@ fun isNewerVersion(latestVersion: String, currentVersion: String): Boolean {
 
 suspend fun checkForUpdate(
   context: Context,
+  manualCheck: Boolean = false,
   onSuccess:
     (
       tag: String,
@@ -906,184 +1015,503 @@ suspend fun checkForUpdate(
       apkUrl: String?,
       manifest: UpdateManifest?,
       splitSelection: List<ManifestSplitAsset>,
-      universalSize: String?
+      universalSize: String?,
+      versionCode: Long,
+      forceUpdate: Boolean
     ) -> Unit,
   onError: (String) -> Unit,
 ) {
   withContext(Dispatchers.IO) {
+    val currentVersion = BuildConfig.VERSION_NAME
+    val currentVersionCode = getCurrentVersionCode(context)
+    val nowEpochMillis = System.currentTimeMillis()
+
+    // Automatic checks are throttled so reopening the app does not burn the
+    // shared GitHub API budget on every launch; a manual check always runs.
+    if (OtaPolicy.shouldThrottle(getLastCheckEpochMillis(context), nowEpochMillis, manualCheck)) {
+      withContext(Dispatchers.Main) {
+        onSuccess(currentVersion, false, emptyList(), "", "", null, null, null, null, emptyList(), null, 0L, false)
+      }
+      return@withContext
+    }
+
     try {
-      val json = openTimedStream("https://api.github.com/repos/himangshurajg-bit/himangshu-music/releases/latest")
-        .bufferedReader()
-        .use { it.readText() }
-      val targetRelease = JSONObject(json)
-
-      val currentVersion = BuildConfig.VERSION_NAME
-      val targetTagName = targetRelease.getString("tag_name")
-      val shouldShow = isNewerVersion(targetTagName, currentVersion)
-
-      if (shouldShow) {
-        val tagWithPrefix = targetRelease.getString("tag_name")
-        val displayTag = tagWithPrefix
-
-        val changelogList = mutableListOf<ChangelogSection>()
-        var description: String? = null
-        var imageUrl: String? = null
-        try {
-          val changelogUrl =
-            "https://github.com/himangshurajg-bit/himangshu-music/releases/download/$tagWithPrefix/changelog.json"
-          val changelogJson = openTimedStream(changelogUrl).bufferedReader().use { it.readText() }
-          val changelogData = JSONObject(changelogJson)
-
-          description = changelogData.optString("description").takeIf { it.isNotEmpty() }
-          imageUrl = changelogData.optString("image").takeIf { it.isNotEmpty() }
-
-          val changelogArray = changelogData.getJSONArray("changelog")
-          for (j in 0 until changelogArray.length()) {
-            val sectionObj = changelogArray.getJSONObject(j)
-            val title = sectionObj.getString("title")
-            val itemsArray = sectionObj.getJSONArray("items")
-            val itemsList = mutableListOf<String>()
-            for (k in 0 until itemsArray.length()) {
-              itemsList.add(itemsArray.getString(k))
-            }
-            changelogList.add(ChangelogSection(title, itemsList))
-          }
-        } catch (e: Exception) {
-          var body =
-            targetRelease.optString("body", context.getString(R.string.no_changelog_available))
-
-          val imageRegex = Regex("!\\[(.*?)\\]\\((.*?)\\)")
-          val match = imageRegex.find(body)
-          if (match != null) {
-            imageUrl = match.groupValues[2]
-            body = body.replace(match.value, "").trim()
-          }
-          val (parsedDesc, parsedSections) = parseMarkdownToSections(body)
-          description = parsedDesc ?: body.takeIf { parsedSections.isEmpty() }
-          changelogList.addAll(parsedSections)
-        }
-
-        val publishedAt = targetRelease.getString("published_at")
-        val formattedReleaseDate = formatGitHubDate(publishedAt)
-        val assets = targetRelease.getJSONArray("assets")
-
-        // Split releases also publish update-manifest.json. When one is present
-        // and parses, this build prefers it: only the artifacts whose sha256
-        // changed are downloaded, and the legacy universal APK (always shipped
-        // alongside) stays the fallback.
-        val manifestAsset = (0 until assets.length())
-          .map { assets.getJSONObject(it) }
-          .firstOrNull { it.optString("name").equals("update-manifest.json", ignoreCase = true) }
-        if (manifestAsset != null) {
-          val manifestUrl = manifestAsset.optString("browser_download_url").takeIf { url ->
-            runCatching {
-              URL(url).let {
-                it.protocol == "https" && it.host == "github.com" &&
-                  it.path.contains("/releases/download/")
-              }
-            }.getOrDefault(false)
-          }
-          if (!manifestUrl.isNullOrBlank()) {
-            try {
-              val manifestText = openTimedStream(manifestUrl).bufferedReader().use { it.readText() }
-              val manifest = parseUpdateManifest(manifestText)
-              val installed = collectInstalledSplitHashes(context)
-              val plan = manifest?.let {
-                planSplitUpdate(it, Build.SUPPORTED_ABIS.firstOrNull(), installed)
-              }
-              if (manifest != null && plan != null) {
-                val splitSizeMB = String.format(
-                  "%.1f",
-                  plan.sumOf { it.sizeBytes } / (1024.0 * 1024.0)
-                )
-                val legacyAsset = (0 until assets.length())
-                  .map { assets.getJSONObject(it) }
-                  .firstOrNull { asset ->
-                    val name = asset.optString("name").lowercase()
-                    name.endsWith(".apk") && !name.contains("debug") &&
-                      name.contains("universal") && name.contains("gms") && name.contains("release")
-                  }
-                val legacyUrl = legacyAsset?.optString("browser_download_url")
-                  ?.takeIf { url ->
-                    runCatching {
-                      URL(url).let {
-                        it.protocol == "https" && it.host == "github.com" &&
-                          it.path.contains("/releases/download/")
-                      }
-                    }.getOrDefault(false)
-                  }
-                val universalSizeMB = legacyAsset?.optLong("size", 0L)?.let { bytes ->
-                  if (bytes > 0) String.format("%.1f", bytes / (1024.0 * 1024.0)) else null
-                }
-                withContext(Dispatchers.Main) {
-                  onSuccess(
-                    displayTag,
-                    true,
-                    changelogList,
-                    splitSizeMB,
-                    formattedReleaseDate,
-                    description,
-                    imageUrl,
-                    legacyUrl?.takeIf { it.isNotBlank() },
-                    manifest,
-                    plan,
-                    universalSizeMB
-                  )
-                }
-                return@withContext
-              }
-            } catch (e: Exception) {
-              Log.w("UpdateCheck", "Split manifest unavailable; trying the legacy APK", e)
-            }
+      val betaEnabled = getBetaUpdatesSetting(context)
+      val targetRelease: JSONObject
+      if (betaEnabled) {
+        val listJson =
+          fetchTextCached(
+              context,
+              "releases_list",
+              "https://api.github.com/repos/himangshurajg-bit/himangshu-music/releases?per_page=10",
+            )
+            ?: throw IOException("Beta release list unavailable")
+        val releases = JSONArray(listJson)
+        var chosen: JSONObject? = null
+        for (i in 0 until releases.length()) {
+          val candidate = releases.optJSONObject(i) ?: continue
+          if (candidate.optBoolean("draft", false)) continue
+          val tag = candidate.optString("tag_name", "")
+          if (tag.isBlank()) continue
+          if (isNewerVersion(tag, currentVersion)) {
+            chosen = candidate
+            break
           }
         }
+        targetRelease =
+          chosen
+            ?: run {
+              withContext(Dispatchers.Main) {
+                onSuccess(currentVersion, false, emptyList(), "", "", null, null, null, null, emptyList(), null, 0L, false)
+              }
+              return@withContext
+            }
+      } else {
+        val releaseJson =
+          fetchTextCached(
+              context,
+              "releases_latest",
+              "https://api.github.com/repos/himangshurajg-bit/himangshu-music/releases/latest",
+            )
+            ?: throw IOException("Latest release unavailable")
+        targetRelease = JSONObject(releaseJson)
+      }
+      saveLastCheckEpochMillis(context, System.currentTimeMillis())
 
-        val compatibleAsset = (0 until assets.length())
+      val targetTagName = targetRelease.optString("tag_name", "")
+      val isNewerByTag =
+        targetTagName.isNotBlank() && isNewerVersion(targetTagName, currentVersion)
+      if (!isNewerByTag) {
+        saveOtaAvailableOffer(context, null, 0L, false)
+        withContext(Dispatchers.Main) {
+          onSuccess(currentVersion, false, emptyList(), "", "", null, null, null, null, emptyList(), null, 0L, false)
+        }
+        return@withContext
+      }
+      val displayTag = targetTagName
+
+      val changelogList = mutableListOf<ChangelogSection>()
+      var description: String? = null
+      var imageUrl: String? = null
+      try {
+        val changelogUrl =
+          "https://github.com/himangshurajg-bit/himangshu-music/releases/download/$displayTag/changelog.json"
+        val changelogJsonText =
+          fetchTextCached(context, "changelog_$displayTag", changelogUrl)
+            ?: throw IOException("changelog.json unavailable")
+        val changelogData = JSONObject(changelogJsonText)
+
+        description = changelogData.optString("description").takeIf { it.isNotEmpty() }
+        imageUrl = changelogData.optString("image").takeIf { it.isNotEmpty() }
+
+        val changelogArray = changelogData.getJSONArray("changelog")
+        for (j in 0 until changelogArray.length()) {
+          val sectionObj = changelogArray.getJSONObject(j)
+          val title = sectionObj.getString("title")
+          val itemsArray = sectionObj.getJSONArray("items")
+          val itemsList = mutableListOf<String>()
+          for (k in 0 until itemsArray.length()) {
+            itemsList.add(itemsArray.getString(k))
+          }
+          changelogList.add(ChangelogSection(title, itemsList))
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        var body =
+          targetRelease.optString("body", context.getString(R.string.no_changelog_available))
+
+        val imageRegex = Regex("!\\[(.*?)\\]\\((.*?)\\)")
+        val match = imageRegex.find(body)
+        if (match != null) {
+          imageUrl = match.groupValues[2]
+          body = body.replace(match.value, "").trim()
+        }
+        val (parsedDesc, parsedSections) = parseMarkdownToSections(body)
+        description = parsedDesc ?: body.takeIf { parsedSections.isEmpty() }
+        changelogList.addAll(parsedSections)
+      }
+
+      val publishedAt = targetRelease.optString("published_at", "")
+      val formattedReleaseDate = formatGitHubDate(publishedAt)
+      val assets = targetRelease.optJSONArray("assets") ?: JSONArray()
+
+      // Split releases also publish update-manifest.json. When one is present,
+      // parses, and belongs to this package, this build prefers it: only the
+      // artifacts whose sha256 changed are downloaded, and the universal APK
+      // (always shipped alongside) stays the fallback.
+      var manifest: UpdateManifest? = null
+      try {
+        val manifestAsset =
+          (0 until assets.length())
+            .map { assets.getJSONObject(it) }
+            .firstOrNull { it.optString("name").equals("update-manifest.json", ignoreCase = true) }
+        val assetUrl =
+          manifestAsset
+            ?.optString("browser_download_url")
+            ?.takeIf { isAllowedReleaseAssetUrl(it) }
+        val directUrl =
+          "https://github.com/himangshurajg-bit/himangshu-music/releases/download/$displayTag/update-manifest.json"
+        val manifestText =
+          assetUrl?.let { fetchTextCached(context, "manifest_$displayTag", it) }
+            ?: fetchTextCached(context, "manifest_$displayTag", directUrl)
+        if (!manifestText.isNullOrBlank()) {
+          val parsed = parseUpdateManifest(manifestText)
+          if (parsed != null &&
+            (parsed.packageName.isBlank() || parsed.packageName == context.packageName)) {
+            manifest = parsed
+          } else if (parsed != null) {
+            Log.w(
+              "UpdateCheck",
+              "Manifest package ${parsed.packageName} does not match ${context.packageName}; ignoring it",
+            )
+          }
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.w("UpdateCheck", "Split manifest unavailable; trying the legacy APK", e)
+      }
+
+      val confirmNow = System.currentTimeMillis()
+      val forced = OtaPolicy.isForcedUpdate(manifest, currentVersionCode)
+      val offerAllowed =
+        OtaPolicy.shouldOfferUpdate(
+          isNewerByTag = true,
+          versionTag = displayTag,
+          manifest = manifest,
+          currentVersionCode = currentVersionCode,
+          installId = getOrCreateOtaInstallId(context),
+          manualCheck = manualCheck,
+          skippedVersionTag = getSkippedVersionTag(context),
+          skippedVersionCode = getSkippedVersionCode(context),
+          snoozedVersionTag = getSnoozedVersionTag(context),
+          snoozedVersionCode = getSnoozedVersionCode(context),
+          snoozedUntilEpochMillis = getSnoozedUntilEpochMillis(context),
+          nowEpochMillis = confirmNow,
+        )
+      if (!offerAllowed) {
+        // Newer release exists, but policy hides it for now (skipped, snoozed,
+        // outside the rollout, or not ahead by versionCode).
+        withContext(Dispatchers.Main) {
+          onSuccess(currentVersion, false, emptyList(), "", "", null, null, null, null, emptyList(), null, 0L, false)
+        }
+        return@withContext
+      }
+
+      val legacyAsset =
+        (0 until assets.length())
           .map { assets.getJSONObject(it) }
           .firstOrNull { asset ->
             val name = asset.optString("name").lowercase()
             name.endsWith(".apk") && !name.contains("debug") &&
               name.contains("universal") && name.contains("gms") && name.contains("release")
           }
-        val apkSizeInMB = compatibleAsset?.optLong("size", 0L)?.let { bytes ->
+      val legacyUrl =
+        legacyAsset
+          ?.optString("browser_download_url")
+          ?.takeIf { isAllowedReleaseAssetUrl(it) }
+      val universalSizeMB =
+        legacyAsset?.optLong("size", 0L)?.let { bytes ->
+          if (bytes > 0) String.format("%.1f", bytes / (1024.0 * 1024.0)) else null
+        }
+      val apkSizeInMB =
+        legacyAsset?.optLong("size", 0L)?.let { bytes ->
           if (bytes > 0) String.format("%.1f", bytes / (1024.0 * 1024.0)) else ""
         } ?: ""
-        val apkDownloadUrl = compatibleAsset?.optString("browser_download_url")?.takeIf { url ->
-          runCatching { URL(url).let { it.protocol == "https" && it.host == "github.com" && it.path.contains("/releases/download/") } }.getOrDefault(false)
-        }.orEmpty()
 
-        if (apkDownloadUrl.isNotEmpty()) {
-          withContext(Dispatchers.Main) {
-            onSuccess(
-              displayTag,
-              true,
-              changelogList,
-              apkSizeInMB,
-              formattedReleaseDate,
-              description,
-              imageUrl,
-              apkDownloadUrl,
-              null,
-              emptyList(),
-              null
-            )
-          }
-          return@withContext
+      val parsedManifest = manifest
+      val plan: List<ManifestSplitAsset>? =
+        parsedManifest?.let { m ->
+          val installed = collectInstalledSplitHashes(context)
+          planSplitUpdate(m, Build.SUPPORTED_ABIS.firstOrNull(), installed)
         }
-      }
+      val preferredUrl = parsedManifest?.fallbackApk?.url ?: legacyUrl
+      val targetVersionCode = parsedManifest?.versionCode ?: 0L
+      saveOtaAvailableOffer(context, displayTag, targetVersionCode, forced)
 
-      val tagVersion = runCatching { JSONObject(json).optString("tag_name", currentVersion) }.getOrDefault(currentVersion)
       withContext(Dispatchers.Main) {
-        if (isNewerVersion(tagVersion, currentVersion)) {
-          onError("A newer release is available, but it does not include a compatible RajTune APK yet.")
+        if (parsedManifest != null && !plan.isNullOrEmpty()) {
+          val splitSizeMB =
+            String.format("%.1f", plan.sumOf { it.sizeBytes } / (1024.0 * 1024.0))
+          onSuccess(
+            displayTag,
+            true,
+            changelogList,
+            splitSizeMB,
+            formattedReleaseDate,
+            description,
+            imageUrl,
+            preferredUrl?.takeIf { it.isNotBlank() },
+            parsedManifest,
+            plan,
+            universalSizeMB,
+            targetVersionCode,
+            forced,
+          )
+        } else if (!preferredUrl.isNullOrBlank()) {
+          onSuccess(
+            displayTag,
+            true,
+            changelogList,
+            apkSizeInMB,
+            formattedReleaseDate,
+            description,
+            imageUrl,
+            preferredUrl,
+            parsedManifest,
+            emptyList(),
+            null,
+            targetVersionCode,
+            forced,
+          )
         } else {
-          onSuccess(currentVersion, false, emptyList(), "", "", null, null, null, null, emptyList(), null)
+          onError("A newer release is available, but it does not include a compatible RajTune APK yet.")
         }
       }
+    } catch (e: CancellationException) {
+      throw e
     } catch (e: Exception) {
       Log.e("UpdateCheck", "Error checking for updates: ${e.message}", e)
       withContext(Dispatchers.Main) { onError(context.getString(R.string.cant_check_updates)) }
     }
+  }
+}
+
+/** Result of one OTA text fetch; [text] is null on a 304 or any non-200 answer. */
+private data class FetchedText(val text: String?, val etag: String?)
+
+private val OTA_ALLOWED_HOSTS =
+  setOf(
+    "api.github.com",
+    "github.com",
+    "release-assets.githubusercontent.com",
+    "objects.githubusercontent.com",
+    "objects-origin.githubusercontent.com",
+    "nightly.link",
+  )
+
+/**
+ * Fetches a small OTA text resource following redirects manually. GitHub
+ * release-asset URLs redirect across hosts (github.com ->
+ * release-assets.githubusercontent.com), which the old plain-URL code never
+ * followed, so manifest/changelog fetches silently failed. Every hop must be
+ * https on an allow-listed host. The first request may carry an [etag]; a 304
+ * comes back as a null text so the caller can serve its cached copy.
+ */
+private fun fetchTextFollowingRedirects(urlText: String, etag: String?): FetchedText {
+  var current = urlText
+  var hops = 0
+  while (true) {
+    val url = URL(current)
+    require(url.protocol == "https") { "Refusing non-https OTA fetch: $current" }
+    require(url.host.lowercase() in OTA_ALLOWED_HOSTS) {
+      "Refusing OTA fetch to untrusted host: ${url.host}"
+    }
+    val connection =
+      (url.openConnection() as HttpURLConnection).apply {
+        instanceFollowRedirects = false
+        connectTimeout = 15_000
+        readTimeout = 15_000
+        setRequestProperty(
+          "User-Agent",
+          "RajTune-OTA (+https://github.com/himangshurajg-bit/himangshu-music)",
+        )
+        setRequestProperty("Accept", "application/vnd.github+json, application/json;q=0.9, */*;q=0.8")
+        if (!etag.isNullOrBlank() && hops == 0) {
+          setRequestProperty("If-None-Match", etag)
+        }
+      }
+    try {
+      when (val code = connection.responseCode) {
+        HttpURLConnection.HTTP_NOT_MODIFIED -> return FetchedText(null, etag)
+        HttpURLConnection.HTTP_OK -> {
+          val body = connection.inputStream.bufferedReader().use { it.readText() }
+          return FetchedText(body, connection.getHeaderField("ETag") ?: etag)
+        }
+        in 300..399 -> {
+          val location = connection.getHeaderField("Location")
+          if (location.isNullOrBlank() || ++hops > 10) return FetchedText(null, etag)
+          current = URL(url, location).toString()
+        }
+        else -> {
+          Log.w("UpdateCheck", "OTA fetch got HTTP $code for ${url.host}")
+          return FetchedText(null, etag)
+        }
+      }
+    } finally {
+      connection.disconnect()
+    }
+  }
+}
+
+/**
+ * ETag-cached fetch for OTA text endpoints. The body and validator are kept
+ * in the shared settings prefs; a 304 (or a network failure) serves the last
+ * good copy instead of failing the whole update check.
+ */
+fun fetchTextCached(context: Context, key: String, urlText: String): String? {
+  val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  val etagKey = "ota_etag_$key"
+  val bodyKey = "ota_body_$key"
+  val cachedEtag = prefs.getString(etagKey, null)
+  val cachedBody = prefs.getString(bodyKey, null)
+  val fetched =
+    try {
+      fetchTextFollowingRedirects(urlText, cachedEtag)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      Log.w("UpdateCheck", "OTA fetch failed for $key: ${e.message}")
+      return cachedBody
+    }
+  val text = fetched.text ?: return cachedBody
+  prefs
+    .edit()
+    .putString(bodyKey, text)
+    .putString(etagKey, fetched.etag ?: cachedEtag)
+    .apply()
+  return text
+}
+
+// ---- OTA policy persistence (keys live alongside the other update prefs) ----
+
+const val KEY_OTA_LAST_CHECK_EPOCH = "ota_last_check_epoch"
+
+fun getLastCheckEpochMillis(context: Context): Long {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  return sharedPrefs.getLong(KEY_OTA_LAST_CHECK_EPOCH, 0L)
+}
+
+fun saveLastCheckEpochMillis(context: Context, epochMillis: Long) {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  sharedPrefs.edit().putLong(KEY_OTA_LAST_CHECK_EPOCH, epochMillis).apply()
+}
+
+const val KEY_OTA_INSTALL_ID = "ota_install_id"
+
+/** Stable per-install random id used only to bucket rollout percentages. */
+fun getOrCreateOtaInstallId(context: Context): String {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  sharedPrefs.getString(KEY_OTA_INSTALL_ID, null)?.takeIf { it.isNotBlank() }?.let { return it }
+  val id = UUID.randomUUID().toString()
+  sharedPrefs.edit().putString(KEY_OTA_INSTALL_ID, id).apply()
+  return id
+}
+
+const val KEY_OTA_SKIPPED_TAG = "ota_skip_tag"
+const val KEY_OTA_SKIPPED_CODE = "ota_skip_code"
+
+fun saveSkippedVersion(context: Context, tag: String, versionCode: Long) {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  sharedPrefs
+    .edit()
+    .putString(KEY_OTA_SKIPPED_TAG, tag)
+    .putLong(KEY_OTA_SKIPPED_CODE, versionCode)
+    .apply()
+}
+
+fun getSkippedVersionTag(context: Context): String {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  return sharedPrefs.getString(KEY_OTA_SKIPPED_TAG, "") ?: ""
+}
+
+fun getSkippedVersionCode(context: Context): Long {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  return sharedPrefs.getLong(KEY_OTA_SKIPPED_CODE, 0L)
+}
+
+fun clearSkippedVersion(context: Context) {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  sharedPrefs.edit().remove(KEY_OTA_SKIPPED_TAG).remove(KEY_OTA_SKIPPED_CODE).apply()
+}
+
+const val KEY_OTA_SNOOZE_UNTIL = "ota_snooze_until"
+const val KEY_OTA_SNOOZE_TAG = "ota_snooze_tag"
+const val KEY_OTA_SNOOZE_CODE = "ota_snooze_code"
+
+fun saveSnoozedOffer(context: Context, tag: String, versionCode: Long) {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  sharedPrefs
+    .edit()
+    .putLong(KEY_OTA_SNOOZE_UNTIL, System.currentTimeMillis() + OtaPolicy.SNOOZE_DURATION_MS)
+    .putString(KEY_OTA_SNOOZE_TAG, tag)
+    .putLong(KEY_OTA_SNOOZE_CODE, versionCode)
+    .apply()
+}
+
+fun getSnoozedUntilEpochMillis(context: Context): Long {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  return sharedPrefs.getLong(KEY_OTA_SNOOZE_UNTIL, 0L)
+}
+
+fun getSnoozedVersionTag(context: Context): String {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  return sharedPrefs.getString(KEY_OTA_SNOOZE_TAG, "") ?: ""
+}
+
+fun getSnoozedVersionCode(context: Context): Long {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  return sharedPrefs.getLong(KEY_OTA_SNOOZE_CODE, 0L)
+}
+
+const val KEY_OTA_AVAILABLE_TAG = "ota_available_tag"
+const val KEY_OTA_AVAILABLE_CODE = "ota_available_code"
+const val KEY_OTA_AVAILABLE_FORCE = "ota_available_force"
+
+/** Persists the latest offered release so other surfaces can reuse it; null tag clears. */
+fun saveOtaAvailableOffer(context: Context, tag: String?, versionCode: Long, force: Boolean) {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  val editor = sharedPrefs.edit()
+  if (tag.isNullOrBlank()) {
+    editor
+      .remove(KEY_OTA_AVAILABLE_TAG)
+      .remove(KEY_OTA_AVAILABLE_CODE)
+      .remove(KEY_OTA_AVAILABLE_FORCE)
+  } else {
+    editor
+      .putString(KEY_OTA_AVAILABLE_TAG, tag)
+      .putLong(KEY_OTA_AVAILABLE_CODE, versionCode)
+      .putBoolean(KEY_OTA_AVAILABLE_FORCE, force)
+  }
+  editor.apply()
+}
+
+fun getOtaAvailableTag(context: Context): String {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  return sharedPrefs.getString(KEY_OTA_AVAILABLE_TAG, "") ?: ""
+}
+
+fun getOtaAvailableCode(context: Context): Long {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  return sharedPrefs.getLong(KEY_OTA_AVAILABLE_CODE, 0L)
+}
+
+fun getOtaAvailableForce(context: Context): Boolean {
+  val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  return sharedPrefs.getBoolean(KEY_OTA_AVAILABLE_FORCE, false)
+}
+
+/** Periodic background OTA check (every 12h, network required). */
+fun scheduleOtaChecks(context: Context) {
+  try {
+    val request =
+      PeriodicWorkRequestBuilder<OtaCheckWorker>(12, TimeUnit.HOURS)
+        .setConstraints(
+          Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        )
+        .build()
+    WorkManager.getInstance(context)
+      .enqueueUniquePeriodicWork("ota_periodic_check", ExistingPeriodicWorkPolicy.UPDATE, request)
+  } catch (e: Exception) {
+    Log.w("UpdateCheck", "Could not schedule OTA checks: ${e.message}", e)
+  }
+}
+
+fun cancelOtaChecks(context: Context) {
+  try {
+    WorkManager.getInstance(context).cancelUniqueWork("ota_periodic_check")
+  } catch (_: Exception) {
   }
 }
 
@@ -1111,27 +1539,24 @@ data class WhatsNewInfo(
 private fun formatMiB(bytes: Long): String =
   if (bytes <= 0) "0.0 MiB" else String.format("%.1f MiB", bytes / (1024.0 * 1024.0))
 
-private fun openTimedStream(url: String): java.io.InputStream =
-  (URL(url).openConnection() as java.net.URLConnection)
-    .apply {
-      connectTimeout = 15_000
-      readTimeout = 15_000
-    }
-    .getInputStream()
-
 /**
  * Looks up the release whose tag matches [currentVersion] (not necessarily the latest — the user
  * may be a version or two behind "latest" right after installing an update) and returns its
- * changelog, mirroring the parsing [checkForUpdate] does for the newest release.
+ * changelog, mirroring the parsing [checkForUpdate] does for the newest release. Fetches go
+ * through the ETag cache + redirect-following helper, so a release-asset redirect no longer
+ * silently empties the result.
  */
-suspend fun fetchChangelogForVersion(currentVersion: String): WhatsNewInfo? =
+suspend fun fetchChangelogForVersion(context: Context, currentVersion: String): WhatsNewInfo? =
   withContext(Dispatchers.IO) {
     try {
       val cleanCurrent = currentVersion.removePrefix("b").removePrefix("v").trim()
       val releasesJson =
-        openTimedStream("https://api.github.com/repos/himangshurajg-bit/himangshu-music/releases")
-          .bufferedReader()
-          .use { it.readText() }
+        fetchTextCached(
+          context,
+          "releases_list",
+          "https://api.github.com/repos/himangshurajg-bit/himangshu-music/releases?per_page=100",
+        )
+          ?: return@withContext null
       val releases = JSONArray(releasesJson)
 
       var matchedRelease: JSONObject? = null
@@ -1149,13 +1574,14 @@ suspend fun fetchChangelogForVersion(currentVersion: String): WhatsNewInfo? =
       val changelogList = mutableListOf<ChangelogSection>()
       var description: String? = null
       try {
-        val changelogJson =
-          openTimedStream(
-              "https://github.com/himangshurajg-bit/himangshu-music/releases/download/$tag/changelog.json"
-            )
-            .bufferedReader()
-            .use { it.readText() }
-        val changelogData = JSONObject(changelogJson)
+        val changelogJsonText =
+          fetchTextCached(
+            context,
+            "changelog_$tag",
+            "https://github.com/himangshurajg-bit/himangshu-music/releases/download/$tag/changelog.json",
+          )
+            ?: throw IOException("changelog.json unavailable")
+        val changelogData = JSONObject(changelogJsonText)
         description = changelogData.optString("description").takeIf { it.isNotEmpty() }
         val changelogArray = changelogData.getJSONArray("changelog")
         for (j in 0 until changelogArray.length()) {
@@ -1168,6 +1594,8 @@ suspend fun fetchChangelogForVersion(currentVersion: String): WhatsNewInfo? =
           }
           changelogList.add(ChangelogSection(title, itemsList))
         }
+      } catch (e: CancellationException) {
+        throw e
       } catch (e: Exception) {
         var body = release.optString("body", "")
         val imageRegex = Regex("!\\[(.*?)\\]\\((.*?)\\)")
@@ -1179,6 +1607,8 @@ suspend fun fetchChangelogForVersion(currentVersion: String): WhatsNewInfo? =
 
       if (changelogList.isEmpty() && description.isNullOrBlank()) return@withContext null
       WhatsNewInfo(changelogList, description)
+    } catch (e: CancellationException) {
+      throw e
     } catch (e: Exception) {
       Log.e("WhatsNew", "Failed to fetch changelog for version $currentVersion: ${e.message}", e)
       null
