@@ -102,7 +102,7 @@ fun Modifier.glassSurface(
   shape: Shape = RoundedCornerShape(rajGlass().tileCorner),
   carriesText: Boolean = false,
   glowColor: Color? = null,
-  glowAlpha: Float = 0.28f,
+  glowAlpha: Float = 0.20f,
   elevation: Dp = 8.dp,
   tint: Color? = null,
   tintAlpha: Float? = null,
@@ -125,7 +125,7 @@ fun Modifier.glassSurface(
 
   var surface = this
   if (glowColor != null && glowAlpha > 0f) {
-    surface = surface.accentGlow(color = glowColor, alpha = glowAlpha, spread = 52.dp)
+    surface = surface.accentGlow(color = glowColor, alpha = glowAlpha, spread = 44.dp)
   }
   return surface
     .shadow(
