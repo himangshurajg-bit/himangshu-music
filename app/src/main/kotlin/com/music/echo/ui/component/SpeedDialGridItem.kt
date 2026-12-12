@@ -55,7 +55,7 @@ fun SpeedDialGridItem(
         // instead of spilling into the gap around the tile.
         .then(
           if (isActive) {
-            Modifier.accentGlow(color = glass.glowPrimary, alpha = 0.34f, spread = 26.dp)
+            Modifier.accentGlow(color = glass.glowPrimary, alpha = 0.22f, spread = 20.dp)
           } else {
             Modifier
           }
@@ -66,7 +66,7 @@ fun SpeedDialGridItem(
         .glassRim(
           color = if (isActive) glass.glowPrimary else glass.borderLight,
           shape = tileShape,
-          alpha = if (isActive) 0.95f else 0.50f,
+          alpha = if (isActive) 0.85f else 0.40f,
         ),
     contentAlignment = Alignment.Center,
   ) {
