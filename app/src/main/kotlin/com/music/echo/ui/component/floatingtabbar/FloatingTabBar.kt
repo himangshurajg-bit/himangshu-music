@@ -644,7 +644,7 @@ private fun SharedTransitionScope.ExpandedBar(
     // then scaled down together when they do not fit, so the row always fits the bar without
     // clipping anything and without dropping the selected tab's label.
     Layout(
-      contents = {
+      content = {
         if (hasTabGroup) {
           ExpandedTabs(
             scope = scope,
