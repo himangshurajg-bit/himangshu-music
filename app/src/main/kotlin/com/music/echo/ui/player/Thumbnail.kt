@@ -93,6 +93,8 @@ import echo.music.iad1tya.extensions.metadata
 import echo.music.iad1tya.listentogether.RoomRole
 import echo.music.iad1tya.spotify.Spotify
 import echo.music.iad1tya.ui.component.glass.accentGlow
+import echo.music.iad1tya.ui.component.glass.liquidMorphIn
+import echo.music.iad1tya.ui.component.glass.rememberBloomLevel
 import echo.music.iad1tya.ui.utils.resize
 import echo.music.iad1tya.ui.utils.ytimgFallbackUrl
 import echo.music.iad1tya.utils.PodcastProgress
@@ -640,9 +642,16 @@ private fun ThumbnailItem(
     Box(
       modifier =
         Modifier.size(dimensions.thumbnailSize)
+          // The artwork lands with a bouncy spring when the player opens, and its glow blooms on each
+          // track change: intensity only, never colour, and it settles rather than looping.
+          .liquidMorphIn()
           // One accent glow per screen, and it lives here: the light spills past the artwork into the
           // letterbox area, never under the title or controls, so no text loses contrast to it.
-          .accentGlow(color = MaterialTheme.colorScheme.primary, alpha = 0.15f, spread = 44.dp)
+          .accentGlow(
+            color = MaterialTheme.colorScheme.primary,
+            alpha = 0.15f * rememberBloomLevel(item.mediaId),
+            spread = 44.dp,
+          )
           .graphicsLayer { rotationZ = rotation }
           .clip(
             if (rotatingThumbnail) {
