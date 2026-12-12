@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -136,20 +136,24 @@ fun Modifier.glassSurface(
       spotColor = tokens.shadow,
     )
     .clip(shape)
-    .drawBehind {
-      drawRect(brush = Brush.verticalGradient(listOf(fillTop, fillBottom)))
+    .drawWithCache {
+      // Both brushes are built once per size change, so a tile that is animating its press scale or
+      // its entrance does not allocate a gradient on every frame.
+      val fill = Brush.verticalGradient(listOf(fillTop, fillBottom))
       // Specular wash from the top-left corner. This is the "gentle inner highlight": it is clipped
       // to the surface shape, so it follows any corner radius without extra geometry.
-      drawRect(
-        brush =
-          Brush.linearGradient(
-            0f to tokens.innerHighlight,
-            0.24f to tokens.sheen,
-            1f to Color.Transparent,
-            start = Offset.Zero,
-            end = Offset(size.width * 0.9f, size.height * 0.95f),
-          )
-      )
+      val wash =
+        Brush.linearGradient(
+          0f to tokens.innerHighlight,
+          0.24f to tokens.sheen,
+          1f to Color.Transparent,
+          start = Offset.Zero,
+          end = Offset(size.width * 0.9f, size.height * 0.95f),
+        )
+      onDrawBehind {
+        drawRect(brush = fill)
+        drawRect(brush = wash)
+      }
     }
     .border(width = 1.dp, brush = borderBrush, shape = shape)
 }
@@ -205,11 +209,10 @@ fun GlassCard(
   if (onClick != null) {
     card =
       card
-        .pressGlow(
+        .glassPressMotion(
           interactionSource = interactionSource,
-          color = accent,
           shape = shape,
-          center = Offset(0.5f, 0.85f),
+          glowColor = accent,
         )
         .clickable(
           interactionSource = interactionSource,
