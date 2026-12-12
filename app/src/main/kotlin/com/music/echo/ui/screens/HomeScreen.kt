@@ -134,6 +134,14 @@ import echo.music.iad1tya.extensions.toMediaItem
 import echo.music.iad1tya.models.toMediaMetadata
 import echo.music.iad1tya.playback.queues.ListQueue
 import echo.music.iad1tya.playback.queues.YouTubeQueue
+import echo.music.iad1tya.ui.component.glass.GlassAmbientGlow
+import echo.music.iad1tya.ui.component.glass.glassEntrance
+import echo.music.iad1tya.ui.component.glass.glassPressMotion
+import echo.music.iad1tya.ui.component.glass.rememberEntranceTracker
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.glassRim
+import echo.music.iad1tya.ui.component.glass.glassSurface
+import echo.music.iad1tya.ui.theme.rajGlass
 import echo.music.iad1tya.ui.component.AlbumGridItem
 import echo.music.iad1tya.ui.component.ArtistGridItem
 import echo.music.iad1tya.ui.component.ChipsRow
@@ -218,18 +226,31 @@ fun CommunityPlaylistCard(
   val scope = rememberCoroutineScope()
   val isDark = isSystemInDarkTheme()
 
+  val glass = rajGlass()
   val containerColor =
     if (isDark) {
-      MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
+      glass.fillTop.copy(alpha = glass.cardAlpha)
     } else {
-      MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+      glass.fillTop.copy(alpha = glass.textSafeAlpha)
     }
 
   val dbPlaylist by database.playlistByBrowseId(item.playlist.id).collectAsState(initial = null)
   val isBookmarked = dbPlaylist?.playlist?.bookmarkedAt != null
 
+  val pressSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
   Card(
-    modifier = modifier.width(320.dp).height(420.dp),
+    interactionSource = pressSource,
+    modifier =
+      modifier
+        .width(320.dp)
+        .height(420.dp)
+        .glassPressMotion(
+          interactionSource = pressSource,
+          shape = RoundedCornerShape(28.dp),
+          glowColor = glass.glowPrimary,
+        )
+        // rim strength comes from the glass tokens, like every other surface
+        .glassRim(color = glass.borderLight, shape = RoundedCornerShape(28.dp)),
     colors = CardDefaults.cardColors(containerColor = containerColor),
     shape = RoundedCornerShape(28.dp),
     onClick = onClick
@@ -623,6 +644,8 @@ fun HomeScreen(
   var randomizeJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
   val lazylistState = rememberLazyListState()
+  // One tracker per screen: an item that scrolls out and back does not animate twice.
+  val entrance = rememberEntranceTracker()
   val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
   val currentGridHeight =
     if (gridItemSize == GridItemSize.BIG) GridThumbnailHeight else SmallGridThumbnailHeight
@@ -943,31 +966,14 @@ fun HomeScreen(
     }
   ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-      val homeGlowPrimary = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.20f)
-      val homeGlowTertiary = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.16f)
       val feedMaxWidth = maxWidth.coerceAtMost(1200.dp)
-      // Soft two-tone ambient glow inspired by ArchiveTune, kept behind the existing content.
-      Box(
-        modifier =
-          Modifier.fillMaxSize().drawBehind {
-            val glowRadius = size.minDimension * 0.82f
-            drawRect(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(homeGlowPrimary, Color.Transparent),
-                  center = Offset(size.width * 0.18f, size.height * 0.04f),
-                  radius = glowRadius,
-                )
-            )
-            drawRect(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(homeGlowTertiary, Color.Transparent),
-                  center = Offset(size.width * 0.92f, size.height * 0.10f),
-                  radius = glowRadius * 0.86f,
-                )
-            )
-          }
+      // One ambient light source for the whole feed, drawn once behind every tile. Same two tones
+      // and strengths as before; only the drawing now comes from the glow primitive.
+      GlassAmbientGlow(
+        primary = MaterialTheme.colorScheme.primaryContainer,
+        secondary = MaterialTheme.colorScheme.tertiaryContainer,
+        primaryAlpha = 0.20f,
+        secondaryAlpha = 0.16f,
       )
       val horizontalLazyGridItemWidthFactor = if (feedMaxWidth * 0.475f >= 320.dp) 0.475f else 0.9f
       val horizontalLazyGridItemWidth = feedMaxWidth * horizontalLazyGridItemWidthFactor
@@ -1020,13 +1026,26 @@ fun HomeScreen(
 
         if (selectedChip == null) {
           item(key = "study_focus_entry") {
+            val studyFocusPress = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Card(
               onClick = { navController.navigate("focus_modes") },
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+              interactionSource = studyFocusPress,
+              modifier =
+                Modifier.glassEntrance(entrance, key = "study_focus", order = 0)
+                  .glassPressMotion(
+                    interactionSource = studyFocusPress,
+                    shape = RoundedCornerShape(24.dp),
+                    glowColor = rajGlass().glowPrimary,
+                  )
+                  .fillMaxWidth()
+                  .padding(horizontal = 16.dp, vertical = 6.dp)
+                  .glassSurface(
+                    level = GlassLevel.Card,
+                    shape = RoundedCornerShape(24.dp),
+                    carriesText = true,
+                  ),
               shape = RoundedCornerShape(24.dp),
-              colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-              ),
+              colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             ) {
               Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("Study focus", style = MaterialTheme.typography.titleMedium)
@@ -1109,7 +1128,10 @@ fun HomeScreen(
                       )
 
                     Column(
-                      modifier = Modifier.fillMaxWidth().animateItem(),
+                      modifier =
+                        Modifier.glassEntrance(entrance, key = "speed_dial", order = 2)
+                          .fillMaxWidth()
+                          .animateItem(),
                     ) {
                       HorizontalPager(
                         state = pagerState,
@@ -1176,7 +1198,15 @@ fun HomeScreen(
 
                                   Box(
                                     modifier =
-                                      Modifier.width(itemWidth).height(itemWidth).padding(4.dp)
+                                      Modifier.glassEntrance(
+                                          entrance,
+                                          key = "speed_dial_${item.id}",
+                                          order = itemIndex,
+                                          rise = 8.dp,
+                                        )
+                                        .width(itemWidth)
+                                        .height(itemWidth)
+                                        .padding(4.dp)
                                   ) {
                                     SpeedDialGridItem(
                                       item = item,
@@ -1335,7 +1365,11 @@ fun HomeScreen(
                       maxItemWidth = heroWidth,
                       itemSpacing = 8.dp,
                       contentPadding = PaddingValues(horizontal = 16.dp),
-                      modifier = Modifier.fillMaxWidth().height(360.dp).animateItem()
+                      modifier =
+                        Modifier.glassEntrance(entrance, key = "hero", order = 1)
+                          .fillMaxWidth()
+                          .height(360.dp)
+                          .animateItem()
                     ) { index ->
                       val originalSong = songs.getOrNull(index) ?: return@HorizontalCenteredHeroCarousel
                       val localSong by
@@ -1347,9 +1381,10 @@ fun HomeScreen(
                         modifier =
                           Modifier.fillMaxSize()
                             .maskClip(MaterialTheme.shapes.extraLarge)
-                            .maskBorder(
-                              BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                              MaterialTheme.shapes.extraLarge
+                            .glassRim(
+                              color = Color.White,
+                              shape = MaterialTheme.shapes.extraLarge,
+                              alpha = 0.38f,
                             )
                             .focusable()
                             .combinedClickable(
@@ -1464,7 +1499,9 @@ fun HomeScreen(
                     LazyRow(
                       contentPadding = PaddingValues(horizontal = 16.dp),
                       horizontalArrangement = Arrangement.spacedBy(16.dp),
-                      modifier = Modifier.animateItem()
+                      modifier =
+                        Modifier.glassEntrance(entrance, key = "community", order = 3)
+                          .animateItem()
                     ) {
                       items(playlists.distinctBy { it.playlist.id }, key = { it.playlist.id }) {
                         item ->

@@ -89,6 +89,8 @@ import echo.music.iad1tya.LocalDatabase
 import echo.music.iad1tya.LocalDownloadUtil
 import echo.music.iad1tya.LocalPlayerConnection
 import echo.music.iad1tya.R
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.glassSurface
 import echo.music.iad1tya.constants.CropAlbumArtKey
 import echo.music.iad1tya.constants.GridItemSize
 import echo.music.iad1tya.constants.GridItemsSizeKey
@@ -127,8 +129,11 @@ fun currentGridThumbnailHeight(): Dp {
   return if (gridItemSize == GridItemSize.BIG) GridThumbnailHeight else SmallGridThumbnailHeight
 }
 
-// Rows sit on the background by default, as on YouTube Music: the filled cards with dividers
-// made every list heavier than the covers around it. A caller can still pass a color.
+// Rows are soft glass now. That reverses the earlier note here ("rows sit on the background, the
+// filled cards made every list heavier than the covers"), so it is worth knowing why: the fill is
+// held at the text-safe floor rather than the old solid container, the rim is a hairline and there
+// is no elevation, so a row reads as a lit pane rather than a card. A caller can still pass a color,
+// and the active and selected states still use their solid containers.
 @Composable
 inline fun ListItem(
   modifier: Modifier = Modifier,
@@ -151,6 +156,21 @@ inline fun ListItem(
       Modifier.padding(vertical = verticalPadding)
         .padding(horizontal = horizontalPadding)
         .clip(shape)
+        // Glass on the resting row only: the active and selected states keep their solid container,
+        // because those colours are carrying meaning, not decoration. Elevation stays 0 so a list of
+        // a hundred rows does not create a hundred shadow layers.
+        .then(
+          if (!isActive && !(isSelected == true && drawHighlight)) {
+            Modifier.glassSurface(
+              level = GlassLevel.Card,
+              shape = shape,
+              carriesText = true,
+              elevation = 0.dp,
+            )
+          } else {
+            Modifier
+          }
+        )
         .background(
           color =
             when {

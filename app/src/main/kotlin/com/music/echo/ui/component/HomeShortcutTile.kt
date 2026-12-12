@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -25,9 +24,18 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.music.innertube.models.YTItem
 import echo.music.iad1tya.R
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.animatedAccentGlow
+import echo.music.iad1tya.ui.component.glass.glassSurface
+import echo.music.iad1tya.ui.theme.rajGlass
 import echo.music.iad1tya.ui.utils.resize
 
-/** Compact tile for the shortcut grid at the top of Home: cover on the left, title on the right. */
+/**
+ * Compact tile for the shortcut grid at the top of Home: cover on the left, title on the right.
+ *
+ * The tile is a glass surface; only the active one gets an accent glow, because one lit object per
+ * screen is the budget.
+ */
 @Composable
 fun HomeShortcutTile(
   item: YTItem,
@@ -36,15 +44,26 @@ fun HomeShortcutTile(
   isPlaying: Boolean,
   modifier: Modifier = Modifier,
 ) {
+  val glass = rajGlass()
   Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
     modifier =
       modifier
         .height(56.dp)
-        .clip(RoundedCornerShape(8.dp))
-        .background(
-          if (isActive) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        .animatedAccentGlow(
+          color = glass.glowPrimary,
+          active = isActive,
+          idleAlpha = 0f,
+          activeAlpha = 0.18f,
+          idleSpread = 16.dp,
+          activeSpread = 22.dp,
+        )
+        .glassSurface(
+          level = GlassLevel.Pill,
+          shape = RoundedCornerShape(8.dp),
+          carriesText = true,
+          elevation = 4.dp,
         ),
   ) {
     AsyncImage(

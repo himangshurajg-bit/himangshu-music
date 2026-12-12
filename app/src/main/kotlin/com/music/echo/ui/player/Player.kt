@@ -230,6 +230,8 @@ import echo.music.iad1tya.ui.component.Icon as MIcon
 import echo.music.iad1tya.ui.component.LocalBottomSheetPageState
 import echo.music.iad1tya.ui.component.LocalMenuState
 import echo.music.iad1tya.ui.component.Lyrics
+import echo.music.iad1tya.ui.component.glass.glassRim
+import echo.music.iad1tya.ui.component.glass.rememberGlassMotion
 import echo.music.iad1tya.ui.component.PlayerSliderTrack
 import echo.music.iad1tya.ui.component.ResizableIconButton
 import echo.music.iad1tya.ui.component.SquigglySlider
@@ -3927,7 +3929,7 @@ fun PlayerTopPill(
     color = pillContainerColor,
     contentColor = pillContentColor,
     border = BorderStroke(1.dp, pillBorderColor),
-    modifier = modifier,
+    modifier = modifier.glassRim(color = Color.White, shape = CircleShape, alpha = 0.28f),
   ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,
@@ -3978,10 +3980,18 @@ private fun PillTabItem(
   unselectedContentColor: Color,
   onClick: () -> Unit,
 ) {
+  // The selected tab springs into place instead of switching on.
+  val motion = rememberGlassMotion()
+  val selectedLevel by
+    animateFloatAsState(
+      targetValue = if (isSelected) 1f else 0f,
+      animationSpec = motion.pop,
+      label = "playerPillTab",
+    )
   val backgroundModifier =
-    if (isSelected) {
+    if (selectedLevel > 0.01f) {
       Modifier.background(
-        color = selectedBgColor,
+        color = selectedBgColor.copy(alpha = selectedBgColor.alpha * selectedLevel),
         shape = CircleShape,
       )
     } else {
