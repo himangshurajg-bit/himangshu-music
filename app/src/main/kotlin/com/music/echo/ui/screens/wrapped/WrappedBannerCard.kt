@@ -7,7 +7,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,9 +23,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import echo.music.iad1tya.R
 import echo.music.iad1tya.ui.component.liquidBounceFeedback
-import echo.music.iad1tya.ui.component.softGlassBorderColor
-import echo.music.iad1tya.ui.component.softGlassContainerColor
-import echo.music.iad1tya.ui.component.softGlassSheenBrush
+import androidx.compose.ui.graphics.Color
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.glassSurface
 
 /**
  * Clean, minimal, Pixel UI / Material You inspired banner card for Echo Wrapped. Adapts to Monet
@@ -63,24 +62,22 @@ fun WrappedBannerCard(
   ) {
     Surface(
       shape = RoundedCornerShape(24.dp),
-      color = softGlassContainerColor(alpha = 0.68f),
+      color = Color.Transparent,
       tonalElevation = 2.dp,
-      border =
-        BorderStroke(
-          width = 1.dp,
-          color = softGlassBorderColor(),
-        ),
       modifier =
         modifier
           .fillMaxWidth()
-          .clip(RoundedCornerShape(24.dp))
+          .glassSurface(
+            level = GlassLevel.Card,
+            shape = RoundedCornerShape(24.dp),
+            carriesText = true,
+          )
           .liquidBounceFeedback()
           .clickable(onClick = onClick),
     ) {
       Row(
         modifier =
           Modifier.fillMaxWidth()
-            .background(softGlassSheenBrush(alpha = 0.10f))
             .padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {

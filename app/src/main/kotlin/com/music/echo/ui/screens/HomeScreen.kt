@@ -3,7 +3,6 @@ package echo.music.iad1tya.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -135,6 +134,14 @@ import echo.music.iad1tya.extensions.toMediaItem
 import echo.music.iad1tya.models.toMediaMetadata
 import echo.music.iad1tya.playback.queues.ListQueue
 import echo.music.iad1tya.playback.queues.YouTubeQueue
+import echo.music.iad1tya.ui.component.glass.GlassAmbientGlow
+import echo.music.iad1tya.ui.component.glass.glassEntrance
+import echo.music.iad1tya.ui.component.glass.glassPressMotion
+import echo.music.iad1tya.ui.component.glass.rememberEntranceTracker
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.glassRim
+import echo.music.iad1tya.ui.component.glass.glassSurface
+import echo.music.iad1tya.ui.theme.rajGlass
 import echo.music.iad1tya.ui.component.AlbumGridItem
 import echo.music.iad1tya.ui.component.ArtistGridItem
 import echo.music.iad1tya.ui.component.ChipsRow
@@ -145,9 +152,6 @@ import echo.music.iad1tya.ui.component.podcastHome
 import echo.music.iad1tya.ui.component.rememberEpisodesInProgress
 import echo.music.iad1tya.ui.component.RandomizeGridItem
 import echo.music.iad1tya.ui.component.liquidBounceFeedback
-import echo.music.iad1tya.ui.component.softGlassBorderColor
-import echo.music.iad1tya.ui.component.softGlassContainerColor
-import echo.music.iad1tya.ui.component.softGlassSheenBrush
 import echo.music.iad1tya.ui.component.SongGridItem
 import echo.music.iad1tya.ui.component.SongListItem
 import echo.music.iad1tya.ui.component.SpeedDialGridItem
@@ -221,22 +225,38 @@ fun CommunityPlaylistCard(
   val database = LocalDatabase.current
   val playerConnection = LocalPlayerConnection.current
   val scope = rememberCoroutineScope()
-  // Soft glass in both themes: the old dark branch was opaque, the light branch only half-tinted.
-  val containerColor = softGlassContainerColor(alpha = 0.62f)
+  val isDark = isSystemInDarkTheme()
+
+  val glass = rajGlass()
+  val containerColor =
+    if (isDark) {
+      glass.fillTop.copy(alpha = glass.cardAlpha)
+    } else {
+      glass.fillTop.copy(alpha = glass.textSafeAlpha)
+    }
 
   val dbPlaylist by database.playlistByBrowseId(item.playlist.id).collectAsState(initial = null)
   val isBookmarked = dbPlaylist?.playlist?.bookmarkedAt != null
 
+  val pressSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
   Card(
-    modifier = modifier.width(320.dp).height(420.dp),
+    interactionSource = pressSource,
+    modifier =
+      modifier
+        .width(320.dp)
+        .height(420.dp)
+        .glassPressMotion(
+          interactionSource = pressSource,
+          shape = RoundedCornerShape(28.dp),
+          glowColor = glass.glowPrimary,
+        )
+        // rim strength comes from the glass tokens, like every other surface
+        .glassRim(color = glass.borderLight, shape = RoundedCornerShape(28.dp)),
     colors = CardDefaults.cardColors(containerColor = containerColor),
-    border = BorderStroke(1.dp, softGlassBorderColor()),
     shape = RoundedCornerShape(28.dp),
     onClick = onClick
   ) {
-    Column(
-      modifier = Modifier.fillMaxSize().background(softGlassSheenBrush(alpha = 0.10f))
-    ) {
+    Column(modifier = Modifier.fillMaxSize()) {
       Row(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -458,6 +478,7 @@ fun DailyDiscoverCard(
         .fillMaxSize()
         .clip(RoundedCornerShape(28.dp))
         .liquidBounceFeedback()
+        .glassRim(color = rajGlass().borderLight, shape = RoundedCornerShape(28.dp))
         .combinedClickable(
           onClick = onClick,
           onLongClick = {
@@ -475,9 +496,8 @@ fun DailyDiscoverCard(
         ),
     colors =
       CardDefaults.cardColors(
-        containerColor = softGlassContainerColor(alpha = 0.55f),
+        containerColor = rajGlass().fillTop.copy(alpha = 0.55f),
       ),
-    border = BorderStroke(1.dp, softGlassBorderColor()),
     shape = RoundedCornerShape(28.dp)
   ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -509,9 +529,6 @@ fun DailyDiscoverCard(
                   )
               )
         )
-
-        // Soft top-light sheen over the artwork so the tile reads as glass, not a flat photo.
-        Box(modifier = Modifier.fillMaxSize().background(softGlassSheenBrush(alpha = 0.16f)))
 
         Column(
           modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -634,6 +651,8 @@ fun HomeScreen(
   var randomizeJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
   val lazylistState = rememberLazyListState()
+  // One tracker per screen: an item that scrolls out and back does not animate twice.
+  val entrance = rememberEntranceTracker()
   val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
   val currentGridHeight =
     if (gridItemSize == GridItemSize.BIG) GridThumbnailHeight else SmallGridThumbnailHeight
@@ -954,40 +973,15 @@ fun HomeScreen(
     }
   ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-      val homeGlowPrimary = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f)
-      val homeGlowTertiary = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.24f)
-      val homeGlowSecondary = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.14f)
       val feedMaxWidth = maxWidth.coerceAtMost(1200.dp)
-      // Soft two-tone ambient glow inspired by ArchiveTune, kept behind the existing content.
-      Box(
-        modifier =
-          Modifier.fillMaxSize().drawBehind {
-            val glowRadius = size.minDimension * 0.82f
-            drawRect(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(homeGlowPrimary, Color.Transparent),
-                  center = Offset(size.width * 0.18f, size.height * 0.04f),
-                  radius = glowRadius,
-                )
-            )
-            drawRect(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(homeGlowTertiary, Color.Transparent),
-                  center = Offset(size.width * 0.92f, size.height * 0.10f),
-                  radius = glowRadius * 0.86f,
-                )
-            )
-            drawRect(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(homeGlowSecondary, Color.Transparent),
-                  center = Offset(size.width * 0.55f, size.height * 0.98f),
-                  radius = glowRadius * 0.72f,
-                )
-            )
-          }
+      // One ambient light source for the whole feed, drawn once behind every tile. Same two tones
+      // and strengths as before; only the drawing now comes from the glow primitive. PR #60's
+      // stronger glow alphas are kept.
+      GlassAmbientGlow(
+        primary = MaterialTheme.colorScheme.primaryContainer,
+        secondary = MaterialTheme.colorScheme.tertiaryContainer,
+        primaryAlpha = 0.30f,
+        secondaryAlpha = 0.24f,
       )
       val horizontalLazyGridItemWidthFactor = if (feedMaxWidth * 0.475f >= 320.dp) 0.475f else 0.9f
       val horizontalLazyGridItemWidth = feedMaxWidth * horizontalLazyGridItemWidthFactor
@@ -1035,27 +1029,34 @@ fun HomeScreen(
                 ?.map { it to it.title } ?: emptyList(),
             currentValue = selectedChip,
             onValueUpdate = { viewModel.toggleChip(it) },
-            containerColor = softGlassContainerColor(alpha = 0.55f)
           )
         }
 
         if (selectedChip == null) {
           item(key = "study_focus_entry") {
+            val studyFocusPress = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Card(
               onClick = { navController.navigate("focus_modes") },
+              interactionSource = studyFocusPress,
               modifier =
-                Modifier.fillMaxWidth()
+                Modifier.glassEntrance(entrance, key = "study_focus", order = 0)
+                  .glassPressMotion(
+                    interactionSource = studyFocusPress,
+                    shape = RoundedCornerShape(24.dp),
+                    glowColor = rajGlass().glowPrimary,
+                  )
+                  .fillMaxWidth()
                   .padding(horizontal = 16.dp, vertical = 6.dp)
-                  .liquidBounceFeedback(),
+                  .glassSurface(
+                    level = GlassLevel.Card,
+                    shape = RoundedCornerShape(24.dp),
+                    carriesText = true,
+                  ),
               shape = RoundedCornerShape(24.dp),
-              colors = CardDefaults.cardColors(
-                containerColor = softGlassContainerColor(alpha = 0.66f)
-              ),
-              border = BorderStroke(1.dp, softGlassBorderColor()),
-              elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+              colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             ) {
               Column(
-                Modifier.fillMaxWidth().background(softGlassSheenBrush(alpha = 0.10f)).padding(16.dp)
+                Modifier.fillMaxWidth().padding(16.dp)
               ) {
                 Text("Study focus", style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -1142,12 +1143,16 @@ fun HomeScreen(
                       )
 
                     Column(
-                      modifier = Modifier.fillMaxWidth().animateItem(
-                        placementSpec = spring(
-                          dampingRatio = Spring.DampingRatioLowBouncy,
-                          stiffness = Spring.StiffnessMediumLow,
-                        ),
-                      ),
+                      modifier =
+                        Modifier.glassEntrance(entrance, key = "speed_dial", order = 2)
+                          .fillMaxWidth()
+                          .animateItem(
+                            placementSpec =
+                              spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                              ),
+                          ),
                     ) {
                       HorizontalPager(
                         state = pagerState,
@@ -1214,7 +1219,15 @@ fun HomeScreen(
 
                                   Box(
                                     modifier =
-                                      Modifier.width(itemWidth).height(itemWidth).padding(4.dp)
+                                      Modifier.glassEntrance(
+                                          entrance,
+                                          key = "speed_dial_${item.id}",
+                                          order = itemIndex,
+                                          rise = 8.dp,
+                                        )
+                                        .width(itemWidth)
+                                        .height(itemWidth)
+                                        .padding(4.dp)
                                   ) {
                                     SpeedDialGridItem(
                                       item = item,
@@ -1383,12 +1396,17 @@ fun HomeScreen(
                       maxItemWidth = heroWidth,
                       itemSpacing = 8.dp,
                       contentPadding = PaddingValues(horizontal = 16.dp),
-                      modifier = Modifier.fillMaxWidth().height(360.dp).animateItem(
-                        placementSpec = spring(
-                          dampingRatio = Spring.DampingRatioLowBouncy,
-                          stiffness = Spring.StiffnessMediumLow,
-                        ),
-                      )
+                      modifier =
+                        Modifier.glassEntrance(entrance, key = "hero", order = 1)
+                          .fillMaxWidth()
+                          .height(360.dp)
+                          .animateItem(
+                            placementSpec =
+                              spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                              ),
+                          )
                     ) { index ->
                       val originalSong = songs.getOrNull(index) ?: return@HorizontalCenteredHeroCarousel
                       val localSong by
@@ -1400,9 +1418,10 @@ fun HomeScreen(
                         modifier =
                           Modifier.fillMaxSize()
                             .maskClip(MaterialTheme.shapes.extraLarge)
-                            .maskBorder(
-                              BorderStroke(1.dp, softGlassBorderColor()),
-                              MaterialTheme.shapes.extraLarge
+                            .glassRim(
+                              color = Color.White,
+                              shape = MaterialTheme.shapes.extraLarge,
+                              alpha = 0.38f,
                             )
                             .focusable()
                             .combinedClickable(
@@ -1446,11 +1465,6 @@ fun HomeScreen(
                           contentDescription = null,
                           contentScale = ContentScale.Crop,
                           modifier = Modifier.fillMaxSize()
-                        )
-
-                        Box(
-                          modifier =
-                            Modifier.fillMaxSize().background(softGlassSheenBrush(alpha = 0.18f))
                         )
 
                         Box(
@@ -1527,12 +1541,15 @@ fun HomeScreen(
                     LazyRow(
                       contentPadding = PaddingValues(horizontal = 16.dp),
                       horizontalArrangement = Arrangement.spacedBy(16.dp),
-                      modifier = Modifier.animateItem(
-                        placementSpec = spring(
-                          dampingRatio = Spring.DampingRatioLowBouncy,
-                          stiffness = Spring.StiffnessMediumLow,
-                        ),
-                      )
+                      modifier =
+                        Modifier.glassEntrance(entrance, key = "community", order = 3)
+                          .animateItem(
+                            placementSpec =
+                              spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                              ),
+                          )
                     ) {
                       items(playlists.distinctBy { it.playlist.id }, key = { it.playlist.id }) {
                         item ->
@@ -2094,35 +2111,37 @@ fun HomeScreen(
           item(key = "home_empty_state") {
             Card(
               modifier =
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).animateItem(
-                  placementSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
+                Modifier.fillMaxWidth()
+                  .padding(horizontal = 16.dp, vertical = 6.dp)
+                  .animateItem(
+                    placementSpec =
+                      spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                      ),
+                  )
+                  .glassSurface(
+                    level = GlassLevel.Card,
+                    shape = RoundedCornerShape(24.dp),
+                    carriesText = true,
                   ),
-                ),
               shape = RoundedCornerShape(24.dp),
-              colors =
-                CardDefaults.cardColors(
-                  containerColor = softGlassContainerColor(alpha = 0.66f)
-                ),
-              border = BorderStroke(1.dp, softGlassBorderColor()),
+              colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             ) {
               Column(
-                modifier =
-                  Modifier.fillMaxWidth()
-                    .background(softGlassSheenBrush(alpha = 0.10f))
-                    .padding(24.dp),
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
               ) {
                 Text(
                   text = stringResource(R.string.home_empty_title),
                   style = MaterialTheme.typography.titleMedium,
+                  color = rajGlass().content,
                 )
                 Text(
                   text = stringResource(R.string.home_empty_message),
                   style = MaterialTheme.typography.bodyMedium,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  color = rajGlass().contentMuted,
                 )
                 Button(
                   onClick = viewModel::refresh,

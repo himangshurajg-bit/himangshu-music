@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import echo.music.iad1tya.R
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.glassSurface
 import kotlinx.coroutines.delay
 
 @Composable
@@ -65,9 +67,15 @@ fun DefaultDialog(
     properties = DialogProperties(usePlatformDefaultWidth = false),
   ) {
     Surface(
-      modifier = Modifier.padding(24.dp),
+      modifier =
+        Modifier.padding(24.dp)
+          .glassSurface(
+            level = GlassLevel.Frosted,
+            shape = AlertDialogDefaults.shape,
+            carriesText = true,
+          ),
       shape = AlertDialogDefaults.shape,
-      color = AlertDialogDefaults.containerColor,
+      color = androidx.compose.ui.graphics.Color.Transparent,
       tonalElevation = AlertDialogDefaults.TonalElevation,
     ) {
       Column(horizontalAlignment = horizontalAlignment, modifier = modifier.padding(24.dp)) {

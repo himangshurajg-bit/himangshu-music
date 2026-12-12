@@ -21,6 +21,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import echo.music.iad1tya.constants.ThumbnailCornerRadius
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.glassSurface
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -44,7 +46,11 @@ fun RandomizeGridItem(isLoading: Boolean, onClick: () -> Unit, modifier: Modifie
     modifier =
       modifier
         .aspectRatio(1f)
-        .softGlass(RoundedCornerShape(ThumbnailCornerRadius), containerAlpha = 0.62f)
+        .glassSurface(
+          level = GlassLevel.Tile,
+          shape = RoundedCornerShape(ThumbnailCornerRadius),
+          elevation = 0.dp,
+        )
         .clickable(onClick = onClick)
         .liquidBounceFeedback(),
     contentAlignment = Alignment.Center,

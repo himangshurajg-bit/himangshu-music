@@ -1,6 +1,5 @@
 package echo.music.iad1tya.ui.component
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +23,10 @@ import echo.music.iad1tya.LocalDatabase
 import echo.music.iad1tya.LocalPlayerConnection
 import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.ThumbnailCornerRadius
+import echo.music.iad1tya.ui.component.glass.animatedAccentGlow
+import echo.music.iad1tya.ui.component.glass.glassSelectionSheen
+import echo.music.iad1tya.ui.component.glass.glassRim
+import echo.music.iad1tya.ui.theme.rajGlass
 import echo.music.iad1tya.playback.queues.LocalAlbumRadio
 import echo.music.iad1tya.utils.reportException
 import kotlinx.coroutines.Dispatchers
@@ -42,13 +45,31 @@ fun SpeedDialGridItem(
   val database = LocalDatabase.current
   val playerConnection = LocalPlayerConnection.current
   val scope = rememberCoroutineScope()
+  val glass = rajGlass()
+  val tileShape = RoundedCornerShape(ThumbnailCornerRadius)
 
   Box(
     modifier =
       modifier
         .aspectRatio(1f)
-        .clip(RoundedCornerShape(ThumbnailCornerRadius))
-        .softGlassBorder(RoundedCornerShape(ThumbnailCornerRadius))
+        // The glow goes on before the clip: inside it, the light would only wash over the cover
+        // instead of spilling into the gap around the tile.
+        .animatedAccentGlow(
+          color = glass.glowPrimary,
+          active = isActive,
+          idleAlpha = 0f,
+          activeAlpha = 0.22f,
+          idleSpread = 20.dp,
+          activeSpread = 26.dp,
+        )
+        .clip(tileShape)
+        // A glass rim over the artwork: a fill would wash out the cover, a hairline does not. The
+        // active tile is the one lit object in the grid, so it gets the brighter rim too.
+        .glassRim(
+          color = if (isActive) glass.glowPrimary else glass.borderLight,
+          shape = tileShape,
+          alpha = if (isActive) 0.85f else 0.40f,
+        )
         .liquidBounceFeedback(),
     contentAlignment = Alignment.Center,
   ) {
@@ -61,8 +82,13 @@ fun SpeedDialGridItem(
       modifier = Modifier.fillMaxSize(),
     )
 
-    // Soft top-light over the cover so speed-dial tiles match the glass Home tiles.
-    Box(modifier = Modifier.fillMaxSize().background(softGlassSheenBrush(alpha = 0.16f)))
+    if (isActive) {
+      Box(
+        modifier =
+          Modifier.matchParentSize()
+            .glassSelectionSheen(selected = isActive, color = glass.glowPrimary, alpha = 0.18f)
+      )
+    }
 
     if (item is SongItem && !isActive) {
       OverlayPlayButton(visible = true)

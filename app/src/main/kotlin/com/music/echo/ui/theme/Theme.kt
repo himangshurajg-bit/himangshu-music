@@ -180,7 +180,9 @@ fun echomusicTheme(
       androidx.compose.material3.MaterialTheme.shapes.copy(
         extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
       ),
-    content = content
+    // Glass + glow tokens follow the resolved colour scheme and dark mode, so every glass surface
+    // in the app inherits correct values without a screen opting in.
+    content = { RajGlassTheme { content() } }
   )
 }
 
