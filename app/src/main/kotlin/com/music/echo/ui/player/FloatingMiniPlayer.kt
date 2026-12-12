@@ -56,7 +56,6 @@ import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.SwipeSensitivityKey
 import echo.music.iad1tya.constants.SwipeThumbnailKey
 import echo.music.iad1tya.extensions.togglePlayPause
-import echo.music.iad1tya.ui.component.liquidBounceFeedback
 import echo.music.iad1tya.utils.rememberPreference
 import kotlin.math.abs
 import kotlin.math.exp
@@ -286,7 +285,7 @@ fun FloatingMiniPlayer(
 
       IconButton(
         onClick = { playerConnection.togglePlayPause() },
-        modifier = Modifier.size(controlSize).liquidBounceFeedback(),
+        modifier = Modifier.size(controlSize),
       ) {
         Icon(
           painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
@@ -298,7 +297,7 @@ fun FloatingMiniPlayer(
       if (!isInline) {
         IconButton(
           onClick = { playerConnection.seekToNext() },
-          modifier = Modifier.size(controlSize).liquidBounceFeedback(),
+          modifier = Modifier.size(controlSize),
         ) {
           Icon(
             painter = painterResource(R.drawable.skip_next),
