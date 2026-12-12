@@ -79,6 +79,7 @@ hub for all design decisions, component usage, and style choices in the RajTune 
 - **Clean and Minimal:** Emphasize the Nothing OS 5.0 aesthetic. Focus on high-contrast, typography-driven layouts, monochrome or minimal color palettes, and distinct geometry.
 - **Avoid standard M3 containers:** Do not use standard M3 containers or generic Material You bouncy/rounded components. Replace them with stark, clean Nothing-style UI.
 - **Do not refactor to strict M3:** Do not replace existing minimal components with `LargeTopAppBar` or standard M3 cards.
+- **Glass + glow:** build surfaces with `Modifier.glassSurface()` / `GlassCard` / `GlassPill` from `ui/component/glass/` and the tokens in `ui/theme/GlassTokens.kt`. Text on glass uses `rajGlass().content`, never `onSurface`. One ambient glow per screen, one accent glow on the active element, never a glow under text or per tile. See DESIGN.md section 2.
 
 If a new feature needs a UI pattern not covered in `DESIGN.md`, create a minimal, Nothing-OS-inspired pattern rather than pulling from the official Material 3 guidelines.
 
