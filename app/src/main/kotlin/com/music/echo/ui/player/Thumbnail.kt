@@ -642,7 +642,7 @@ private fun ThumbnailItem(
         Modifier.size(dimensions.thumbnailSize)
           // One accent glow per screen, and it lives here: the light spills past the artwork into the
           // letterbox area, never under the title or controls, so no text loses contrast to it.
-          .accentGlow(color = MaterialTheme.colorScheme.primary, alpha = 0.24f, spread = 56.dp)
+          .accentGlow(color = MaterialTheme.colorScheme.primary, alpha = 0.15f, spread = 44.dp)
           .graphicsLayer { rotationZ = rotation }
           .clip(
             if (rotatingThumbnail) {
