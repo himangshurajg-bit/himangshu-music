@@ -310,6 +310,8 @@ fun BottomSheetPlayer(
   showLyricsRequested: Boolean = false,
   onLyricsShown: () -> Unit = {},
   isInlineWithNav: Boolean = false,
+  /** Passed through to [MiniPlayer]: the floating nav bar already docks the player pill. */
+  dockedInNavBar: Boolean = false,
 ) {
   val context = LocalContext.current
   val database = LocalDatabase.current
@@ -1672,6 +1674,7 @@ fun BottomSheetPlayer(
         positionState = positionState,
         durationState = durationState,
         isInlineWithNav = isInlineWithNav,
+        dockedInNavBar = dockedInNavBar,
         onClick = { state.expandSoft() },
       )
     },

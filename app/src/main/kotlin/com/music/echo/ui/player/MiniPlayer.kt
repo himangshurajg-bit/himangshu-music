@@ -184,6 +184,13 @@ fun MiniPlayer(
   durationState: MutableLongState,
   modifier: Modifier = Modifier,
   isInlineWithNav: Boolean = false,
+  /**
+   * True when the floating navigation bar is already showing this player as its docked accessory
+   * (see `hasDockedPlayerAccessory` in MainActivity). The bar reserves [MiniPlayerHeight] for it, so
+   * this composable keeps that height but draws no pill of its own; drawing one put a second pill in
+   * the same place and made the mini player and the tab pill look like they collided.
+   */
+  dockedInNavBar: Boolean = false,
   onClick: () -> Unit = {},
 ) {
   val useNewMiniPlayerDesign by rememberPreference(UseNewMiniPlayerDesignKey, true)
@@ -247,16 +254,18 @@ fun MiniPlayer(
           .padding(horizontal = 16.dp, vertical = 8.dp),
       contentAlignment = Alignment.Center,
     ) {
-      FloatingMiniPlayer(
-        isInline = false,
-        contentColor =
-          if (useGlass && glassConfig.textColor != androidx.compose.ui.graphics.Color.Unspecified)
-            glassConfig.textColor
-          else if (pureBlack) androidx.compose.ui.graphics.Color.White
-          else androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().then(tabBarContentModifier),
-      )
+      if (!dockedInNavBar) {
+        FloatingMiniPlayer(
+          isInline = false,
+          contentColor =
+            if (useGlass && glassConfig.textColor != androidx.compose.ui.graphics.Color.Unspecified)
+              glassConfig.textColor
+            else if (pureBlack) androidx.compose.ui.graphics.Color.White
+            else androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+          onClick = onClick,
+          modifier = Modifier.fillMaxWidth().then(tabBarContentModifier),
+        )
+      }
     }
   } else if (useNewMiniPlayerDesign) {
     NewMiniPlayer(

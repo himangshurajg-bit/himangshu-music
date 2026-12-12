@@ -79,14 +79,18 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /**
  * A floating tab bar that can transition between inline and expanded states.
@@ -588,6 +592,17 @@ private fun SharedTransitionScope.InlineAccessory(
   }
 }
 
+/**
+ * Height of the tab row, and the square size of the standalone tab that sits beside the tab pill.
+ * The standalone tab is `fillMaxHeight().aspectRatio(1f)`, so it is exactly as wide as the row is
+ * tall; the pill has to leave that much room plus one [FloatingTabBarSizes.componentSpacing].
+ */
+private val TabRowHeight = 56.dp
+private val StandaloneTabSize = TabRowHeight
+
+/** Smallest the search tab may get; below this it stops being a comfortable touch target. */
+private val MinSearchTabSize = 48.dp
+
 @Composable
 private fun SharedTransitionScope.ExpandedBar(
   scope: FloatingTabBarScopeImpl,
@@ -621,39 +636,83 @@ private fun SharedTransitionScope.ExpandedBar(
         colors = colors,
         elevations = elevations,
         animatedVisibilityScope = animatedVisibilityScope,
-        modifier = Modifier.fillMaxWidth().height(56.dp),
+        modifier = Modifier.fillMaxWidth().height(TabRowHeight),
       )
     }
 
-    Row(
-      horizontalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
-      verticalAlignment = Alignment.CenterVertically,
-      modifier = Modifier.height(56.dp),
-    ) {
-      if (hasTabGroup) {
-        ExpandedTabs(
-          scope = scope,
-          selectedTabKey = selectedTabKey,
-          shapes = shapes,
-          sizes = sizes,
-          colors = colors,
-          elevations = elevations,
-          animatedVisibilityScope = animatedVisibilityScope,
-          tabBarContentModifier = tabBarContentModifier,
-          modifier = Modifier.fillMaxHeight(),
-        )
-      }
-
-      if (standaloneTab != null) {
-        ExpandedStandaloneTab(
-          standaloneTab = standaloneTab,
-          shapes = shapes,
-          colors = colors,
-          elevations = elevations,
-          animatedVisibilityScope = animatedVisibilityScope,
-          tabBarContentModifier = tabBarContentModifier,
-          modifier = Modifier.fillMaxHeight().aspectRatio(1f),
-        )
+    // The tab row shares the bar's inner width. Both slots are measured at their natural size and
+    // then scaled down together when they do not fit, so the row always fits the bar without
+    // clipping anything and without dropping the selected tab's label.
+    Layout(
+      content = {
+        if (hasTabGroup) {
+          ExpandedTabs(
+            scope = scope,
+            selectedTabKey = selectedTabKey,
+            shapes = shapes,
+            sizes = sizes,
+            colors = colors,
+            elevations = elevations,
+            animatedVisibilityScope = animatedVisibilityScope,
+            tabBarContentModifier = tabBarContentModifier,
+            modifier = Modifier.fillMaxHeight(),
+          )
+        }
+        if (standaloneTab != null) {
+          ExpandedStandaloneTab(
+            standaloneTab = standaloneTab,
+            shapes = shapes,
+            colors = colors,
+            elevations = elevations,
+            animatedVisibilityScope = animatedVisibilityScope,
+            tabBarContentModifier = tabBarContentModifier,
+            modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+          )
+        }
+      },
+      modifier = Modifier.height(TabRowHeight),
+    ) { measurables, constraints ->
+      val gapPx = sizes.componentSpacing.roundToPx()
+      val minSearchPx = MinSearchTabSize.roundToPx()
+      val maxSearchPx = StandaloneTabSize.roundToPx()
+      val naturalConstraints =
+        Constraints(maxWidth = Constraints.Infinity, maxHeight = constraints.maxHeight)
+      var next = 0
+      val pill = if (hasTabGroup) measurables[next++].measure(naturalConstraints) else null
+      val search =
+        if (standaloneTab != null) measurables[next].measure(naturalConstraints) else null
+      val pillWidth = pill?.width?.toFloat() ?: 0f
+      val searchWidth = search?.width?.toFloat() ?: 0f
+      val available = constraints.maxWidth.toFloat()
+      // The search tab gives ground first, down to its touch-target floor; the tab row then takes
+      // whatever is left and scales its content by the same ratio.
+      val searchSlot =
+        if (search == null) 0f
+        else
+          (available - gapPx - pillWidth)
+            .coerceIn(minSearchPx.toFloat(), maxSearchPx.toFloat())
+      val pillSlot =
+        (available - (if (search != null) gapPx + searchSlot else 0f)).coerceAtLeast(0f)
+      val pillScale = if (pillWidth > 0f) (pillSlot / pillWidth).coerceAtMost(1f) else 1f
+      val searchScale = if (searchWidth > 0f) (searchSlot / searchWidth).coerceAtMost(1f) else 1f
+      val usedWidth =
+        pillWidth * pillScale + (if (search != null) gapPx + searchWidth * searchScale else 0f)
+      val height = maxOf(pill?.height ?: 0, search?.height ?: 0)
+      layout(usedWidth.roundToInt().coerceAtMost(constraints.maxWidth), height) {
+        pill?.let { placeable ->
+          placeable.placeWithLayer(0, 0) {
+            scaleX = pillScale
+            scaleY = pillScale
+            transformOrigin = TransformOrigin(0f, 0.5f)
+          }
+        }
+        search?.let { placeable ->
+          placeable.placeWithLayer((pillWidth * pillScale + gapPx).roundToInt(), 0) {
+            scaleX = searchScale
+            scaleY = searchScale
+            transformOrigin = TransformOrigin(0f, 0.5f)
+          }
+        }
       }
     }
   }

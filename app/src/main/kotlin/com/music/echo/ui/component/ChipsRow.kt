@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -118,6 +119,10 @@ fun <E> ChipsRow(
               scaleX = pressScale * popScale
               scaleY = pressScale * popScale
             }
+            // The sheen layer below is a plain rectangle drawn at the chip's full size, so the whole
+            // group is clipped to the chip shape: without this the band bleeds outside the rounded
+            // pill and, at rest, paints a hard-edged rectangle beside every chip.
+            .clip(chipShape)
             .then(
               if (pressed) Modifier.glassRim(color = glass.glowPrimary, shape = chipShape, alpha = 0.65f)
               else Modifier
@@ -163,12 +168,21 @@ fun <E> ChipsRow(
             ),
       )
 
-        // The liquid sheen rides above the chip, so it reads as light crossing the surface.
+        // The liquid sheen rides above the chip, so it reads as light crossing the surface. It is
+        // clipped to the chip shape by both the box above and the sheen's own shape clip.
         Box(
           modifier =
             Modifier.matchParentSize()
-              .glassPressSheen(interactionSource = chipInteraction, color = glass.glowPrimary)
-              .glassSelectionSheen(selected = isSelected, color = glass.glowPrimary)
+              .glassPressSheen(
+                interactionSource = chipInteraction,
+                color = glass.glowPrimary,
+                shape = chipShape,
+              )
+              .glassSelectionSheen(
+                selected = isSelected,
+                color = glass.glowPrimary,
+                shape = chipShape,
+              )
         )
       }
 
