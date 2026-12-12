@@ -16,12 +16,22 @@ data class ManifestSplitAsset(
  * carries the app code, resources and assets; each entry of [splits] carries only
  * the native libraries for one ABI, so an update only needs to re-download the
  * artifacts whose sha256 changed.
+ *
+ * [versionCode], [packageName] and [variant] are optional so manifests published
+ * before those fields existed keep parsing; when they are present the client
+ * refuses a release it could not install over the running build.
  */
 data class UpdateManifest(
   val version: String,
   val base: ManifestSplitAsset,
   val splits: Map<String, ManifestSplitAsset>,
-  val fallbackApk: ManifestSplitAsset?
+  val fallbackApk: ManifestSplitAsset?,
+  /** Build number of the published artifacts; null on older manifests. */
+  val versionCode: Long? = null,
+  /** applicationId the artifacts were built for; null on older manifests. */
+  val packageName: String? = null,
+  /** Published build flavor, "gms" or "foss"; null on older manifests. */
+  val variant: String? = null
 )
 
 /** sha256 of the artifacts that are currently installed on the device. */
@@ -63,7 +73,10 @@ fun parseUpdateManifest(jsonText: String): UpdateManifest? {
       version = root.optString("version", ""),
       base = base,
       splits = splits,
-      fallbackApk = fallback
+      fallbackApk = fallback,
+      versionCode = root.optLong("versionCode", -1L).takeIf { it > 0L },
+      packageName = root.optString("package").takeIf { it.isNotBlank() },
+      variant = root.optString("variant").takeIf { it.isNotBlank() }?.trim()?.lowercase()
     )
   } catch (_: Exception) {
     null
@@ -76,6 +89,33 @@ private fun parseManifestAsset(obj: JSONObject, abi: String?): ManifestSplitAsse
   val sha = obj.optString("sha256").takeIf { it.isNotBlank() } ?: return null
   val size = obj.optLong("size", -1L).takeIf { it >= 0 } ?: return null
   return ManifestSplitAsset(name = name, abi = abi, url = url, sizeBytes = size, sha256 = sha.lowercase())
+}
+
+/**
+ * The ABI the installed package actually runs on.
+ *
+ * The ABI split that is already installed is authoritative: a device that
+ * advertises arm64-v8a can still be running a 32-bit install, and staging a
+ * split for the wrong ABI would install a native set the app never loads. A
+ * legacy universal install has no splits, so the device's preferred ABI is used.
+ */
+fun installedAbi(installed: InstalledSplitHashes, supportedAbis: List<String>): String? {
+  for (abi in supportedAbis) {
+    if (installed.abiSha256.containsKey(abiKey(abi))) return abi
+  }
+  installed.abiSha256.keys.firstOrNull()?.let { return it }
+  return supportedAbis.firstOrNull()
+}
+
+/**
+ * True when [manifest]'s build number can be installed over [installedVersionCode].
+ * Android rejects a same-or-older versionCode, so offering that download would only
+ * waste the user's data on an install that cannot succeed. Manifests without a
+ * versionCode (older releases) are trusted.
+ */
+fun manifestCanInstallOver(manifest: UpdateManifest, installedVersionCode: Long): Boolean {
+  val code = manifest.versionCode ?: return true
+  return code > installedVersionCode
 }
 
 /**
@@ -96,12 +136,14 @@ fun planSplitUpdate(
   installed: InstalledSplitHashes
 ): List<ManifestSplitAsset>? {
   val abi = deviceAbi ?: return null
-  val abiAsset = manifest.splits[abi] ?: return null
+  val wanted = abiKey(abi)
+  val abiAsset =
+    manifest.splits.entries.firstOrNull { abiKey(it.key) == wanted }?.value ?: return null
   val selected = mutableListOf<ManifestSplitAsset>()
   if (installed.baseSha256 == null || !installed.baseSha256.equals(manifest.base.sha256, ignoreCase = true)) {
     selected += manifest.base
   }
-  val installedAbiHash = installed.abiSha256[abiKey(abi)]
+  val installedAbiHash = installed.abiSha256[wanted]
   if (installedAbiHash == null || !installedAbiHash.equals(abiAsset.sha256, ignoreCase = true)) {
     selected += abiAsset
   }
