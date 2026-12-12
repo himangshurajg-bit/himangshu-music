@@ -1,5 +1,8 @@
 {
   "features": [
+    "Updater: publish a structured changelog.json with every release so the update screen shows New features and Bug fixes sections instead of falling back to parsing the release notes as markdown",
+    "Updater: refuse a release built for another build flavor or with a build number Android cannot install over the running build, before anything is downloaded",
+    "Updater: verify the downloaded update's applicationId, build number and signing certificate before handing it to the installer, so a bad release fails with a reason instead of Android's 'App not installed'",
     "Local Taste Engine: Offline, account-free algorithmic recommendation engine with skip tracking and taste mix generation",
     "Local Taste Engine (Slice 2): Multi-source Last.fm recommendation pipeline (similar tracks, similar artists, top genres) with 1-hour taste snapshot caching and additive scoring bonuses",
     "Local Taste Engine (Slice 3): Genre awareness with additive scoring bonus (+1.0), YouTube taste signals extraction, cross-screen generation status synchronization, and 'From Taste' quick action",
@@ -12,6 +15,13 @@
     "Home: simpler layout ordered like YouTube Music: filters first with Surprise me, shortcuts, YouTube Music's top sections, then personal ones; lighter section titles and song rows; community playlists off by default and the featured carousel switchable in Content settings"
   ],
   "bug_fixes": [
+    "Updater: launch the install confirmation Android hands back for a pending PackageInstaller session (STATUS_PENDING_USER_ACTION), which could leave a split update stalled with a false failure, and treat a cancelled prompt as a cancellation instead of an error",
+    "Updater: verify the universal APK's sha256 and size before installing it, and cap download retries at three attempts instead of retrying a broken download forever",
+    "Updater: show the release date in local time (it was printed as UTC), pick the ABI split that is actually installed rather than the device's preferred ABI, and cache the installed-APK hashes so an update check no longer re-hashes ~100 MB on every launch",
+    "Updater: show the real reason a download or install failed in the snackbar instead of the generic 'Download Failed'",
+    "Updater: never invent a download URL for a release with no universal APK, and stop a missing external storage directory from redirecting downloads to a relative path",
+    "Updater: delete update files left behind by earlier versions instead of keeping them until the update settings screen is opened a day later",
+    "Release workflow: fail the build when the release tag does not match versionName or the versionCode does not increase over the previous release, and publish releases as a draft that only becomes latest after every asset is uploaded and verified",
     "Lyrics: fix 'Refetch' wiping saved lyrics when the fetch fails or returns nothing usable. Fetching now happens off the database executor, keeps the stored lyrics on failure or when offline, and only replaces them when a provider returned real lyrics",
     "Updater: close the HTTP connection on failed update checks (non-200 responses) instead of leaking the socket",
     "Stats: fix NullPointerException crash when opening Stats by making SongWithStats thumbnailUrl and play counts safely nullable, removing unsafe forced unwraps, and guarding date sequence boundaries (#646)",
