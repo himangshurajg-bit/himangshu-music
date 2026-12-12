@@ -1,7 +1,8 @@
 package echo.music.iad1tya.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -42,6 +43,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,7 +59,6 @@ import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -151,6 +152,7 @@ import echo.music.iad1tya.ui.component.NavigationTitle
 import echo.music.iad1tya.ui.component.podcastHome
 import echo.music.iad1tya.ui.component.rememberEpisodesInProgress
 import echo.music.iad1tya.ui.component.RandomizeGridItem
+import echo.music.iad1tya.ui.component.liquidBounceFeedback
 import echo.music.iad1tya.ui.component.SongGridItem
 import echo.music.iad1tya.ui.component.SongListItem
 import echo.music.iad1tya.ui.component.SpeedDialGridItem
@@ -317,6 +319,7 @@ fun CommunityPlaylistCard(
               Modifier.fillMaxWidth()
                 .padding(vertical = 4.dp)
                 .clip(RoundedCornerShape(12.dp))
+                .liquidBounceFeedback()
                 .combinedClickable(onClick = { onSongClick(song) }),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -355,11 +358,13 @@ fun CommunityPlaylistCard(
             item.playlist.playEndpoint?.let { playerConnection?.playQueue(YouTubeQueue(it)) }
           },
           modifier =
-            Modifier.size(48.dp).background(MaterialTheme.colorScheme.onSurface, CircleShape)
+            Modifier.size(48.dp)
+              .liquidBounceFeedback()
+              .background(MaterialTheme.colorScheme.onSurface, CircleShape)
         ) {
           Icon(
             painter = painterResource(R.drawable.ic_widget_play),
-            contentDescription = null,
+            contentDescription = stringResource(R.string.play),
             tint = MaterialTheme.colorScheme.surface,
             modifier = Modifier.size(24.dp)
           )
@@ -371,6 +376,7 @@ fun CommunityPlaylistCard(
           },
           modifier =
             Modifier.size(48.dp)
+              .liquidBounceFeedback()
               .background(
                 MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
                 CircleShape
@@ -378,7 +384,7 @@ fun CommunityPlaylistCard(
         ) {
           Icon(
             painter = painterResource(R.drawable.radio),
-            contentDescription = null,
+            contentDescription = stringResource(R.string.radio),
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.size(24.dp)
           )
@@ -472,6 +478,8 @@ fun DailyDiscoverCard(
       modifier
         .fillMaxSize()
         .clip(RoundedCornerShape(28.dp))
+        .liquidBounceFeedback()
+        .glassRim(color = rajGlass().borderLight, shape = RoundedCornerShape(28.dp))
         .combinedClickable(
           onClick = onClick,
           onLongClick = {
@@ -489,7 +497,7 @@ fun DailyDiscoverCard(
         ),
     colors =
       CardDefaults.cardColors(
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        containerColor = rajGlass().fillTop.copy(alpha = 0.55f),
       ),
     shape = RoundedCornerShape(28.dp)
   ) {
@@ -546,7 +554,7 @@ fun DailyDiscoverCard(
                   }
                 },
               style = MaterialTheme.typography.bodyMedium,
-              color = Color.White.copy(alpha = 0.7f)
+              color = Color.White.copy(alpha = 0.88f)
             )
           }
 
@@ -571,7 +579,7 @@ fun DailyDiscoverCard(
               ),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-            color = Color.White.copy(alpha = 0.6f),
+            color = Color.White.copy(alpha = 0.78f),
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
           )
@@ -968,12 +976,13 @@ fun HomeScreen(
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
       val feedMaxWidth = maxWidth.coerceAtMost(1200.dp)
       // One ambient light source for the whole feed, drawn once behind every tile. Same two tones
-      // and strengths as before; only the drawing now comes from the glow primitive.
+      // and strengths as before; only the drawing now comes from the glow primitive. PR #60's
+      // stronger glow alphas are kept.
       GlassAmbientGlow(
         primary = MaterialTheme.colorScheme.primaryContainer,
         secondary = MaterialTheme.colorScheme.tertiaryContainer,
-        primaryAlpha = 0.20f,
-        secondaryAlpha = 0.16f,
+        primaryAlpha = 0.30f,
+        secondaryAlpha = 0.24f,
       )
       val horizontalLazyGridItemWidthFactor = if (feedMaxWidth * 0.475f >= 320.dp) 0.475f else 0.9f
       val horizontalLazyGridItemWidth = feedMaxWidth * horizontalLazyGridItemWidthFactor
@@ -1020,7 +1029,7 @@ fun HomeScreen(
                 ?.filter { !it.title.equals("Uploaded", ignoreCase = true) }
                 ?.map { it to it.title } ?: emptyList(),
             currentValue = selectedChip,
-            onValueUpdate = { viewModel.toggleChip(it) }
+            onValueUpdate = { viewModel.toggleChip(it) },
           )
         }
 
@@ -1047,7 +1056,9 @@ fun HomeScreen(
               shape = RoundedCornerShape(24.dp),
               colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             ) {
-              Column(Modifier.fillMaxWidth().padding(16.dp)) {
+              Column(
+                Modifier.fillMaxWidth().padding(16.dp)
+              ) {
                 Text("Study focus", style = MaterialTheme.typography.titleMedium)
                 Text(
                   "Explore ten listening modes and concentration timers",
@@ -1110,7 +1121,12 @@ fun HomeScreen(
                   item(key = "speed_dial_title") {
                     NavigationTitle(
                       title = stringResource(R.string.speed_dial),
-                      modifier = Modifier.animateItem()
+                      modifier = Modifier.animateItem(
+                        placementSpec = spring(
+                          dampingRatio = Spring.DampingRatioLowBouncy,
+                          stiffness = Spring.StiffnessMediumLow,
+                        ),
+                      )
                     )
                   }
 
@@ -1131,7 +1147,13 @@ fun HomeScreen(
                       modifier =
                         Modifier.glassEntrance(entrance, key = "speed_dial", order = 2)
                           .fillMaxWidth()
-                          .animateItem(),
+                          .animateItem(
+                            placementSpec =
+                              spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                              ),
+                          ),
                     ) {
                       HorizontalPager(
                         state = pagerState,
@@ -1319,14 +1341,24 @@ fun HomeScreen(
                     title = playlist.title,
                     label = lastUpdatedStr,
                     onClick = { navController.navigate("local_playlist/${playlist.id}") },
-                    modifier = Modifier.animateItem()
+                    modifier = Modifier.animateItem(
+                      placementSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                      ),
+                    )
                   )
                 }
                 item(key = "ai_recommendation_list") {
                   LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.animateItem()
+                    modifier = Modifier.animateItem(
+                      placementSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                      ),
+                    )
                   ) {
                     items(items = songs.distinctBy { it.id }, key = { it.id }) { songObj ->
                       localGridItem(songObj)
@@ -1369,7 +1401,13 @@ fun HomeScreen(
                         Modifier.glassEntrance(entrance, key = "hero", order = 1)
                           .fillMaxWidth()
                           .height(360.dp)
-                          .animateItem()
+                          .animateItem(
+                            placementSpec =
+                              spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                              ),
+                          )
                     ) { index ->
                       val originalSong = songs.getOrNull(index) ?: return@HorizontalCenteredHeroCarousel
                       val localSong by
@@ -1491,7 +1529,12 @@ fun HomeScreen(
                   item(key = "community_playlists_title") {
                     NavigationTitle(
                       title = stringResource(R.string.from_the_community),
-                      modifier = Modifier.animateItem()
+                      modifier = Modifier.animateItem(
+                        placementSpec = spring(
+                          dampingRatio = Spring.DampingRatioLowBouncy,
+                          stiffness = Spring.StiffnessMediumLow,
+                        ),
+                      )
                     )
                   }
 
@@ -1501,7 +1544,13 @@ fun HomeScreen(
                       horizontalArrangement = Arrangement.spacedBy(16.dp),
                       modifier =
                         Modifier.glassEntrance(entrance, key = "community", order = 3)
-                          .animateItem()
+                          .animateItem(
+                            placementSpec =
+                              spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                              ),
+                          )
                     ) {
                       items(playlists.distinctBy { it.playlist.id }, key = { it.playlist.id }) {
                         item ->
@@ -1586,7 +1635,12 @@ fun HomeScreen(
                   item(key = "keep_listening_title") {
                     NavigationTitle(
                       title = stringResource(R.string.keep_listening),
-                      modifier = Modifier.animateItem()
+                      modifier = Modifier.animateItem(
+                        placementSpec = spring(
+                          dampingRatio = Spring.DampingRatioLowBouncy,
+                          stiffness = Spring.StiffnessMediumLow,
+                        ),
+                      )
                     )
                   }
 
@@ -1608,7 +1662,12 @@ fun HomeScreen(
                                   MaterialTheme.typography.bodyMedium.lineHeight.toDp() * 2
                               }) * rows
                           )
-                          .animateItem()
+                          .animateItem(
+                            placementSpec = spring(
+                              dampingRatio = Spring.DampingRatioLowBouncy,
+                              stiffness = Spring.StiffnessMediumLow,
+                            ),
+                          )
                     ) {
                       items(keepListening.distinctBy { it.id }, key = { it.id }) {
                         localGridItem(it)
@@ -1652,7 +1711,12 @@ fun HomeScreen(
                         }
                       },
                       onClick = { navController.navigate("account") },
-                      modifier = Modifier.animateItem()
+                      modifier = Modifier.animateItem(
+                        placementSpec = spring(
+                          dampingRatio = Spring.DampingRatioLowBouncy,
+                          stiffness = Spring.StiffnessMediumLow,
+                        ),
+                      )
                     )
                   }
 
@@ -1662,7 +1726,12 @@ fun HomeScreen(
                         WindowInsets.systemBars
                           .only(WindowInsetsSides.Horizontal)
                           .asPaddingValues(),
-                      modifier = Modifier.animateItem()
+                      modifier = Modifier.animateItem(
+                        placementSpec = spring(
+                          dampingRatio = Spring.DampingRatioLowBouncy,
+                          stiffness = Spring.StiffnessMediumLow,
+                        ),
+                      )
                     ) {
                       items(
                         items = accountPlaylists.distinctBy { it.id },
@@ -1682,7 +1751,12 @@ fun HomeScreen(
                     val forgottenFavoritesTitle = stringResource(R.string.forgotten_favorites)
                     NavigationTitle(
                       title = forgottenFavoritesTitle,
-                      modifier = Modifier.animateItem(),
+                      modifier = Modifier.animateItem(
+                        placementSpec = spring(
+                          dampingRatio = Spring.DampingRatioLowBouncy,
+                          stiffness = Spring.StiffnessMediumLow,
+                        ),
+                      ),
                       onPlayAllClick = {
                         playerConnection.playQueue(
                           ListQueue(
@@ -1705,7 +1779,12 @@ fun HomeScreen(
                           .asPaddingValues(),
                       flingBehavior =
                         rememberSnapFlingBehavior(forgottenFavoritesSnapLayoutInfoProvider),
-                      modifier = Modifier.fillMaxWidth().height(ListItemHeight * rows).animateItem()
+                      modifier = Modifier.fillMaxWidth().height(ListItemHeight * rows).animateItem(
+                        placementSpec = spring(
+                          dampingRatio = Spring.DampingRatioLowBouncy,
+                          stiffness = Spring.StiffnessMediumLow,
+                        ),
+                      )
                     ) {
                       itemsIndexed(
                         items = forgottenFavorites.distinctBy { it.id },
@@ -1796,7 +1875,12 @@ fun HomeScreen(
                         is Playlist -> {}
                       }
                     },
-                    modifier = Modifier.animateItem()
+                    modifier = Modifier.animateItem(
+                      placementSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                      ),
+                    )
                   )
                 }
 
@@ -1804,7 +1888,12 @@ fun HomeScreen(
                   LazyRow(
                     contentPadding =
                       WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(),
-                    modifier = Modifier.animateItem()
+                    modifier = Modifier.animateItem(
+                      placementSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                      ),
+                    )
                   ) {
                     items(recommendation.items.distinctBy { it.id }, key = { it.id }) { item ->
                       ytGridItem(item)
@@ -1870,7 +1959,12 @@ fun HomeScreen(
                           )
                         }
                       } else null,
-                    modifier = Modifier.animateItem()
+                    modifier = Modifier.animateItem(
+                      placementSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                      ),
+                    )
                   )
                 }
 
@@ -1885,7 +1979,12 @@ fun HomeScreen(
                         WindowInsets.systemBars
                           .only(WindowInsetsSides.Horizontal)
                           .asPaddingValues(),
-                      modifier = Modifier.fillMaxWidth().height(ListItemHeight * rowCount).animateItem()
+                      modifier = Modifier.fillMaxWidth().height(ListItemHeight * rowCount).animateItem(
+                        placementSpec = spring(
+                          dampingRatio = Spring.DampingRatioLowBouncy,
+                          stiffness = Spring.StiffnessMediumLow,
+                        ),
+                      )
                     ) {
                       itemsIndexed(
                         items = sectionSongs.distinctBy { it.id },
@@ -1950,7 +2049,12 @@ fun HomeScreen(
                         WindowInsets.systemBars
                           .only(WindowInsetsSides.Horizontal)
                           .asPaddingValues(),
-                      modifier = Modifier.animateItem()
+                      modifier = Modifier.animateItem(
+                        placementSpec = spring(
+                          dampingRatio = Spring.DampingRatioLowBouncy,
+                          stiffness = Spring.StiffnessMediumLow,
+                        ),
+                      )
                     ) {
                       items(rawItems.distinctBy { it.id }, key = { it.id }) { item ->
                         ytGridItem(item)
@@ -1966,7 +2070,12 @@ fun HomeScreen(
                   NavigationTitle(
                     title = stringResource(R.string.mood_and_genres),
                     onClick = { navController.navigate("mood_and_genres") },
-                    modifier = Modifier.animateItem()
+                    modifier = Modifier.animateItem(
+                      placementSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                      ),
+                    )
                   )
                 }
                 item(key = "mood_and_genres_list") {
@@ -1974,7 +2083,12 @@ fun HomeScreen(
                     rows = GridCells.Fixed(4),
                     contentPadding = PaddingValues(6.dp),
                     modifier =
-                      Modifier.height((MoodAndGenresButtonHeight + 12.dp) * 4 + 12.dp).animateItem()
+                      Modifier.height((MoodAndGenresButtonHeight + 12.dp) * 4 + 12.dp).animateItem(
+                        placementSpec = spring(
+                          dampingRatio = Spring.DampingRatioLowBouncy,
+                          stiffness = Spring.StiffnessMediumLow,
+                        ),
+                      )
                   ) {
                     items(moodAndGenres.distinctBy { it.title }, key = { it.title }) {
                       MoodAndGenresButton(
@@ -1994,11 +2108,63 @@ fun HomeScreen(
           }
         }
 
+        if (!isLoading && !isPodcastPage && homeSections.isEmpty()) {
+          item(key = "home_empty_state") {
+            Card(
+              modifier =
+                Modifier.fillMaxWidth()
+                  .padding(horizontal = 16.dp, vertical = 6.dp)
+                  .animateItem(
+                    placementSpec =
+                      spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                      ),
+                  )
+                  .glassSurface(
+                    level = GlassLevel.Card,
+                    shape = RoundedCornerShape(24.dp),
+                    carriesText = true,
+                  ),
+              shape = RoundedCornerShape(24.dp),
+              colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            ) {
+              Column(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Text(
+                  text = stringResource(R.string.home_empty_title),
+                  style = MaterialTheme.typography.titleMedium,
+                  color = rajGlass().content,
+                )
+                Text(
+                  text = stringResource(R.string.home_empty_message),
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = rajGlass().contentMuted,
+                )
+                Button(
+                  onClick = viewModel::refresh,
+                  modifier = Modifier.liquidBounceFeedback(),
+                ) {
+                  Text(stringResource(R.string.retry))
+                }
+              }
+            }
+          }
+        }
+
         if (
           isLoading || homePage?.continuation != null && homePage?.sections?.isNotEmpty() == true
         ) {
           item(key = "loading_shimmer") {
-            ShimmerHost(modifier = Modifier.animateItem()) {
+            ShimmerHost(modifier = Modifier.animateItem(
+              placementSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+              ),
+            )) {
               // 1. Quick Picks Skeleton
               Row(
                 modifier =

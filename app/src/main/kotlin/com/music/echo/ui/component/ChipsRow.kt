@@ -155,12 +155,12 @@ fun <E> ChipsRow(
           else BorderStroke(1.dp, glass.borderLight.copy(alpha = 0.30f)),
         modifier =
           Modifier.animateContentSize(
-            animationSpec =
-              spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMedium,
-              ),
-          ),
+              animationSpec =
+                spring(
+                  dampingRatio = Spring.DampingRatioMediumBouncy,
+                  stiffness = Spring.StiffnessMedium,
+                ),
+            ),
       )
 
         // The liquid sheen rides above the chip, so it reads as light crossing the surface.
@@ -210,7 +210,7 @@ fun <Int> ChoiceChipsRow(
       Box(contentAlignment = Alignment.Center) {
         FilterChip(
           selected = false,
-          modifier = Modifier.padding(horizontal = 4.dp),
+          modifier = Modifier.padding(horizontal = 4.dp).liquidBounceFeedback(),
           onClick = {
             menuExpanded = !menuExpanded
             expandIconDegree -= 180
@@ -326,7 +326,8 @@ fun <Int> ChoiceChipsRow(
                     dampingRatio = Spring.DampingRatioMediumBouncy,
                     stiffness = Spring.StiffnessMedium,
                   ),
-              ),
+              )
+              .liquidBounceFeedback(),
         )
       }
     }

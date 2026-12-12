@@ -27,6 +27,8 @@ import com.music.innertube.models.SongItem
 import echo.music.iad1tya.LocalPlayerConnection
 import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.ThumbnailCornerRadius
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.glassSurface
 import echo.music.iad1tya.db.entities.Playlist
 import echo.music.iad1tya.extensions.toMediaItem
 import echo.music.iad1tya.models.toMediaMetadata
@@ -56,9 +58,16 @@ fun LazyListScope.podcastHome(
         items(followed, key = { it.id }) { show ->
           val browseId = show.playlist.browseId ?: return@items
           Column(
-            Modifier.width(120.dp).clickable {
-              navController.navigate("online_playlist/$browseId")
-            },
+            Modifier.width(120.dp)
+              .glassSurface(
+                level = GlassLevel.Tile,
+                shape = RoundedCornerShape(ThumbnailCornerRadius),
+                carriesText = true,
+                elevation = 0.dp,
+              )
+              .clickable { navController.navigate("online_playlist/$browseId") }
+              .liquidBounceFeedback()
+              .padding(8.dp),
           ) {
             AsyncImage(
               model = show.playlist.thumbnailUrl ?: show.thumbnails.firstOrNull(),

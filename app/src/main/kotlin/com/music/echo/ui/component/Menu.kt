@@ -57,7 +57,9 @@ fun Material3MenuGroup(items: List<Material3MenuItemData>, modifier: Modifier = 
       Card(
         modifier =
           Modifier.fillMaxWidth().animateContentSize().let { mod ->
-            if (item.onClick != null) mod.clickable(onClick = item.onClick) else mod
+            if (item.onClick != null)
+              mod.liquidBounceFeedback().clickable(onClick = item.onClick)
+            else mod
           },
         shape = shape,
         colors =

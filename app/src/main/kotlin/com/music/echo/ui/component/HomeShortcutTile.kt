@@ -64,7 +64,8 @@ fun HomeShortcutTile(
           shape = RoundedCornerShape(8.dp),
           carriesText = true,
           elevation = 4.dp,
-        ),
+        )
+        .liquidBounceFeedback(),
   ) {
     AsyncImage(
       model = item.thumbnail?.resize(226, 226),

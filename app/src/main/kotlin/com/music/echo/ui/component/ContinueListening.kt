@@ -70,7 +70,10 @@ fun LazyListScope.continueListening(episodes: List<EpisodeProgress>, keyPrefix: 
       isSwipeable = false,
       shape = listItemShape(index = index, count = episodes.size),
       trailingContent = {
-        IconButton(onClick = { PodcastProgress.dismiss(episode.id) }) {
+        IconButton(
+          onClick = { PodcastProgress.dismiss(episode.id) },
+          modifier = Modifier.liquidBounceFeedback(),
+        ) {
           Icon(
             painter = painterResource(R.drawable.close),
             contentDescription = stringResource(R.string.remove_from_continue_listening),

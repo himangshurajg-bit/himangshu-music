@@ -236,6 +236,7 @@ import echo.music.iad1tya.ui.component.PlayerSliderTrack
 import echo.music.iad1tya.ui.component.ResizableIconButton
 import echo.music.iad1tya.ui.component.SquigglySlider
 import echo.music.iad1tya.ui.component.WavySlider
+import echo.music.iad1tya.ui.component.liquidBounceFeedback
 import echo.music.iad1tya.ui.component.rememberBottomSheetState
 import echo.music.iad1tya.ui.menu.OldPlayerMenu
 import echo.music.iad1tya.ui.menu.PlayerMenu
@@ -1056,6 +1057,7 @@ fun BottomSheetPlayer(
           )
 
           OutlinedIconButton(
+            modifier = Modifier.liquidBounceFeedback(),
             onClick = {
               showSleepTimerDialog = false
               playerConnection.service.sleepTimer.start(-1)
@@ -2010,7 +2012,7 @@ fun BottomSheetPlayer(
                       containerColor = textButtonColor,
                       contentColor = iconButtonColor,
                     ),
-                  modifier = Modifier.size(42.dp),
+                  modifier = Modifier.size(42.dp).liquidBounceFeedback(),
                 ) {
                   Icon(
                     painter =
@@ -2062,7 +2064,7 @@ fun BottomSheetPlayer(
                       containerColor = textButtonColor,
                       contentColor = iconButtonColor,
                     ),
-                  modifier = Modifier.size(42.dp),
+                  modifier = Modifier.size(42.dp).liquidBounceFeedback(),
                 ) {
                   when (download?.state) {
                     Download.STATE_COMPLETED -> {
@@ -2113,7 +2115,7 @@ fun BottomSheetPlayer(
                       containerColor = textButtonColor,
                       contentColor = iconButtonColor,
                     ),
-                  modifier = Modifier.size(42.dp),
+                  modifier = Modifier.size(42.dp).liquidBounceFeedback(),
                 ) {
                   Icon(
                     painter = painterResource(R.drawable.more_horiz),
@@ -2138,7 +2140,7 @@ fun BottomSheetPlayer(
                         contentColor =
                           if (isDisliked) MaterialTheme.colorScheme.error else iconButtonColor,
                       ),
-                    modifier = Modifier.size(42.dp),
+                    modifier = Modifier.size(42.dp).liquidBounceFeedback(),
                   ) {
                     Icon(
                       painter =
@@ -2159,7 +2161,7 @@ fun BottomSheetPlayer(
                         containerColor = textButtonColor,
                         contentColor = iconButtonColor,
                       ),
-                    modifier = Modifier.size(42.dp),
+                    modifier = Modifier.size(42.dp).liquidBounceFeedback(),
                   ) {
                     HeartBurstIcon(
                       isLiked = currentSong?.song?.liked == true,
@@ -2179,7 +2181,7 @@ fun BottomSheetPlayer(
                   Modifier.size(40.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .background(textButtonColor.copy(alpha = 0.2f))
-                    .clickable { isFullScreen = !isFullScreen }
+                    .liquidBounceFeedback().clickable { isFullScreen = !isFullScreen }
               ) {
                 Icon(
                   painter =
@@ -2200,7 +2202,7 @@ fun BottomSheetPlayer(
                   Modifier.size(40.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .background(textButtonColor.copy(alpha = 0.2f))
-                    .clickable {
+                    .liquidBounceFeedback().clickable {
                       menuState.show {
                         OldPlayerMenu(
                           mediaMetadata = mediaMetadata,
@@ -2235,7 +2237,7 @@ fun BottomSheetPlayer(
                     if (isDisliked) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)
                     else textButtonColor.copy(alpha = 0.2f)
                   )
-                  .clickable(onClick = onToggleDislike)
+                  .liquidBounceFeedback().clickable(onClick = onToggleDislike)
             ) {
               Icon(
                 painter =
@@ -2259,7 +2261,7 @@ fun BottomSheetPlayer(
                   Modifier.size(40.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .background(textButtonColor.copy(alpha = 0.2f))
-                    .clickable {
+                    .liquidBounceFeedback().clickable {
                       menuState.show {
                         echo.music.iad1tya.ui.menu.LyricsMenu(
                           lyricsProvider = { currentLyrics },
@@ -2288,7 +2290,7 @@ fun BottomSheetPlayer(
                   Modifier.size(40.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .background(textButtonColor.copy(alpha = 0.2f))
-                    .clickable(onClick = playerConnection::toggleLike)
+                    .liquidBounceFeedback().clickable(onClick = playerConnection::toggleLike)
               ) {
                 Icon(
                   painter =
@@ -2621,6 +2623,7 @@ fun BottomSheetPlayer(
                     color = TextBackgroundColor.copy(alpha = 0.12f),
                     shape = RoundedCornerShape(4.dp),
                   )
+                  .liquidBounceFeedback()
                   .clickable(enabled = sleepTimerEnabled) { showSleepTimerDialog = true }
                   .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {

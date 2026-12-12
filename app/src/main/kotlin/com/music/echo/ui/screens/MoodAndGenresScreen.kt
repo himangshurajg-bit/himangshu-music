@@ -1,7 +1,6 @@
 package echo.music.iad1tya.ui.screens
 
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -35,8 +33,11 @@ import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
 import echo.music.iad1tya.ui.component.IconButton
 import echo.music.iad1tya.ui.component.NavigationTitle
+import echo.music.iad1tya.ui.component.liquidBounceFeedback
 import echo.music.iad1tya.ui.component.shimmer.ListItemPlaceHolder
 import echo.music.iad1tya.ui.component.shimmer.ShimmerHost
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.glassSurface
 import echo.music.iad1tya.ui.utils.backToMain
 import echo.music.iad1tya.viewmodels.MoodAndGenresViewModel
 
@@ -118,8 +119,13 @@ fun MoodAndGenresButton(
     modifier =
       modifier
         .height(MoodAndGenresButtonHeight)
-        .clip(RoundedCornerShape(6.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .glassSurface(
+          level = GlassLevel.Pill,
+          shape = RoundedCornerShape(16.dp),
+          carriesText = true,
+          elevation = 0.dp,
+        )
+        .liquidBounceFeedback()
         .clickable(onClick = onClick)
         .padding(horizontal = 12.dp),
   ) {

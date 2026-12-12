@@ -1,11 +1,12 @@
 package com.music.echo.ui.screens.wrapped
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -21,6 +22,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import echo.music.iad1tya.R
+import echo.music.iad1tya.ui.component.liquidBounceFeedback
+import androidx.compose.ui.graphics.Color
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.glassSurface
 
 /**
  * Clean, minimal, Pixel UI / Material You inspired banner card for Echo Wrapped. Adapts to Monet
@@ -36,24 +41,44 @@ fun WrappedBannerCard(
 
   AnimatedVisibility(
     visible = isVisible,
-    enter = fadeIn() + expandVertically(),
-    exit = fadeOut() + shrinkVertically(),
+    enter =
+      fadeIn() +
+        expandVertically(
+          animationSpec =
+            spring(
+              dampingRatio = Spring.DampingRatioLowBouncy,
+              stiffness = Spring.StiffnessMediumLow,
+            ),
+        ),
+    exit =
+      fadeOut() +
+        shrinkVertically(
+          animationSpec =
+            spring(
+              dampingRatio = Spring.DampingRatioNoBouncy,
+              stiffness = Spring.StiffnessMediumLow,
+            ),
+        ),
   ) {
     Surface(
       shape = RoundedCornerShape(24.dp),
-      color = MaterialTheme.colorScheme.surfaceContainerHigh,
+      color = Color.Transparent,
       tonalElevation = 2.dp,
-      border =
-        BorderStroke(
-          width = 1.dp,
-          color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-        ),
       modifier =
-        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick),
+        modifier
+          .fillMaxWidth()
+          .glassSurface(
+            level = GlassLevel.Card,
+            shape = RoundedCornerShape(24.dp),
+            carriesText = true,
+          )
+          .liquidBounceFeedback()
+          .clickable(onClick = onClick),
     ) {
       Row(
         modifier =
-          Modifier.fillMaxWidth().padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 10.dp),
+          Modifier.fillMaxWidth()
+            .padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         // Pixel-style Tonal Squircle Leading Icon
@@ -122,7 +147,7 @@ fun WrappedBannerCard(
               isVisible = false
               onDismiss()
             },
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(36.dp).liquidBounceFeedback(),
           ) {
             Icon(
               painter = painterResource(R.drawable.close),

@@ -69,7 +69,8 @@ fun SpeedDialGridItem(
           color = if (isActive) glass.glowPrimary else glass.borderLight,
           shape = tileShape,
           alpha = if (isActive) 0.85f else 0.40f,
-        ),
+        )
+        .liquidBounceFeedback(),
     contentAlignment = Alignment.Center,
   ) {
     ItemThumbnail(

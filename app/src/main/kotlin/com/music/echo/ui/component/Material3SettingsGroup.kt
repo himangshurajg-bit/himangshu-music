@@ -115,6 +115,7 @@ private fun Material3SettingsItemRow(
   Row(
     modifier =
       Modifier.fillMaxWidth()
+        .liquidBounceFeedback(enabled = item.enabled && item.onClick != null)
         .clickable(
           enabled = item.enabled && item.onClick != null,
           onClick = { item.onClick?.invoke() },

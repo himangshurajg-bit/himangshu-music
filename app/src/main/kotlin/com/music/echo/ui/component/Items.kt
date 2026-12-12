@@ -181,7 +181,8 @@ inline fun ListItem(
             },
         )
         .then(modifier)
-        .height(ListItemHeight),
+        .height(ListItemHeight)
+        .liquidBounceFeedback(),
   ) {
     Box(
       modifier = Modifier.padding(start = 12.dp, top = 6.dp, end = 6.dp, bottom = 6.dp),
@@ -323,12 +324,36 @@ fun GridItem(
   forceCrop: Boolean = false,
 ) {
   val gridHeight = currentGridThumbnailHeight()
+  // Glass tile surface around thumbnail and text (main glassSurface system). The original 12.dp inset is split into
+  // 6.dp outside the glass (the gap to neighbouring tiles) + 6.dp inside it, so total tile size
+  // and thumbnail position are unchanged while glass tiles no longer sit edge-to-edge.
+  val glassShape = RoundedCornerShape(ThumbnailCornerRadius)
   Column(
     modifier =
       if (fillMaxWidth) {
-        modifier.padding(12.dp).fillMaxWidth()
+        modifier
+          .padding(6.dp)
+          .glassSurface(
+            level = GlassLevel.Tile,
+            shape = glassShape,
+            carriesText = true,
+            elevation = 0.dp,
+          )
+          .padding(6.dp)
+          .fillMaxWidth()
+          .liquidBounceFeedback()
       } else {
-        modifier.padding(12.dp).width(gridHeight * thumbnailRatio)
+        modifier
+          .padding(6.dp)
+          .glassSurface(
+            level = GlassLevel.Tile,
+            shape = glassShape,
+            carriesText = true,
+            elevation = 0.dp,
+          )
+          .padding(6.dp)
+          .width(gridHeight * thumbnailRatio)
+          .liquidBounceFeedback()
       },
   ) {
     BoxWithConstraints(
