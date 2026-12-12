@@ -25,6 +25,7 @@ import coil3.compose.AsyncImage
 import com.music.innertube.models.YTItem
 import echo.music.iad1tya.R
 import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.animatedAccentGlow
 import echo.music.iad1tya.ui.component.glass.glassSurface
 import echo.music.iad1tya.ui.theme.rajGlass
 import echo.music.iad1tya.ui.utils.resize
@@ -50,12 +51,18 @@ fun HomeShortcutTile(
     modifier =
       modifier
         .height(56.dp)
+        .animatedAccentGlow(
+          color = glass.glowPrimary,
+          active = isActive,
+          idleAlpha = 0f,
+          activeAlpha = 0.18f,
+          idleSpread = 16.dp,
+          activeSpread = 22.dp,
+        )
         .glassSurface(
           level = GlassLevel.Pill,
           shape = RoundedCornerShape(8.dp),
           carriesText = true,
-          glowColor = if (isActive) glass.glowPrimary else null,
-          glowAlpha = 0.18f,
           elevation = 4.dp,
         ),
   ) {
