@@ -1,5 +1,6 @@
 {
   "features": [
+    "Home: soft glass tiles and a glow light system - reusable glassSurface/GlassCard/GlassPill surfaces and accentGlow/pressGlow modifiers with theme tokens, applied to the home tiles, cards, hero caption and player, with text-safe fills, a fixed glow budget and a fill-only fallback where blur is too expensive",
     "Updater: publish a structured changelog.json with every release so the update screen shows New features and Bug fixes sections instead of falling back to parsing the release notes as markdown",
     "Updater: refuse a release built for another build flavor or with a build number Android cannot install over the running build, before anything is downloaded",
     "Updater: verify the downloaded update's applicationId, build number and signing certificate before handing it to the installer, so a bad release fails with a reason instead of Android's 'App not installed'",
