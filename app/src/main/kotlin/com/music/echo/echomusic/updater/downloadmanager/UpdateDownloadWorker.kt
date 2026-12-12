@@ -139,7 +139,7 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
         return Result.failure(workDataOf("version" to version))
       }
 
-      val append = existing > 0 && connection.responseCode == HttpURLConnection.HTTP_PARTIAL_CONTENT
+      val append = existing > 0 && connection.responseCode == HttpURLConnection.HTTP_PARTIAL
       if (!append) existing = 0L
       val contentLength = connection.contentLengthLong
       val totalBytes =
@@ -361,7 +361,7 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
       val code = conn.responseCode
       lastCode = code
       if (code == HttpURLConnection.HTTP_OK ||
-          code == HttpURLConnection.HTTP_PARTIAL_CONTENT) {
+          code == HttpURLConnection.HTTP_PARTIAL) {
         return Opened(conn, code)
       }
       if (code in 300..399) {
@@ -474,7 +474,7 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
         }
 
         val append =
-          existing > 0 && connection.responseCode == HttpURLConnection.HTTP_PARTIAL_CONTENT
+          existing > 0 && connection.responseCode == HttpURLConnection.HTTP_PARTIAL
         if (!append) existing = 0L
         val contentLength = connection.contentLengthLong
         val artifactTotal =
