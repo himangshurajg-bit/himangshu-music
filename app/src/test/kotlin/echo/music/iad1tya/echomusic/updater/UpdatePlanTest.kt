@@ -95,9 +95,9 @@ class UpdatePlanTest {
         "package": "com.himangshu.rajgogoi.music",
         "variant": "GMS",
         "versionCode": 196,
-        "base": { "name": "b.apk", "url": "https://github.com/o/r/releases/download/v1.4.35/b.apk", "size": 10, "sha256": "AA" },
+        "base": { "name": "b.apk", "url": "https://github.com/o/r/releases/download/v1.4.35/b.apk", "size": 10, "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
         "splits": {
-          "arm64-v8a": { "name": "s.apk", "url": "https://github.com/o/r/releases/download/v1.4.35/s.apk", "size": 5, "sha256": "BB" }
+          "arm64-v8a": { "name": "s.apk", "url": "https://github.com/o/r/releases/download/v1.4.35/s.apk", "size": 5, "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
         }
       }
       """
@@ -106,7 +106,7 @@ class UpdatePlanTest {
     assertEquals(196L, parsed.versionCode)
     assertEquals("com.himangshu.rajgogoi.music", parsed.packageName)
     assertEquals("gms", parsed.variant)
-    assertEquals("aa", parsed.base.sha256)
+    assertEquals("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", parsed.base.sha256)
   }
 
   @Test
@@ -115,9 +115,9 @@ class UpdatePlanTest {
       """
       {
         "version": "v1.4.31",
-        "base": { "name": "b.apk", "url": "https://github.com/o/r/releases/download/v1.4.31/b.apk", "size": 10, "sha256": "AA" },
+        "base": { "name": "b.apk", "url": "https://github.com/o/r/releases/download/v1.4.31/b.apk", "size": 10, "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
         "splits": {
-          "arm64-v8a": { "name": "s.apk", "url": "https://github.com/o/r/releases/download/v1.4.31/s.apk", "size": 5, "sha256": "BB" }
+          "arm64-v8a": { "name": "s.apk", "url": "https://github.com/o/r/releases/download/v1.4.31/s.apk", "size": 5, "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
         }
       }
       """

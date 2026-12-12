@@ -25,6 +25,11 @@ import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
  * @param changelog Pre-parsed structured changelog sections, if available.
  * @param description Raw release description or fallback Markdown text.
  * @param onDismiss Invoked when the user dismisses the dialog.
+ * @param forceUpdate When true the update is required: dismiss is ignored and
+ *   the "Next time" / skip actions are hidden (sideloaded apps cannot hard-block,
+ *   but the prompt keeps returning on every launch).
+ * @param onSkip Invoked when the user asks to skip this version forever; hidden
+ *   when [forceUpdate] is true.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,7 +38,9 @@ fun UpdateAvailableDialog(
   changelog: List<ChangelogSection>,
   description: String?,
   onDismiss: () -> Unit,
-  onUpdate: () -> Unit
+  onUpdate: () -> Unit,
+  forceUpdate: Boolean = false,
+  onSkip: (() -> Unit)? = null
 ) {
   val cardShape =
     AbsoluteSmoothCornerShape(
@@ -49,7 +56,7 @@ fun UpdateAvailableDialog(
   val blockShape = AbsoluteSmoothCornerShape(22.dp, 60)
   val actionShape = AbsoluteSmoothCornerShape(18.dp, 60)
 
-  BasicAlertDialog(onDismissRequest = onDismiss) {
+  BasicAlertDialog(onDismissRequest = { if (!forceUpdate) onDismiss() }) {
     Surface(
       modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
       shape = cardShape,
@@ -102,6 +109,13 @@ fun UpdateAvailableDialog(
               style = MaterialTheme.typography.titleLarge,
               fontWeight = FontWeight.Bold,
             )
+            if (forceUpdate) {
+              Text(
+                text = stringResource(R.string.required_update_notice),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+              )
+            }
           }
         }
 
@@ -184,18 +198,22 @@ fun UpdateAvailableDialog(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.End,
         ) {
-          TextButton(
-            onClick = onDismiss,
-            shape = actionShape,
-          ) {
-            Text(text = "Next time")
+          if (!forceUpdate) {
+            if (onSkip != null) {
+              TextButton(onClick = onSkip, shape = actionShape) {
+                Text(text = stringResource(R.string.skip_this_version))
+              }
+            }
+            TextButton(
+              onClick = onDismiss,
+              shape = actionShape,
+            ) {
+              Text(text = "Next time")
+            }
+            Spacer(modifier = Modifier.width(8.dp))
           }
-          Spacer(modifier = Modifier.width(8.dp))
           Button(
-            onClick = {
-              onDismiss()
-              onUpdate()
-            },
+            onClick = { onUpdate() },
             shape = actionShape,
           ) {
             Text(text = "Open updater")

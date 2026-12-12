@@ -560,6 +560,12 @@ class MainActivity : ComponentActivity() {
     var availableUpdateDescription by remember {
       androidx.compose.runtime.mutableStateOf<String?>(null)
     }
+    var availableUpdateVersionCode by remember {
+      androidx.compose.runtime.mutableStateOf(0L)
+    }
+    var availableUpdateForce by remember {
+      androidx.compose.runtime.mutableStateOf(false)
+    }
     var whatsNewInfo by remember {
       androidx.compose.runtime.mutableStateOf<echo.music.iad1tya.echomusic.updater.WhatsNewInfo?>(
         null,
@@ -587,7 +593,8 @@ class MainActivity : ComponentActivity() {
         // Only mark the version seen once its changelog is actually shown (see
         // onDismiss below) — if the fetch fails here, retry on the next launch
         // instead of losing that version's release notes forever.
-        whatsNewInfo = echo.music.iad1tya.echomusic.updater.fetchChangelogForVersion(currentVersion)
+        whatsNewInfo =
+          echo.music.iad1tya.echomusic.updater.fetchChangelogForVersion(context, currentVersion)
       }
     }
 
@@ -595,11 +602,13 @@ class MainActivity : ComponentActivity() {
       val prefs = context.dataStore.data.first()
 
       if (getAutoUpdateCheckSetting(context)) {
+        echo.music.iad1tya.echomusic.updater.scheduleOtaChecks(context)
 
         delay(2000L)
         checkForUpdate(
           context = context,
-          onSuccess = { latestVersion, isAvailable, changelog, _, _, description, _, _, _, _, _ ->
+          manualCheck = false,
+          onSuccess = { latestVersion, isAvailable, changelog, _, _, description, _, _, _, _, _, versionCode, forceUpdate ->
             val currentVersion = BuildConfig.VERSION_NAME
             Log.d(
               "UpdateCheck",
@@ -611,16 +620,20 @@ class MainActivity : ComponentActivity() {
               availableUpdateVersion = latestVersion
               availableUpdateChangelog = changelog
               availableUpdateDescription = description
+              availableUpdateVersionCode = versionCode
+              availableUpdateForce = forceUpdate
               showUpdateDialog = true
             }
 
             if (isAvailable && getUpdateNotificationsSetting(context)) {
               Log.d("UpdateCheck", "Posting update notification for $latestVersion")
-              UpdateNotificationHelper.showUpdateNotification(context, latestVersion)
+              UpdateNotificationHelper.showUpdateNotification(context, latestVersion, versionCode)
             }
           },
           onError = { message -> Log.e("UpdateCheck", "Startup check failed: $message") },
         )
+      } else {
+        echo.music.iad1tya.echomusic.updater.cancelOtaChecks(context)
       }
     }
 
@@ -790,8 +803,29 @@ class MainActivity : ComponentActivity() {
           version = availableUpdateVersion,
           changelog = availableUpdateChangelog,
           description = availableUpdateDescription,
-          onDismiss = { showUpdateDialog = false },
-          onUpdate = { activityNavController.navigateToUpdate() },
+          forceUpdate = availableUpdateForce,
+          onSkip = {
+            echo.music.iad1tya.echomusic.updater.saveSkippedVersion(
+              context,
+              availableUpdateVersion,
+              availableUpdateVersionCode,
+            )
+            showUpdateDialog = false
+          },
+          onDismiss = {
+            showUpdateDialog = false
+            if (!availableUpdateForce) {
+              echo.music.iad1tya.echomusic.updater.saveSnoozedOffer(
+                context,
+                availableUpdateVersion,
+                availableUpdateVersionCode,
+              )
+            }
+          },
+          onUpdate = {
+            showUpdateDialog = false
+            activityNavController.navigateToUpdate()
+          },
         )
       } else {
         whatsNewInfo?.let { info ->

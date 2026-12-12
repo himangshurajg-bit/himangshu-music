@@ -39,6 +39,73 @@ fun sha256Hex(file: File): String {
   return digest.digest().joinToString("") { "%02x".format(it) }
 }
 
+/** Package identity read from an APK file before it is handed to an installer. */
+data class ApkIdentity(val packageName: String, val versionCode: Long)
+
+/** Installed versionCode without relying on BuildConfig (flavor-dependent). */
+fun getCurrentVersionCode(context: Context): Long {
+  val info: PackageInfo =
+    runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+      ?: return 0L
+  return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    info.longVersionCode
+  } else {
+    @Suppress("DEPRECATION") info.versionCode.toLong()
+  }
+}
+
+/**
+ * Verifies every file belongs to [expectedPackageName] (blank means this app)
+ * and, when [expectedVersionCode] is positive, to exactly that versionCode.
+ */
+fun verifyApkFiles(
+  context: Context,
+  files: List<File>,
+  expectedPackageName: String = "",
+  expectedVersionCode: Long = 0L
+): Boolean {
+  if (files.isEmpty()) return false
+  val wantedPackage = expectedPackageName.takeIf { it.isNotBlank() } ?: context.packageName
+  return files.all { file ->
+    val identity = inspectApkIdentity(context, file)
+    identity != null &&
+      identity.packageName == wantedPackage &&
+      (expectedVersionCode <= 0L || identity.versionCode == expectedVersionCode)
+  }
+}
+
+/** Reads package/version from [file] using [context]'s PackageManager. */
+fun inspectApkIdentity(context: Context, file: File): ApkIdentity? {
+  if (!file.isFile || file.length() == 0L) return null
+  val info =
+    runCatching {
+      context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+    }.getOrNull()
+      ?: return null
+  val versionCode =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      info.longVersionCode
+    } else {
+      @Suppress("DEPRECATION") info.versionCode.toLong()
+    }
+  return ApkIdentity(info.packageName.orEmpty(), versionCode)
+}
+
+/**
+ * SHA-256 with a small persistent cache keyed by path + length + mtime.
+ * Installed APK paths are stable until the next install, so repeat update
+ * checks no longer re-hash roughly 100 MB every launch.
+ */
+fun sha256HexCached(context: Context, file: File): String {
+  if (!file.isFile) return ""
+  val prefs = context.getSharedPreferences("ota_hash_cache", Context.MODE_PRIVATE)
+  val key = "sha256:${file.absolutePath}:${file.length()}:${file.lastModified()}"
+  prefs.getString(key, null)?.takeIf { isValidSha256(it) }?.let { return it }
+  val computed = sha256Hex(file)
+  prefs.edit().putString(key, computed).apply()
+  return computed
+}
+
 /** sha256 hex of [bytes]; used to compare signing certificates. */
 fun sha256Hex(bytes: ByteArray): String =
   MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
@@ -59,21 +126,22 @@ fun collectInstalledSplitHashes(context: Context): InstalledSplitHashes {
   val appInfo =
     runCatching { context.packageManager.getApplicationInfo(context.packageName, 0) }.getOrNull()
       ?: return InstalledSplitHashes(null, emptyMap())
-  val versionCode =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) appInfo.longVersionCode
-    else appInfo.versionCode.toLong()
-  val stamp = "$versionCode:${appInfo.lastUpdateTime}"
+  val packageInfo =
+    runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+      ?: return InstalledSplitHashes(null, emptyMap())
+  val versionCode = versionCodeOf(packageInfo)
+  val stamp = "$versionCode:${packageInfo.lastUpdateTime}"
   val prefs = context.getSharedPreferences(HASH_CACHE_PREFS, Context.MODE_PRIVATE)
   readCachedHashes(prefs.getString(HASH_CACHE_KEY, null), stamp)?.let { return it }
 
   val baseHash =
-    appInfo.sourceDir?.let { path -> runCatching { sha256Hex(File(path)) }.getOrNull() }
+    appInfo.sourceDir?.let { path -> runCatching { sha256HexCached(context, File(path)) }.getOrNull() }
   val splitNames = appInfo.splitNames ?: emptyArray()
   val splitDirs = appInfo.splitSourceDirs ?: emptyArray()
   val abiHashes = mutableMapOf<String, String>()
   for (i in splitNames.indices) {
     val dir = splitDirs.getOrNull(i) ?: continue
-    val hash = runCatching { sha256Hex(File(dir)) }.getOrNull() ?: continue
+    val hash = runCatching { sha256HexCached(context, File(dir)) }.getOrNull() ?: continue
     abiHashes[normalizeSplitName(splitNames[i])] = hash
   }
   val hashes = InstalledSplitHashes(baseHash, abiHashes)
@@ -314,9 +382,9 @@ class UpdateSplitInstallReceiver : BroadcastReceiver() {
   @Suppress("DEPRECATION")
   private fun pendingUserActionIntent(intent: Intent): Intent? =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      intent.getParcelableExtra(PackageInstaller.EXTRA_INTENT, Intent::class.java)
+      intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
     } else {
-      intent.getParcelableExtra(PackageInstaller.EXTRA_INTENT)
+      intent.getParcelableExtra(Intent.EXTRA_INTENT)
     }
 
   private fun describeStatus(status: Int, systemMessage: String): String =

@@ -30,7 +30,11 @@ fun clearDownloadedApks(context: Context): Boolean {
   if (!dir.exists() || !dir.isDirectory) return true
   var allDeleted = true
   dir
-    .listFiles { file -> file.isFile && file.name.endsWith(".apk", ignoreCase = true) }
+    .listFiles { file ->
+      file.isFile &&
+        (file.name.endsWith(".apk", ignoreCase = true) ||
+          file.name.endsWith(".part", ignoreCase = true))
+    }
     ?.forEach { file ->
       if (!file.delete()) {
         allDeleted = false
@@ -42,12 +46,14 @@ fun clearDownloadedApks(context: Context): Boolean {
 fun autoClearOldApks(context: Context) {
   val dir = getDownloadedApksDir(context)
   if (!dir.exists() || !dir.isDirectory) return
-  val oneDayAgo = System.currentTimeMillis() - (24 * 60 * 60 * 1000)
+  val now = System.currentTimeMillis()
+  val oneDayAgo = now - (24 * 60 * 60 * 1000)
+  val sevenDaysAgo = now - (7 * 24 * 60 * 60 * 1000)
   dir
     .listFiles { file ->
       file.isFile &&
-        file.name.endsWith(".apk", ignoreCase = true) &&
-        file.lastModified() < oneDayAgo
+        ((file.name.endsWith(".apk", ignoreCase = true) && file.lastModified() < oneDayAgo) ||
+          (file.name.endsWith(".part", ignoreCase = true) && file.lastModified() < sevenDaysAgo))
     }
     ?.forEach { it.delete() }
 }

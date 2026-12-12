@@ -7,6 +7,29 @@ on:
         description: Release tag for this APK
         required: true
         type: string
+      channel:
+        description: OTA channel baked into update-manifest.json (beta releases are published as GitHub prereleases)
+        required: true
+        default: stable
+        type: choice
+        options:
+          - stable
+          - beta
+      rollout_percent:
+        description: Percentage of installs offered this update (0-100, stable bucket per install)
+        required: true
+        default: "100"
+        type: string
+      force_update:
+        description: Force this update (no Later/Skip; hides snooze/skip in the app)
+        required: false
+        default: false
+        type: boolean
+      min_version_code:
+        description: Minimum installed versionCode allowed before an update is forced (0 = none)
+        required: false
+        default: "0"
+        type: string
 
 permissions:
   contents: read
@@ -199,6 +222,10 @@ jobs:
         if: steps.signing.outputs.configured == 'true'
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+          RELEASE_ROLLOUT: ${{ inputs.rollout_percent }}
+          RELEASE_FORCE: ${{ inputs.force_update }}
+          RELEASE_MIN_VERSION: ${{ inputs.min_version_code }}
         shell: bash
         run: |
           set -euo pipefail
@@ -315,11 +342,31 @@ jobs:
 
           python3 - <<'PYMANIFEST'
           import hashlib, json, os, re
+          from datetime import datetime, timezone
           from pathlib import Path
 
           repo = os.environ["GITHUB_REPOSITORY"]
           tag = os.environ["RELEASE_TAG"]
           dist = Path("dist")
+
+          channel = os.environ.get("RELEASE_CHANNEL", "stable").strip().lower()
+          if channel not in ("stable", "beta"):
+              raise SystemExit(f"Invalid OTA channel: {channel!r} (expected stable or beta)")
+          rollout_raw = os.environ.get("RELEASE_ROLLOUT", "100").strip()
+          try:
+              rollout = int(rollout_raw)
+          except ValueError:
+              raise SystemExit(f"Invalid rollout_percent: {rollout_raw!r} (expected an integer 0-100)")
+          if not 0 <= rollout <= 100:
+              raise SystemExit(f"Invalid rollout_percent: {rollout} (expected 0-100)")
+          force = os.environ.get("RELEASE_FORCE", "false").strip().lower() == "true"
+          min_raw = os.environ.get("RELEASE_MIN_VERSION", "0").strip()
+          try:
+              min_version_code = int(min_raw)
+          except ValueError:
+              raise SystemExit(f"Invalid min_version_code: {min_raw!r} (expected an integer >= 0)")
+          if min_version_code < 0:
+              raise SystemExit(f"Invalid min_version_code: {min_version_code} (expected >= 0)")
 
           def info(p):
               data = p.read_bytes()
@@ -330,12 +377,23 @@ jobs:
                   "sha256": hashlib.sha256(data).hexdigest(),
               }
 
+          gradle = Path("app/build.gradle.kts").read_text()
+          version_code = int(re.search(r"versionCode\s*=\s*(\d+)", gradle).group(1))
+          version_name_match = re.search(r'versionName\s*=\s*"([^"]+)"', gradle)
+          version_name = version_name_match.group(1) if version_name_match else tag.lstrip("v")
           manifest = {
               "kind": "split",
+              "schemaVersion": 2,
               "version": tag,
+              "versionName": version_name,
               "package": "com.himangshu.rajgogoi.music",
+              "versionCode": version_code,
               "variant": "gms",
-              "versionCode": int(re.search(r"versionCode\s*=\s*(\d+)", Path("app/build.gradle.kts").read_text()).group(1)),
+              "channel": channel,
+              "rolloutPercent": rollout,
+              "forceUpdate": force,
+              "minVersionCode": min_version_code,
+              "publishedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "base": info(dist / "RajTune-base-gms-release.apk"),
               "splits": {
                   abi: info(dist / f"RajTune-split-{abi}-gms-release.apk")
@@ -418,6 +476,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_CHANNEL: ${{ inputs.channel }}
         shell: bash
         run: |
           set -euo pipefail
@@ -441,10 +500,15 @@ jobs:
             [[ -s "dist/$asset" ]] || { echo "::error::Missing dist/$asset"; exit 1; }
           done
 
+          extra_args=()
+          if [[ "${RELEASE_CHANNEL:-stable}" == "beta" ]]; then
+            extra_args+=(--prerelease)
+          fi
+
           # Create the release as a draft: the app reads /releases/latest, so a release
           # that is still uploading must not be visible, and a failed upload must be
           # removable instead of leaving "latest" pointing at missing files.
-          gh release create "$RELEASE_TAG" --draft --title "RajTune $RELEASE_TAG" --notes-file "$notes_file"
+          gh release create "$RELEASE_TAG" --draft --title "RajTune $RELEASE_TAG" --notes-file "$notes_file" "${extra_args[@]}"
           published=0
           cleanup() {
             status=$?
@@ -470,9 +534,13 @@ jobs:
             fi
           done
 
-          gh release edit "$RELEASE_TAG" --draft=false --latest
+          if [[ "${RELEASE_CHANNEL:-stable}" == "beta" ]]; then
+            gh release edit "$RELEASE_TAG" --draft=false
+          else
+            gh release edit "$RELEASE_TAG" --draft=false --latest
+          fi
           published=1
-          echo "Published $RELEASE_TAG as the latest release."
+          echo "Published $RELEASE_TAG."
       - name: Explain why no release was published
         if: steps.signing.outputs.configured != 'true'
         run: echo 'No existing release signing keystore and complete signing secrets are configured; only a debug preview artifact was built, and no GitHub Release was created.'

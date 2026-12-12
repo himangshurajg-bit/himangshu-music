@@ -19,7 +19,16 @@ object UpdateNotificationHelper {
   private const val NOTIFICATION_ID = 1001
   const val EXTRA_OPEN_UPDATES = "echo.music.iad1tya.OPEN_UPDATES"
 
-  fun showUpdateNotification(context: Context, versionName: String) {
+  private const val PREFS_NAME = "settings"
+  private const val KEY_LAST_NOTIFIED_OFFER = "ota_last_notified_offer"
+
+  fun showUpdateNotification(context: Context, versionName: String, versionCode: Long = 0L) {
+    // Dedupe: periodic + startup checks would otherwise repost the same offer on every run.
+    val offerKey = "$versionName:$versionCode"
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    if (prefs.getString(KEY_LAST_NOTIFIED_OFFER, null) == offerKey) return
+    prefs.edit().putString(KEY_LAST_NOTIFIED_OFFER, offerKey).apply()
+
     val nm = context.getSystemService(NotificationManager::class.java)
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
