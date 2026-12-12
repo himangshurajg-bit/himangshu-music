@@ -44,6 +44,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -85,8 +86,10 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 
 /**
  * A floating tab bar that can transition between inline and expanded states.
@@ -588,6 +591,14 @@ private fun SharedTransitionScope.InlineAccessory(
   }
 }
 
+/**
+ * Height of the tab row, and the square size of the standalone tab that sits beside the tab pill.
+ * The standalone tab is `fillMaxHeight().aspectRatio(1f)`, so it is exactly as wide as the row is
+ * tall; the pill has to leave that much room plus one [FloatingTabBarSizes.componentSpacing].
+ */
+private val TabRowHeight = 56.dp
+private val StandaloneTabSize = TabRowHeight
+
 @Composable
 private fun SharedTransitionScope.ExpandedBar(
   scope: FloatingTabBarScopeImpl,
@@ -606,54 +617,65 @@ private fun SharedTransitionScope.ExpandedBar(
 
   // The accessory spans the full width above the tab row; the tab pill and the
   // standalone tab are packed together and centered (iOS 26 style).
-  Column(
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
-    modifier =
-      if (accessory != null) Modifier.widthIn(max = 480.dp).fillMaxWidth()
-      else Modifier.width(IntrinsicSize.Min),
-  ) {
-    if (accessory != null) {
-      ExpandedAccessory(
-        accessory = accessory,
-        isAccessoryShared = isAccessoryShared,
-        shapes = shapes,
-        colors = colors,
-        elevations = elevations,
-        animatedVisibilityScope = animatedVisibilityScope,
-        modifier = Modifier.fillMaxWidth().height(56.dp),
-      )
-    }
+  BoxWithConstraints {
+    // The standalone tab is a fixed square laid out after the pill, and the pill measures its own
+    // content without a bound, so the pill has to leave room for it explicitly or the search circle
+    // is placed past the bar's padding and clipped by the screen. This is the width the pill may
+    // use before the selected tab's label is collapsed.
+    val reservedForStandaloneTab =
+      if (standaloneTab != null) StandaloneTabSize + sizes.componentSpacing else 0.dp
+    val availableForTabPill = (maxWidth - reservedForStandaloneTab).coerceAtLeast(0.dp)
 
-    Row(
-      horizontalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
-      verticalAlignment = Alignment.CenterVertically,
-      modifier = Modifier.height(56.dp),
+    Column(
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
+      modifier =
+        if (accessory != null) Modifier.widthIn(max = 480.dp).fillMaxWidth()
+        else Modifier.width(IntrinsicSize.Min),
     ) {
-      if (hasTabGroup) {
-        ExpandedTabs(
-          scope = scope,
-          selectedTabKey = selectedTabKey,
+      if (accessory != null) {
+        ExpandedAccessory(
+          accessory = accessory,
+          isAccessoryShared = isAccessoryShared,
           shapes = shapes,
-          sizes = sizes,
           colors = colors,
           elevations = elevations,
           animatedVisibilityScope = animatedVisibilityScope,
-          tabBarContentModifier = tabBarContentModifier,
-          modifier = Modifier.fillMaxHeight(),
+          modifier = Modifier.fillMaxWidth().height(TabRowHeight),
         )
       }
 
-      if (standaloneTab != null) {
-        ExpandedStandaloneTab(
-          standaloneTab = standaloneTab,
-          shapes = shapes,
-          colors = colors,
-          elevations = elevations,
-          animatedVisibilityScope = animatedVisibilityScope,
-          tabBarContentModifier = tabBarContentModifier,
-          modifier = Modifier.fillMaxHeight().aspectRatio(1f),
-        )
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(TabRowHeight),
+      ) {
+        if (hasTabGroup) {
+          ExpandedTabs(
+            scope = scope,
+            selectedTabKey = selectedTabKey,
+            shapes = shapes,
+            sizes = sizes,
+            colors = colors,
+            elevations = elevations,
+            animatedVisibilityScope = animatedVisibilityScope,
+            tabBarContentModifier = tabBarContentModifier,
+            modifier = Modifier.fillMaxHeight(),
+            availableForTabPill = availableForTabPill,
+          )
+        }
+
+        if (standaloneTab != null) {
+          ExpandedStandaloneTab(
+            standaloneTab = standaloneTab,
+            shapes = shapes,
+            colors = colors,
+            elevations = elevations,
+            animatedVisibilityScope = animatedVisibilityScope,
+            tabBarContentModifier = tabBarContentModifier,
+            modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+          )
+        }
       }
     }
   }
@@ -705,12 +727,34 @@ private fun SharedTransitionScope.ExpandedTabs(
   animatedVisibilityScope: AnimatedVisibilityScope,
   modifier: Modifier,
   tabBarContentModifier: Modifier,
+  /**
+   * Width this pill may occupy before it would push the standalone tab past the bar's padding.
+   * [Dp.Unspecified] means unconstrained, which keeps the label always visible.
+   */
+  availableForTabPill: Dp = Dp.Unspecified,
 ) {
   val inlineTab = scope.getInlineTab(selectedTabKey)
   val tabWidths = remember { mutableStateMapOf<Int, Dp>() }
   val tabHeights = remember { mutableStateMapOf<Int, Dp>() }
   val tabOffsets = remember { mutableStateMapOf<Int, Dp>() }
   val density = LocalDensity.current
+  val layoutDirection = LocalLayoutDirection.current
+
+  // The selected tab's label is the widest thing in the pill, and the pill measures its content
+  // without a bound, so with the label it can grow past the space left by the standalone tab and
+  // push the search circle out of the bar. The width measured here is taken with the label present
+  // and kept while collapsed, so the decision cannot flip back and forth frame to frame.
+  var widthWithLabel by remember { mutableStateOf<Dp?>(null) }
+  val labelPadding =
+    sizes.tabBarContentPadding.calculateLeftPadding(layoutDirection) +
+      sizes.tabBarContentPadding.calculateRightPadding(layoutDirection)
+  val collapseSelectedLabel =
+    availableForTabPill.isSpecified &&
+      widthWithLabel?.let { it + labelPadding > availableForTabPill } == true
+  // Re-measure whenever the space the pill may use changes (rotation, window resize, accessory
+  // appearing): the label comes back for one frame, is measured, and collapses again only if it
+  // still does not fit.
+  LaunchedEffect(availableForTabPill) { widthWithLabel = null }
 
   val selectedIndex = scope.tabs.indexOfFirst { it.key == selectedTabKey }.takeIf { it >= 0 } ?: 0
   val targetWidth = tabWidths[selectedIndex] ?: 0.dp
@@ -766,10 +810,17 @@ private fun SharedTransitionScope.ExpandedTabs(
     Row(
       horizontalArrangement = Arrangement.spacedBy(sizes.tabSpacing),
       verticalAlignment = Alignment.CenterVertically,
+      modifier =
+        Modifier.onGloballyPositioned { coords ->
+          if (!collapseSelectedLabel) {
+            widthWithLabel = with(density) { coords.size.width.toDp() }
+          }
+        },
     ) {
       scope.tabs.forEachIndexed { index, tab ->
         Tab(
           isSelected = (tab.key == selectedTabKey),
+          labelVisible = (tab.key == selectedTabKey) && !collapseSelectedLabel,
           icon = {
             Box(
               modifier =
@@ -864,6 +915,8 @@ private fun Tab(
   modifier: Modifier = Modifier,
   isStandalone: Boolean = false,
   isSelected: Boolean = false,
+  /** Whether the selected tab's label fits; see [ExpandedTabs]. */
+  labelVisible: Boolean = isSelected,
 ) {
   Row(
     verticalAlignment = Alignment.CenterVertically,
@@ -873,7 +926,7 @@ private fun Tab(
     icon()
     if (!isStandalone && !isInline) {
       androidx.compose.animation.AnimatedVisibility(
-        visible = isSelected,
+        visible = labelVisible,
         enter =
           androidx.compose.animation.expandHorizontally(expandFrom = Alignment.Start) +
             androidx.compose.animation.fadeIn(),
