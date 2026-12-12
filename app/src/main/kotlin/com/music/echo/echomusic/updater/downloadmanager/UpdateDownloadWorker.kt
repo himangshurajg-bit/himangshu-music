@@ -472,4 +472,4 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
       return splitFailure(message, version)
     }
   }
-  }
+}
