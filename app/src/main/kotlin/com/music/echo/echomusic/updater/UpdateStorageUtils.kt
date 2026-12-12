@@ -4,8 +4,17 @@ import android.content.Context
 import android.os.Environment
 import java.io.File
 
+/**
+ * Directory that holds downloaded update artifacts.
+ *
+ * `getExternalFilesDir` returns null when external storage is unavailable (removed
+ * media, some secondary profiles). Passing that null parent to `File` silently
+ * produced a relative path, so the download landed in a directory nobody would look
+ * at again; fall back to internal storage instead.
+ */
 fun getDownloadedApksDir(context: Context): File {
-  return File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "echo_updates")
+  val base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+  return File(base, "echo_updates")
 }
 
 fun getDownloadedApkCount(context: Context): Int {
