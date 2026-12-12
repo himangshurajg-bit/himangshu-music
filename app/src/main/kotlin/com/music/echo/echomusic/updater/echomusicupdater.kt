@@ -205,7 +205,14 @@ fun UpdateScreen(navController: NavHostController) {
             splitFiles = null
             splitDownloadedVersion = null
           }
-          scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.download_failed)) }
+          // The worker explains what went wrong (integrity, storage, build number);
+          // fall back to the generic string only when it could not.
+          val reason = workInfo.outputData.getString("error_message")
+          scope.launch {
+            snackbarHostState.showSnackbar(
+              reason?.takeIf { it.isNotBlank() } ?: context.getString(R.string.download_failed)
+            )
+          }
         }
         WorkInfo.State.CANCELLED -> {
           isDownloading = false
@@ -338,20 +345,24 @@ fun UpdateScreen(navController: NavHostController) {
       return
     }
     scope.launch {
-      if (SplitInstaller.installSplits(context, files, version) == SplitInstallOutcome.FAILED) {
-        splitFiles = null
-        splitDownloadedVersion = null
-        isDownloadComplete = false
-        splitFailed = true
-        snackbarHostState.showSnackbar("Split install failed. Update again to use the full download.")
+      when (val outcome = SplitInstaller.installSplits(context, files, version)) {
+        // The system install prompt is in charge from here.
+        SplitInstallOutcome.Started -> Unit
+        is SplitInstallOutcome.Failed -> {
+          splitFiles = null
+          splitDownloadedVersion = null
+          isDownloadComplete = false
+          splitFailed = true
+          snackbarHostState.showSnackbar("${outcome.message} You can also try the full download.")
+        }
       }
-      // On STARTED the system install prompt is in charge.
     }
   }
 
   fun startSplitDownload(currentStatus: EchoUpdateStatus.Available) {
     val selection = currentStatus.splitSelection
     if (selection.isEmpty()) return
+    autoClearOldApks(context)
     val constraints =
       Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
     val downloadRequest =
@@ -386,10 +397,17 @@ fun UpdateScreen(navController: NavHostController) {
   }
 
   fun startFullDownload(currentStatus: EchoUpdateStatus.Available, sizeLabel: String? = null) {
-    val urlToDownload =
-      currentStatus.apkUrl
-        ?: "https://github.com/himangshurajg-bit/himangshu-music/releases/download/${currentStatus.version}/RajTune-universal-gms-release.apk"
+    // Never guess an asset URL: a wrong guess downloads an error page straight into
+    // the installer. A release with no universal APK only offers the small update.
+    val urlToDownload = currentStatus.apkUrl
+    if (urlToDownload.isNullOrBlank()) {
+      scope.launch {
+        snackbarHostState.showSnackbar("This release has no full download available.")
+      }
+      return
+    }
     splitFailed = false
+    autoClearOldApks(context)
     val constraints =
       Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
     val downloadRequest =
@@ -397,10 +415,11 @@ fun UpdateScreen(navController: NavHostController) {
         .setInputData(
           workDataOf(
             "apk_url" to urlToDownload,
-            "expected_sha256" to (currentStatus.manifest?.fallbackApk?.sha256 ?: ""),
-            "expected_size" to (currentStatus.manifest?.fallbackApk?.sizeBytes ?: 0L),
             "version" to currentStatus.version,
-            "file_size" to (sizeLabel ?: currentStatus.universalSize ?: currentStatus.size)
+            "file_size" to (sizeLabel ?: currentStatus.universalSize ?: currentStatus.size),
+            // Verified by the download worker before the file reaches the installer.
+            "apk_sha256" to (currentStatus.manifest?.fallbackApk?.sha256 ?: ""),
+            "apk_expected_bytes" to (currentStatus.manifest?.fallbackApk?.sizeBytes ?: 0L)
           )
         )
         .setConstraints(constraints)
@@ -968,15 +987,38 @@ fun saveBetaUpdatesSetting(context: Context, enabled: Boolean) {
   sharedPrefs.edit().putBoolean(KEY_BETA_UPDATES, enabled).apply()
 }
 
+/**
+ * GitHub publishes `published_at` in UTC ("2026-12-06T15:58:59Z"). Parsing it into a
+ * LocalDateTime with a literal 'Z' dropped the offset and then printed the UTC clock as
+ * if it were local time, so every release date was shifted by the device's UTC offset.
+ */
 private fun formatGitHubDate(githubDate: String): String =
   try {
-    val githubFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'")
     val displayFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy, h:mm a")
-    val dateTime = LocalDateTime.parse(githubDate, githubFormatter)
-    dateTime.format(displayFormatter)
+    java.time.Instant.parse(githubDate)
+      .atZone(java.time.ZoneId.systemDefault())
+      .format(displayFormatter)
   } catch (e: Exception) {
     githubDate
   }
+
+/** Build flavor of this binary ("gms" or "foss"); release assets are matched against it. */
+private fun flavorToken(): String =
+  if (BuildConfig.FLAVOR.contains("gms", ignoreCase = true)) "gms" else "foss"
+
+/** True when [name] is the universal single-APK artifact for this build flavor. */
+private fun isCompatibleUniversalApk(name: String): Boolean {
+  val lower = name.lowercase()
+  return lower.endsWith(".apk") &&
+    !lower.contains("debug") &&
+    lower.contains("universal") &&
+    lower.contains("release") &&
+    lower.contains(flavorToken())
+}
+
+/** Tag names are used inside a URL path; keep only characters a git tag can hold. */
+private fun safeTag(tag: String): String =
+  tag.filter { it.isLetterOrDigit() || it == '.' || it == '_' || it == '-' }
 
 fun isNewerVersion(latestVersion: String, currentVersion: String): Boolean {
   fun normalize(version: String): Pair<List<Int>, Boolean> {
@@ -1095,7 +1137,7 @@ suspend fun checkForUpdate(
       var imageUrl: String? = null
       try {
         val changelogUrl =
-          "https://github.com/himangshurajg-bit/himangshu-music/releases/download/$displayTag/changelog.json"
+          "https://github.com/himangshurajg-bit/himangshu-music/releases/download/${safeTag(displayTag)}/changelog.json"
         val changelogJsonText =
           fetchTextCached(context, "changelog_$displayTag", changelogUrl)
             ?: throw IOException("changelog.json unavailable")
@@ -1151,20 +1193,36 @@ suspend fun checkForUpdate(
             ?.optString("browser_download_url")
             ?.takeIf { isAllowedReleaseAssetUrl(it) }
         val directUrl =
-          "https://github.com/himangshurajg-bit/himangshu-music/releases/download/$displayTag/update-manifest.json"
+          "https://github.com/himangshurajg-bit/himangshu-music/releases/download/${safeTag(displayTag)}/update-manifest.json"
         val manifestText =
           assetUrl?.let { fetchTextCached(context, "manifest_$displayTag", it) }
             ?: fetchTextCached(context, "manifest_$displayTag", directUrl)
         if (!manifestText.isNullOrBlank()) {
           val parsed = parseUpdateManifest(manifestText)
+          val buildNumberRejected =
+            parsed != null && !manifestCanInstallOver(parsed, currentVersionCode)
           if (parsed != null &&
-            (parsed.packageName.isBlank() || parsed.packageName == context.packageName)) {
+            (parsed.packageName == null || parsed.packageName == context.packageName) &&
+            (parsed.variant == null ||
+              parsed.variant == flavorToken().lowercase(java.util.Locale.US)) &&
+            !buildNumberRejected
+          ) {
             manifest = parsed
-          } else if (parsed != null) {
+          } else if (parsed != null && !buildNumberRejected) {
             Log.w(
               "UpdateCheck",
               "Manifest package ${parsed.packageName} does not match ${context.packageName}; ignoring it",
             )
+          }
+          if (buildNumberRejected) {
+            withContext(Dispatchers.Main) {
+              onError(
+                "This release was published with a build number that is not newer than the " +
+                  "build you have installed, so Android cannot install it. Please report " +
+                  "this release."
+              )
+            }
+            return@withContext
           }
         }
       } catch (e: CancellationException) {
@@ -1202,29 +1260,28 @@ suspend fun checkForUpdate(
       val legacyAsset =
         (0 until assets.length())
           .map { assets.getJSONObject(it) }
-          .firstOrNull { asset ->
-            val name = asset.optString("name").lowercase()
-            name.endsWith(".apk") && !name.contains("debug") &&
-              name.contains("universal") && name.contains("gms") && name.contains("release")
-          }
+          .firstOrNull { asset -> isCompatibleUniversalApk(asset.optString("name")) }
       val legacyUrl =
         legacyAsset
           ?.optString("browser_download_url")
           ?.takeIf { isAllowedReleaseAssetUrl(it) }
+      val fallbackBytes =
+        manifest?.fallbackApk?.sizeBytes?.takeIf { it > 0L }
+          ?: legacyAsset?.optLong("size", 0L)?.takeIf { it > 0L }
       val universalSizeMB =
-        legacyAsset?.optLong("size", 0L)?.let { bytes ->
-          if (bytes > 0) String.format("%.1f", bytes / (1024.0 * 1024.0)) else null
+        fallbackBytes?.let { bytes ->
+          String.format(java.util.Locale.US, "%.1f", bytes / (1024.0 * 1024.0))
         }
       val apkSizeInMB =
-        legacyAsset?.optLong("size", 0L)?.let { bytes ->
-          if (bytes > 0) String.format("%.1f", bytes / (1024.0 * 1024.0)) else ""
+        fallbackBytes?.let { bytes ->
+          String.format(java.util.Locale.US, "%.1f", bytes / (1024.0 * 1024.0))
         } ?: ""
 
       val parsedManifest = manifest
       val plan: List<ManifestSplitAsset>? =
         parsedManifest?.let { m ->
           val installed = collectInstalledSplitHashes(context)
-          planSplitUpdate(m, Build.SUPPORTED_ABIS.firstOrNull(), installed)
+          planSplitUpdate(m, installedAbi(installed, Build.SUPPORTED_ABIS.toList()), installed)
         }
       val preferredUrl = parsedManifest?.fallbackApk?.url ?: legacyUrl
       val targetVersionCode = parsedManifest?.versionCode ?: 0L
@@ -1233,7 +1290,7 @@ suspend fun checkForUpdate(
       withContext(Dispatchers.Main) {
         if (parsedManifest != null && !plan.isNullOrEmpty()) {
           val splitSizeMB =
-            String.format("%.1f", plan.sumOf { it.sizeBytes } / (1024.0 * 1024.0))
+            String.format(java.util.Locale.US, "%.1f", plan.sumOf { it.sizeBytes } / (1024.0 * 1024.0))
           onSuccess(
             displayTag,
             true,
@@ -1578,7 +1635,7 @@ suspend fun fetchChangelogForVersion(context: Context, currentVersion: String): 
           fetchTextCached(
             context,
             "changelog_$tag",
-            "https://github.com/himangshurajg-bit/himangshu-music/releases/download/$tag/changelog.json",
+            "https://github.com/himangshurajg-bit/himangshu-music/releases/download/${safeTag(tag)}/changelog.json",
           )
             ?: throw IOException("changelog.json unavailable")
         val changelogData = JSONObject(changelogJsonText)

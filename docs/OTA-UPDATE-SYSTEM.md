@@ -247,3 +247,15 @@ phone behavior. Still pending on the Xiaomi 24090RA29I (v1.4.34 checklist):
 
 Nothing in this system merges or releases itself: this branch goes through a
 pull request and CI first.
+
+## Reconciliation with PR #59 (OTA path fix)
+
+PR #59 ("Updater: fix the OTA update path end to end") landed on `main` while
+this system was in review. The two changes were reconciled semantically: the
+manifest keeps schema-v2 policy fields plus PR #59's nullable
+versionCode/package/variant, the split plan keeps the versionCode-coherence
+rule over the installed-ABI lookup, the download worker keeps resumable
+verified downloads (attempt cap 5, raised from PR #59's 3 so a resume across
+retries is not cut short) with PR #59's error messages, stale-file cleanup and
+identity pre-flight, and the release workflow keeps the draft-publish flow
+adapted for beta prereleases.

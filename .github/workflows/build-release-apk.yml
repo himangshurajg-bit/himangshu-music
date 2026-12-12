@@ -42,6 +42,55 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v5
+      - name: Verify the release tag matches the app version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          # The in-app updater compares the release tag with BuildConfig.VERSION_NAME and
+          # Android compares versionCode with the installed build. A release whose tag is
+          # newer than its APK is offered to every user and can never install, so refuse
+          # to build one.
+          gradle_version=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)
+          gradle_code=$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n1)
+          if [[ -z "$gradle_version" || -z "$gradle_code" ]]; then
+            echo "::error::Could not read versionName/versionCode from app/build.gradle.kts"
+            exit 1
+          fi
+          echo "build.gradle.kts: versionName=$gradle_version versionCode=$gradle_code"
+          echo "requested tag:    $RELEASE_TAG"
+          if [[ "$RELEASE_TAG" != "v$gradle_version" && "$RELEASE_TAG" != "$gradle_version" ]]; then
+            echo "::error::Tag $RELEASE_TAG does not match versionName $gradle_version. Bump versionCode and versionName in app/build.gradle.kts before publishing."
+            exit 1
+          fi
+          notes_file="release-notes/${RELEASE_TAG}.md"
+          if [[ ! -s "$notes_file" ]]; then
+            echo "::error::Missing release notes: $notes_file"
+            exit 1
+          fi
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::Release $RELEASE_TAG already exists. Bump the version instead of republishing a tag."
+            exit 1
+          fi
+          previous=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          if [[ -z "$previous" ]]; then
+            echo "No previous release to compare against."
+            exit 0
+          fi
+          echo "previous release: $previous"
+          previous_code=$(curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${previous}/update-manifest.json" 2>/dev/null \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin).get("versionCode") or "")' 2>/dev/null || true)
+          if [[ -z "$previous_code" ]]; then
+            echo "Previous release has no readable update-manifest.json; skipping the versionCode comparison."
+            exit 0
+          fi
+          echo "previous versionCode: $previous_code"
+          if (( gradle_code <= previous_code )); then
+            echo "::error::versionCode $gradle_code must be greater than the previous release's $previous_code."
+            exit 1
+          fi
       - name: Set up Java 21
         uses: actions/setup-java@v5
         with:
@@ -339,6 +388,7 @@ jobs:
               "versionName": version_name,
               "package": "com.himangshu.rajgogoi.music",
               "versionCode": version_code,
+              "variant": "gms",
               "channel": channel,
               "rolloutPercent": rollout,
               "forceUpdate": force,
@@ -353,6 +403,35 @@ jobs:
           }
           (dist / "update-manifest.json").write_text(json.dumps(manifest, indent=2))
           print(json.dumps(manifest, indent=2))
+
+          # The app reads changelog.json next to the APKs and shows it as structured
+          # sections. It was never published, so every release fell back to parsing the
+          # release notes as markdown.
+          notes = Path(f"release-notes/{tag}.md").read_text().splitlines()
+          description_lines = []
+          after_title = False
+          for line in notes:
+              stripped = line.strip()
+              if stripped.startswith("# "):
+                  after_title = True
+                  continue
+              if not after_title:
+                  continue
+              if stripped.startswith("#"):
+                  break
+              if stripped:
+                  description_lines.append(stripped)
+              elif description_lines:
+                  break
+          upcoming = json.loads(Path("upcomingupdate.json").read_text())
+          sections = []
+          if upcoming.get("features"):
+              sections.append({"title": "New features", "items": upcoming["features"]})
+          if upcoming.get("bug_fixes"):
+              sections.append({"title": "Bug fixes", "items": upcoming["bug_fixes"]})
+          changelog = {"description": " ".join(description_lines), "changelog": sections}
+          (dist / "changelog.json").write_text(json.dumps(changelog, indent=2))
+          print(json.dumps(changelog, indent=2)[:2000])
           PYMANIFEST
           sha256sum dist/*
       - name: Build debug preview only when no release key is configured
@@ -398,6 +477,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
           RELEASE_CHANNEL: ${{ inputs.channel }}
+        shell: bash
         run: |
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^[A-Za-z0-9._-]+$ ]]
@@ -406,21 +486,61 @@ jobs:
             echo "Missing release notes: $notes_file"
             exit 1
           fi
+          assets=(
+            RajTune-universal-gms-release.apk
+            RajTune-base-gms-release.apk
+            RajTune-split-arm64-v8a-gms-release.apk
+            RajTune-split-armeabi-v7a-gms-release.apk
+            RajTune-split-x86_64-gms-release.apk
+            RajTune-split-x86-gms-release.apk
+            update-manifest.json
+            changelog.json
+          )
+          for asset in "${assets[@]}"; do
+            [[ -s "dist/$asset" ]] || { echo "::error::Missing dist/$asset"; exit 1; }
+          done
+
           extra_args=()
           if [[ "${RELEASE_CHANNEL:-stable}" == "beta" ]]; then
             extra_args+=(--prerelease)
           fi
-          gh release create "$RELEASE_TAG" \
-            dist/RajTune-universal-gms-release.apk \
-            dist/RajTune-base-gms-release.apk \
-            dist/RajTune-split-arm64-v8a-gms-release.apk \
-            dist/RajTune-split-armeabi-v7a-gms-release.apk \
-            dist/RajTune-split-x86_64-gms-release.apk \
-            dist/RajTune-split-x86-gms-release.apk \
-            dist/update-manifest.json \
-            --title "RajTune $RELEASE_TAG" \
-            --notes-file "$notes_file" \
-            "${extra_args[@]}"
+
+          # Create the release as a draft: the app reads /releases/latest, so a release
+          # that is still uploading must not be visible, and a failed upload must be
+          # removable instead of leaving "latest" pointing at missing files.
+          gh release create "$RELEASE_TAG" --draft --title "RajTune $RELEASE_TAG" --notes-file "$notes_file" "${extra_args[@]}"
+          published=0
+          cleanup() {
+            status=$?
+            if [[ "$status" -ne 0 && "$published" -eq 0 ]]; then
+              echo "Publishing failed; deleting the draft release so a retry can run."
+              gh release delete "$RELEASE_TAG" --yes >/dev/null 2>&1 || true
+            fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+
+          gh release upload "$RELEASE_TAG" "${assets[@]/#/dist/}"
+
+          # Every asset the app will request must be attached, with the bytes we built.
+          gh release view "$RELEASE_TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"' > uploaded-assets.txt
+          cat uploaded-assets.txt
+          for asset in "${assets[@]}"; do
+            expected=$(stat -c%s "dist/$asset")
+            actual=$(awk -v name="$asset" '$1 == name { print $2 }' uploaded-assets.txt)
+            if [[ "$actual" != "$expected" ]]; then
+              echo "::error::Asset $asset is missing or truncated (uploaded=${actual:-none} expected=$expected)"
+              exit 1
+            fi
+          done
+
+          if [[ "${RELEASE_CHANNEL:-stable}" == "beta" ]]; then
+            gh release edit "$RELEASE_TAG" --draft=false
+          else
+            gh release edit "$RELEASE_TAG" --draft=false --latest
+          fi
+          published=1
+          echo "Published $RELEASE_TAG."
       - name: Explain why no release was published
         if: steps.signing.outputs.configured != 'true'
         run: echo 'No existing release signing keystore and complete signing secrets are configured; only a debug preview artifact was built, and no GitHub Release was created.'
