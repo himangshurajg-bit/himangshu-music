@@ -59,6 +59,7 @@ fun LazyListScope.podcastHome(
             Modifier.width(120.dp)
               .softGlass(RoundedCornerShape(ThumbnailCornerRadius), containerAlpha = 0.45f)
               .clickable { navController.navigate("online_playlist/$browseId") }
+              .liquidBounceFeedback()
               .padding(8.dp),
           ) {
             AsyncImage(

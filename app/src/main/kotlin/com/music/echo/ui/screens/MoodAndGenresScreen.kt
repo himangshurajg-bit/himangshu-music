@@ -33,9 +33,10 @@ import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
 import echo.music.iad1tya.ui.component.IconButton
 import echo.music.iad1tya.ui.component.NavigationTitle
-import echo.music.iad1tya.ui.component.softGlass
+import echo.music.iad1tya.ui.component.liquidBounceFeedback
 import echo.music.iad1tya.ui.component.shimmer.ListItemPlaceHolder
 import echo.music.iad1tya.ui.component.shimmer.ShimmerHost
+import echo.music.iad1tya.ui.component.softGlass
 import echo.music.iad1tya.ui.utils.backToMain
 import echo.music.iad1tya.viewmodels.MoodAndGenresViewModel
 
@@ -118,6 +119,7 @@ fun MoodAndGenresButton(
       modifier
         .height(MoodAndGenresButtonHeight)
         .softGlass(RoundedCornerShape(16.dp), containerAlpha = 0.5f)
+        .liquidBounceFeedback()
         .clickable(onClick = onClick)
         .padding(horizontal = 12.dp),
   ) {

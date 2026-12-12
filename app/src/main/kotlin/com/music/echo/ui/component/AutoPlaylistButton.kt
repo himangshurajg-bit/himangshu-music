@@ -37,7 +37,11 @@ fun AutoPlaylistButton(
     color = MaterialTheme.colorScheme.surfaceContainer,
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
     modifier =
-      modifier.defaultMinSize(minHeight = 48.dp).clip(CircleShape).clickable(onClick = onClick),
+      modifier
+        .defaultMinSize(minHeight = 48.dp)
+        .clip(CircleShape)
+        .liquidBounceFeedback()
+        .clickable(onClick = onClick),
   ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,

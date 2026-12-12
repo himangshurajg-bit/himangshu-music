@@ -56,6 +56,7 @@ fun PreferenceEntry(
     modifier =
       modifier
         .fillMaxWidth()
+        .liquidBounceFeedback(enabled = isEnabled && onClick != null)
         .clickable(
           enabled = isEnabled && onClick != null,
           onClick = onClick ?: {},

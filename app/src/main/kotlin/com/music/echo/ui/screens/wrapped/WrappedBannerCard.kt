@@ -1,6 +1,8 @@
 package com.music.echo.ui.screens.wrapped
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import echo.music.iad1tya.R
+import echo.music.iad1tya.ui.component.liquidBounceFeedback
 import echo.music.iad1tya.ui.component.softGlassBorderColor
 import echo.music.iad1tya.ui.component.softGlassContainerColor
 import echo.music.iad1tya.ui.component.softGlassSheenBrush
@@ -39,8 +42,24 @@ fun WrappedBannerCard(
 
   AnimatedVisibility(
     visible = isVisible,
-    enter = fadeIn() + expandVertically(),
-    exit = fadeOut() + shrinkVertically(),
+    enter =
+      fadeIn() +
+        expandVertically(
+          animationSpec =
+            spring(
+              dampingRatio = Spring.DampingRatioLowBouncy,
+              stiffness = Spring.StiffnessMediumLow,
+            ),
+        ),
+    exit =
+      fadeOut() +
+        shrinkVertically(
+          animationSpec =
+            spring(
+              dampingRatio = Spring.DampingRatioNoBouncy,
+              stiffness = Spring.StiffnessMediumLow,
+            ),
+        ),
   ) {
     Surface(
       shape = RoundedCornerShape(24.dp),
@@ -52,7 +71,11 @@ fun WrappedBannerCard(
           color = softGlassBorderColor(),
         ),
       modifier =
-        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick),
+        modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(24.dp))
+          .liquidBounceFeedback()
+          .clickable(onClick = onClick),
     ) {
       Row(
         modifier =
@@ -127,7 +150,7 @@ fun WrappedBannerCard(
               isVisible = false
               onDismiss()
             },
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(36.dp).liquidBounceFeedback(),
           ) {
             Icon(
               painter = painterResource(R.drawable.close),

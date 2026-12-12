@@ -45,7 +45,8 @@ fun RandomizeGridItem(isLoading: Boolean, onClick: () -> Unit, modifier: Modifie
       modifier
         .aspectRatio(1f)
         .softGlass(RoundedCornerShape(ThumbnailCornerRadius), containerAlpha = 0.62f)
-        .clickable(onClick = onClick),
+        .clickable(onClick = onClick)
+        .liquidBounceFeedback(),
     contentAlignment = Alignment.Center,
   ) {
     val dotColor = MaterialTheme.colorScheme.onSurface

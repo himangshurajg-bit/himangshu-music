@@ -45,6 +45,7 @@ fun ResizableIconButton(
     colorFilter = ColorFilter.tint(color),
     modifier =
       modifier
+        .liquidBounceFeedback(enabled = enabled)
         .clickable(
           indication = indication ?: ripple(bounded = false),
           interactionSource = remember { MutableInteractionSource() },
@@ -73,6 +74,7 @@ fun IconButton(
         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
         .clip(CircleShape)
         .background(color = colors.containerColor)
+        .liquidBounceFeedback(enabled = enabled)
         .combinedClickable(
           onClick = onClick,
           onLongClick = onLongClick,

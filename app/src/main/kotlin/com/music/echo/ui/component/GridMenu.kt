@@ -80,6 +80,7 @@ fun LazyGridScope.GridMenuItem(
         modifier
           .clip(ShapeDefaults.Large)
           .height(GridMenuItemHeight)
+          .liquidBounceFeedback(enabled = enabled)
           .clickable(enabled = enabled, onClick = onClick)
           .alpha(if (enabled) 1f else 0.5f)
           .padding(12.dp),
@@ -149,6 +150,7 @@ fun LazyGridScope.SleepTimerGridMenu(
         modifier
           .clip(ShapeDefaults.Large)
           .height(GridMenuItemHeight)
+          .liquidBounceFeedback(enabled = enabled)
           .clickable(onClick = onClick)
           .padding(12.dp),
     ) {

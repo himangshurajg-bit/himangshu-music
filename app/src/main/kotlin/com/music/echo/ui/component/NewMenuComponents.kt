@@ -75,7 +75,10 @@ fun NewActionButton(
   }
 
   Card(
-    modifier = modifier.clickable(enabled = enabled) { performAction = true },
+    modifier =
+      modifier.liquidBounceFeedback(enabled = enabled).clickable(enabled = enabled) {
+        performAction = true
+      },
     colors = CardDefaults.cardColors(containerColor = animatedBackground),
     shape = RoundedCornerShape(16.dp),
     elevation = CardDefaults.cardElevation(),
@@ -118,7 +121,10 @@ fun NewMenuItem(
     trailingContent = trailingContent,
     supportingContent = supportingContent,
     modifier =
-      modifier.clickable(enabled = enabled) { onClick?.invoke() }.padding(horizontal = 4.dp),
+      modifier
+        .liquidBounceFeedback(enabled = enabled && onClick != null)
+        .clickable(enabled = enabled) { onClick?.invoke() }
+        .padding(horizontal = 4.dp),
     tonalElevation = 0.dp,
   )
 }
@@ -178,7 +184,10 @@ fun NewActionGrid(actions: List<NewAction>, modifier: Modifier = Modifier, colum
                 disabledContainerColor = bgColor.copy(alpha = 0.5f),
                 disabledContentColor = contentCol.copy(alpha = 0.5f),
               ),
-            modifier = Modifier.weight(1f).semantics { role = Role.Button },
+            modifier =
+              Modifier.weight(1f)
+                .semantics { role = Role.Button }
+                .liquidBounceFeedback(enabled = action.enabled),
           ) {
             action.icon()
             Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
@@ -251,7 +260,8 @@ fun NewIconButton(
     )
 
   Card(
-    modifier = modifier.clickable(enabled = enabled) { onClick() },
+    modifier =
+      modifier.liquidBounceFeedback(enabled = enabled).clickable(enabled = enabled) { onClick() },
     colors = CardDefaults.cardColors(containerColor = animatedBackground),
     shape = CircleShape,
     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),

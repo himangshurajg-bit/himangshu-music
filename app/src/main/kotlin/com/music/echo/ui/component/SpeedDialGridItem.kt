@@ -48,7 +48,8 @@ fun SpeedDialGridItem(
       modifier
         .aspectRatio(1f)
         .clip(RoundedCornerShape(ThumbnailCornerRadius))
-        .softGlassBorder(RoundedCornerShape(ThumbnailCornerRadius)),
+        .softGlassBorder(RoundedCornerShape(ThumbnailCornerRadius))
+        .liquidBounceFeedback(),
     contentAlignment = Alignment.Center,
   ) {
     ItemThumbnail(

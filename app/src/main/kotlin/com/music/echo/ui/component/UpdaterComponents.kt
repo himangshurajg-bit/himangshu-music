@@ -62,7 +62,7 @@ fun AnimatedActionButton(
   if (isOutlined) {
     androidx.compose.material3.OutlinedButton(
       onClick = onClick,
-      modifier = modifier.height(buttonHeight),
+      modifier = modifier.height(buttonHeight).liquidBounceFeedback(enabled = enabled),
       shape = RoundedCornerShape(cornerPercent),
       enabled = enabled,
       interactionSource = interactionSource,
@@ -111,7 +111,7 @@ fun ExpressiveIconButton(
   Surface(
     onClick = onClick,
     enabled = enabled,
-    modifier = modifier.size(44.dp),
+    modifier = modifier.size(44.dp).liquidBounceFeedback(enabled = enabled),
     shape = RoundedCornerShape(cornerPercent),
     color = containerColor,
     contentColor = contentColor,

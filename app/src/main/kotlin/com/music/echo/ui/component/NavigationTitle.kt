@@ -41,6 +41,7 @@ fun NavigationTitle(
       modifier
         .fillMaxWidth()
         .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+        .liquidBounceFeedback(enabled = onClick != null)
         .clickable(enabled = onClick != null) { onClick?.invoke() }
         .padding(horizontal = 12.dp, vertical = 12.dp),
   ) {
@@ -76,7 +77,7 @@ fun NavigationTitle(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
           ),
-        modifier = Modifier.size(36.dp),
+        modifier = Modifier.size(36.dp).liquidBounceFeedback(),
       ) {
         Icon(
           painter = painterResource(R.drawable.play),

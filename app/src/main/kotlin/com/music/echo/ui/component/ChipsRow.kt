@@ -117,12 +117,13 @@ fun <E> ChipsRow(
         border = null,
         modifier =
           Modifier.animateContentSize(
-            animationSpec =
-              spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMedium,
-              ),
-          ),
+              animationSpec =
+                spring(
+                  dampingRatio = Spring.DampingRatioMediumBouncy,
+                  stiffness = Spring.StiffnessMedium,
+                ),
+            )
+            .liquidBounceFeedback(),
       )
 
       Spacer(Modifier.width(8.dp))
@@ -163,7 +164,7 @@ fun <Int> ChoiceChipsRow(
       Box(contentAlignment = Alignment.Center) {
         FilterChip(
           selected = false,
-          modifier = Modifier.padding(horizontal = 4.dp),
+          modifier = Modifier.padding(horizontal = 4.dp).liquidBounceFeedback(),
           onClick = {
             menuExpanded = !menuExpanded
             expandIconDegree -= 180
@@ -279,7 +280,8 @@ fun <Int> ChoiceChipsRow(
                     dampingRatio = Spring.DampingRatioMediumBouncy,
                     stiffness = Spring.StiffnessMedium,
                   ),
-              ),
+              )
+              .liquidBounceFeedback(),
         )
       }
     }

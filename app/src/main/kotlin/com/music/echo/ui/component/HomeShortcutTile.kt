@@ -53,8 +53,9 @@ fun HomeShortcutTile(
               .border(1.dp, softGlassBorderColor(), tileShape)
           } else {
             Modifier.softGlass(tileShape, containerAlpha = 0.5f)
-          }
-        ),
+          },
+        )
+        .liquidBounceFeedback(),
   ) {
     AsyncImage(
       model = item.thumbnail?.resize(226, 226),

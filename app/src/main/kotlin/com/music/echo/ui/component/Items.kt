@@ -166,7 +166,8 @@ inline fun ListItem(
             },
         )
         .then(modifier)
-        .height(ListItemHeight),
+        .height(ListItemHeight)
+        .liquidBounceFeedback(),
   ) {
     Box(
       modifier = Modifier.padding(start = 12.dp, top = 6.dp, end = 6.dp, bottom = 6.dp),
@@ -308,15 +309,26 @@ fun GridItem(
   forceCrop: Boolean = false,
 ) {
   val gridHeight = currentGridThumbnailHeight()
-  // Soft-glass tile surface around thumbnail and text. Applied before the 12.dp padding so the
-  // glass wraps the content instead of the gap to neighbouring tiles.
+  // Soft-glass tile surface around thumbnail and text. The original 12.dp inset is split into
+  // 6.dp outside the glass (the gap to neighbouring tiles) + 6.dp inside it, so total tile size
+  // and thumbnail position are unchanged while glass tiles no longer sit edge-to-edge.
   val glassShape = RoundedCornerShape(ThumbnailCornerRadius)
   Column(
     modifier =
       if (fillMaxWidth) {
-        modifier.softGlass(glassShape).padding(12.dp).fillMaxWidth()
+        modifier
+          .padding(6.dp)
+          .softGlass(glassShape)
+          .padding(6.dp)
+          .fillMaxWidth()
+          .liquidBounceFeedback()
       } else {
-        modifier.softGlass(glassShape).padding(12.dp).width(gridHeight * thumbnailRatio)
+        modifier
+          .padding(6.dp)
+          .softGlass(glassShape)
+          .padding(6.dp)
+          .width(gridHeight * thumbnailRatio)
+          .liquidBounceFeedback()
       },
   ) {
     BoxWithConstraints(
