@@ -1,7 +1,6 @@
 package echo.music.iad1tya.ui.component.glass
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -11,8 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -57,19 +55,21 @@ fun Modifier.accentGlow(
 ): Modifier {
   val spreadPx = with(LocalDensity.current) { spread.toPx() }
   if (alpha <= 0f) return this
-  return drawBehind {
+  val glow = color.copy(alpha = alpha)
+  // drawWithCache: the radial brush is built once per size or level change, never per frame, so an
+  // animated glow allocates nothing while it moves.
+  return drawWithCache {
     val width = size.width + spreadPx * 2f
     val height = size.height + spreadPx * 2f
-    drawRect(
-      brush =
-        Brush.radialGradient(
-          colors = listOf(color.copy(alpha = alpha), color.copy(alpha = alpha * 0.30f), Color.Transparent),
-          center = Offset(width * center.x, height * center.y),
-          radius = maxOf(width, height) * 0.5f,
-        ),
-      topLeft = Offset(-spreadPx, -spreadPx),
-      size = Size(width, height),
-    )
+    val brush =
+      Brush.radialGradient(
+        colors = listOf(glow, glow.copy(alpha = glow.alpha * 0.30f), Color.Transparent),
+        center = Offset(width * center.x, height * center.y),
+        radius = maxOf(width, height) * 0.5f,
+      )
+    onDrawBehind {
+      drawRect(brush = brush, topLeft = Offset(-spreadPx, -spreadPx), size = Size(width, height))
+    }
   }
 }
 
@@ -89,13 +89,12 @@ fun Modifier.glassRim(
 ): Modifier {
   if (alpha <= 0f) return this
   val strokePx = with(LocalDensity.current) { width.toPx() }
-  return drawWithContent {
-    drawContent()
+  val paint = color.copy(alpha = alpha)
+  return drawWithCache {
     val inset = strokePx / 2f
     val outlineSize =
       Size((size.width - strokePx).coerceAtLeast(0f), (size.height - strokePx).coerceAtLeast(0f))
-    // Build a path from the shape outline and stroke it, so a per-corner radius (a caption strip
-    // rounded only at the bottom) is honoured exactly.
+    // Build a path from the shape outline and stroke it, so a per-corner radius is honoured exactly.
     val path = Path()
     when (val outline = shape.createOutline(outlineSize, layoutDirection, this)) {
       is Outline.Rectangle -> path.addRect(outline.rect)
@@ -103,7 +102,11 @@ fun Modifier.glassRim(
       is Outline.Generic -> path.addPath(outline.path)
     }
     path.translate(Offset(inset, inset))
-    drawPath(path = path, color = color.copy(alpha = alpha), style = Stroke(width = strokePx))
+    val stroke = Stroke(width = strokePx)
+    onDrawWithContent {
+      drawContent()
+      drawPath(path = path, color = paint, style = stroke)
+    }
   }
 }
 
@@ -125,6 +128,7 @@ fun Modifier.pressGlow(
 ): Modifier {
   val pressed by interactionSource.collectIsPressedAsState()
   val focused by interactionSource.collectIsFocusedAsState()
+  val motion = rememberGlassMotion()
   val level by
     animateFloatAsState(
       targetValue =
@@ -133,9 +137,35 @@ fun Modifier.pressGlow(
           focused -> 0.55f
           else -> 0f
         },
-      animationSpec = tween(durationMillis = 160),
+      animationSpec = if (pressed) motion.press else motion.release,
       label = "glassGlowLevel",
     )
+  return glassPressLight(
+    color = color,
+    shape = shape,
+    level = level,
+    glowAlpha = glowAlpha,
+    rimAlpha = rimAlpha,
+    center = center,
+  )
+}
+
+/**
+ * Draws the press light for a given [level], with no animation of its own.
+ *
+ * Split out from [pressGlow] so a caller that already animates a press (for example the scale in
+ * `glassPressMotion`) can drive the rim and the glow from the same value, keeping one gesture on one
+ * clock instead of two effects drifting apart.
+ */
+@Composable
+fun Modifier.glassPressLight(
+  color: Color,
+  shape: Shape,
+  level: Float,
+  glowAlpha: Float = 0.26f,
+  rimAlpha: Float = 0.85f,
+  center: Offset = Offset(0.5f, 0.85f),
+): Modifier {
   if (level <= 0.01f) return this
   return this
     .accentGlow(color = color, alpha = glowAlpha * level, spread = 24.dp, center = center)
@@ -160,24 +190,24 @@ fun GlassAmbientGlow(
 ) {
   Box(
     modifier =
-      modifier.fillMaxSize().drawBehind {
+      modifier.fillMaxSize().liquidDrift().drawWithCache {
         val radius = size.minDimension * 0.82f
-        drawRect(
-          brush =
-            Brush.radialGradient(
-              colors = listOf(primary.copy(alpha = primaryAlpha), Color.Transparent),
-              center = Offset(size.width * 0.18f, size.height * 0.04f),
-              radius = radius,
-            )
-        )
-        drawRect(
-          brush =
-            Brush.radialGradient(
-              colors = listOf(secondary.copy(alpha = secondaryAlpha), Color.Transparent),
-              center = Offset(size.width * 0.92f, size.height * 0.10f),
-              radius = radius * 0.86f,
-            )
-        )
+        val warm =
+          Brush.radialGradient(
+            colors = listOf(primary.copy(alpha = primaryAlpha), Color.Transparent),
+            center = Offset(size.width * 0.18f, size.height * 0.04f),
+            radius = radius,
+          )
+        val cool =
+          Brush.radialGradient(
+            colors = listOf(secondary.copy(alpha = secondaryAlpha), Color.Transparent),
+            center = Offset(size.width * 0.92f, size.height * 0.10f),
+            radius = radius * 0.86f,
+          )
+        onDrawBehind {
+          drawRect(brush = warm)
+          drawRect(brush = cool)
+        }
       }
   )
 }
