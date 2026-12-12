@@ -84,7 +84,7 @@ fun Modifier.accentGlow(
 fun Modifier.glassRim(
   color: Color,
   shape: Shape,
-  alpha: Float = 0.55f,
+  alpha: Float = 0.62f,
   width: Dp = 1.4.dp,
 ): Modifier {
   if (alpha <= 0f) return this
@@ -102,7 +102,7 @@ fun Modifier.glassRim(
       is Outline.Rounded -> path.addRoundRect(outline.roundRect)
       is Outline.Generic -> path.addPath(outline.path)
     }
-    path.translate(inset, inset)
+    path.translate(Offset(inset, inset))
     drawPath(path = path, color = color.copy(alpha = alpha), style = Stroke(width = strokePx))
   }
 }
@@ -119,8 +119,8 @@ fun Modifier.pressGlow(
   interactionSource: InteractionSource,
   color: Color,
   shape: Shape,
-  glowAlpha: Float = 0.26f,
-  rimAlpha: Float = 0.85f,
+  glowAlpha: Float = 0.34f,
+  rimAlpha: Float = 0.95f,
   center: Offset = Offset(0.5f, 0.85f),
 ): Modifier {
   val pressed by interactionSource.collectIsPressedAsState()
@@ -155,8 +155,8 @@ fun GlassAmbientGlow(
   primary: Color,
   secondary: Color,
   modifier: Modifier = Modifier,
-  primaryAlpha: Float = 0.16f,
-  secondaryAlpha: Float = 0.10f,
+  primaryAlpha: Float = 0.20f,
+  secondaryAlpha: Float = 0.12f,
 ) {
   Box(
     modifier =
