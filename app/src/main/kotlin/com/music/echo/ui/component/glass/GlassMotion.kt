@@ -28,10 +28,14 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import echo.music.iad1tya.LocalAnimationsDisabled
@@ -277,6 +281,11 @@ fun rememberBloomLevel(key: Any?, from: Float = 0.45f): Float {
  * The band is built once per size change and moved by translating the canvas, so a travelling sheen
  * costs one transform per frame and allocates nothing. [progress] is read inside the draw phase,
  * which means the animation never recomposes the surface it is sliding over.
+ *
+ * The band itself is a plain rectangle, so it must be told the [shape] of the surface it is sliding
+ * over and clipped to it. Without that clip the band paints its hard edges outside a rounded pill,
+ * and while it is parked at rest (`progress` 0) it sits entirely to the left of the surface, so a
+ * row of pills gets a rectangle painted beside every one of them.
  */
 @Composable
 fun Modifier.liquidSheen(
@@ -284,6 +293,7 @@ fun Modifier.liquidSheen(
   progress: () -> Float,
   alpha: Float = 0.30f,
   bandFraction: Float = 0.45f,
+  shape: Shape? = null,
 ): Modifier {
   return drawWithCache {
     val band = size.width * bandFraction
@@ -294,15 +304,29 @@ fun Modifier.liquidSheen(
         end = Offset(0f, size.height),
       )
     val travel = size.width + band * 2f
+    val bandClip = shape?.let { it.toClipPath(size, layoutDirection, this) }
     onDrawBehind {
       val x = -band + travel * progress().coerceIn(0f, 1f)
       val canvas = drawContext.canvas
       canvas.save()
+      // Clip first, then translate, so the band can never draw outside the surface it belongs to.
+      bandClip?.let { canvas.clipPath(it) }
       canvas.translate(x, 0f)
       drawRect(brush = brush, topLeft = Offset.Zero, size = Size(band, size.height))
       canvas.restore()
     }
   }
+}
+
+/** [shape] as a [Path] in this surface's own pixel coordinates, for clipping the sheen band. */
+private fun Shape.toClipPath(size: Size, layoutDirection: LayoutDirection, density: Density): Path {
+  val path = Path()
+  when (val outline = createOutline(size, layoutDirection, density)) {
+    is Outline.Rectangle -> path.addRect(outline.rect)
+    is Outline.Rounded -> path.addRoundRect(outline.roundRect)
+    is Outline.Generic -> path.addPath(outline.path)
+  }
+  return path
 }
 
 /**
@@ -318,6 +342,7 @@ fun Modifier.glassPressSheen(
   interactionSource: InteractionSource,
   color: Color,
   alpha: Float = 0.26f,
+  shape: Shape? = null,
 ): Modifier {
   val motion = rememberGlassMotion()
   if (!motion.enabled) return this
@@ -329,7 +354,7 @@ fun Modifier.glassPressSheen(
       sweep.animateTo(1f, tween(durationMillis = 620, easing = LinearEasing))
     }
   }
-  return liquidSheen(color = color, progress = { sweep.value }, alpha = alpha)
+  return liquidSheen(color = color, progress = { sweep.value }, alpha = alpha, shape = shape)
 }
 
 /** The same travelling sheen, played once when a surface becomes selected. */
@@ -338,6 +363,7 @@ fun Modifier.glassSelectionSheen(
   selected: Boolean,
   color: Color,
   alpha: Float = 0.22f,
+  shape: Shape? = null,
 ): Modifier {
   val motion = rememberGlassMotion()
   if (!motion.enabled) return this
@@ -348,7 +374,7 @@ fun Modifier.glassSelectionSheen(
       sweep.animateTo(1f, tween(durationMillis = 700, easing = LinearEasing))
     }
   }
-  return liquidSheen(color = color, progress = { sweep.value }, alpha = alpha)
+  return liquidSheen(color = color, progress = { sweep.value }, alpha = alpha, shape = shape)
 }
 
 /**
