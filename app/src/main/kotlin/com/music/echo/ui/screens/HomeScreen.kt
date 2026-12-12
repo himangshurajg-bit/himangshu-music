@@ -135,6 +135,9 @@ import echo.music.iad1tya.models.toMediaMetadata
 import echo.music.iad1tya.playback.queues.ListQueue
 import echo.music.iad1tya.playback.queues.YouTubeQueue
 import echo.music.iad1tya.ui.component.glass.GlassAmbientGlow
+import echo.music.iad1tya.ui.component.glass.glassEntrance
+import echo.music.iad1tya.ui.component.glass.glassPressMotion
+import echo.music.iad1tya.ui.component.glass.rememberEntranceTracker
 import echo.music.iad1tya.ui.component.glass.GlassLevel
 import echo.music.iad1tya.ui.component.glass.glassRim
 import echo.music.iad1tya.ui.component.glass.glassSurface
@@ -234,11 +237,18 @@ fun CommunityPlaylistCard(
   val dbPlaylist by database.playlistByBrowseId(item.playlist.id).collectAsState(initial = null)
   val isBookmarked = dbPlaylist?.playlist?.bookmarkedAt != null
 
+  val pressSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
   Card(
+    interactionSource = pressSource,
     modifier =
       modifier
         .width(320.dp)
         .height(420.dp)
+        .glassPressMotion(
+          interactionSource = pressSource,
+          shape = RoundedCornerShape(28.dp),
+          glowColor = glass.glowPrimary,
+        )
         // rim strength comes from the glass tokens, like every other surface
         .glassRim(color = glass.borderLight, shape = RoundedCornerShape(28.dp)),
     colors = CardDefaults.cardColors(containerColor = containerColor),
@@ -634,6 +644,8 @@ fun HomeScreen(
   var randomizeJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
   val lazylistState = rememberLazyListState()
+  // One tracker per screen: an item that scrolls out and back does not animate twice.
+  val entrance = rememberEntranceTracker()
   val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
   val currentGridHeight =
     if (gridItemSize == GridItemSize.BIG) GridThumbnailHeight else SmallGridThumbnailHeight
@@ -1014,10 +1026,18 @@ fun HomeScreen(
 
         if (selectedChip == null) {
           item(key = "study_focus_entry") {
+            val studyFocusPress = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Card(
               onClick = { navController.navigate("focus_modes") },
+              interactionSource = studyFocusPress,
               modifier =
-                Modifier.fillMaxWidth()
+                Modifier.glassEntrance(entrance, key = "study_focus", order = 0)
+                  .glassPressMotion(
+                    interactionSource = studyFocusPress,
+                    shape = RoundedCornerShape(24.dp),
+                    glowColor = rajGlass().glowPrimary,
+                  )
+                  .fillMaxWidth()
                   .padding(horizontal = 16.dp, vertical = 6.dp)
                   .glassSurface(
                     level = GlassLevel.Card,
@@ -1108,7 +1128,10 @@ fun HomeScreen(
                       )
 
                     Column(
-                      modifier = Modifier.fillMaxWidth().animateItem(),
+                      modifier =
+                        Modifier.glassEntrance(entrance, key = "speed_dial", order = 2)
+                          .fillMaxWidth()
+                          .animateItem(),
                     ) {
                       HorizontalPager(
                         state = pagerState,
@@ -1175,7 +1198,15 @@ fun HomeScreen(
 
                                   Box(
                                     modifier =
-                                      Modifier.width(itemWidth).height(itemWidth).padding(4.dp)
+                                      Modifier.glassEntrance(
+                                          entrance,
+                                          key = "speed_dial_${item.id}",
+                                          order = itemIndex,
+                                          rise = 8.dp,
+                                        )
+                                        .width(itemWidth)
+                                        .height(itemWidth)
+                                        .padding(4.dp)
                                   ) {
                                     SpeedDialGridItem(
                                       item = item,
@@ -1334,7 +1365,11 @@ fun HomeScreen(
                       maxItemWidth = heroWidth,
                       itemSpacing = 8.dp,
                       contentPadding = PaddingValues(horizontal = 16.dp),
-                      modifier = Modifier.fillMaxWidth().height(360.dp).animateItem()
+                      modifier =
+                        Modifier.glassEntrance(entrance, key = "hero", order = 1)
+                          .fillMaxWidth()
+                          .height(360.dp)
+                          .animateItem()
                     ) { index ->
                       val originalSong = songs.getOrNull(index) ?: return@HorizontalCenteredHeroCarousel
                       val localSong by
@@ -1464,7 +1499,9 @@ fun HomeScreen(
                     LazyRow(
                       contentPadding = PaddingValues(horizontal = 16.dp),
                       horizontalArrangement = Arrangement.spacedBy(16.dp),
-                      modifier = Modifier.animateItem()
+                      modifier =
+                        Modifier.glassEntrance(entrance, key = "community", order = 3)
+                          .animateItem()
                     ) {
                       items(playlists.distinctBy { it.playlist.id }, key = { it.playlist.id }) {
                         item ->
