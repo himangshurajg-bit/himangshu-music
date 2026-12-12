@@ -26,7 +26,7 @@ jobs:
           java-version: '21'
           cache: gradle
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
       - name: Check for the existing release signing key
         id: signing
         shell: bash
