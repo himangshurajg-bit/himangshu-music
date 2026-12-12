@@ -44,8 +44,7 @@ fun RandomizeGridItem(isLoading: Boolean, onClick: () -> Unit, modifier: Modifie
     modifier =
       modifier
         .aspectRatio(1f)
-        .clip(RoundedCornerShape(ThumbnailCornerRadius))
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        .softGlass(RoundedCornerShape(ThumbnailCornerRadius), containerAlpha = 0.62f)
         .clickable(onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {

@@ -41,19 +41,21 @@ fun WrappedBannerCard(
   ) {
     Surface(
       shape = RoundedCornerShape(24.dp),
-      color = MaterialTheme.colorScheme.surfaceContainerHigh,
+      color = softGlassContainerColor(alpha = 0.68f),
       tonalElevation = 2.dp,
       border =
         BorderStroke(
           width = 1.dp,
-          color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+          color = softGlassBorderColor(),
         ),
       modifier =
         modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick),
     ) {
       Row(
         modifier =
-          Modifier.fillMaxWidth().padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 10.dp),
+          Modifier.fillMaxWidth()
+            .background(softGlassSheenBrush(alpha = 0.10f))
+            .padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         // Pixel-style Tonal Squircle Leading Icon

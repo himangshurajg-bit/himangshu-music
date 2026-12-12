@@ -56,9 +56,10 @@ fun LazyListScope.podcastHome(
         items(followed, key = { it.id }) { show ->
           val browseId = show.playlist.browseId ?: return@items
           Column(
-            Modifier.width(120.dp).clickable {
-              navController.navigate("online_playlist/$browseId")
-            },
+            Modifier.width(120.dp)
+              .softGlass(RoundedCornerShape(ThumbnailCornerRadius), containerAlpha = 0.45f)
+              .clickable { navController.navigate("online_playlist/$browseId") }
+              .padding(8.dp),
           ) {
             AsyncImage(
               model = show.playlist.thumbnailUrl ?: show.thumbnails.firstOrNull(),

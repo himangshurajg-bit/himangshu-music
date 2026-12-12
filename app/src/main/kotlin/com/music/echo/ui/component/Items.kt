@@ -157,7 +157,12 @@ inline fun ListItem(
               isActive -> MaterialTheme.colorScheme.secondaryContainer
               isSelected == true && drawHighlight ->
                 MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-              else -> color
+              else ->
+                if (color == Color.Transparent) {
+                  MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.38f)
+                } else {
+                  color
+                }
             },
         )
         .then(modifier)
@@ -303,12 +308,15 @@ fun GridItem(
   forceCrop: Boolean = false,
 ) {
   val gridHeight = currentGridThumbnailHeight()
+  // Soft-glass tile surface around thumbnail and text. Applied before the 12.dp padding so the
+  // glass wraps the content instead of the gap to neighbouring tiles.
+  val glassShape = RoundedCornerShape(ThumbnailCornerRadius)
   Column(
     modifier =
       if (fillMaxWidth) {
-        modifier.padding(12.dp).fillMaxWidth()
+        modifier.softGlass(glassShape).padding(12.dp).fillMaxWidth()
       } else {
-        modifier.padding(12.dp).width(gridHeight * thumbnailRatio)
+        modifier.softGlass(glassShape).padding(12.dp).width(gridHeight * thumbnailRatio)
       },
   ) {
     BoxWithConstraints(

@@ -8,7 +8,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,6 +41,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,7 +57,6 @@ import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -143,6 +142,9 @@ import echo.music.iad1tya.ui.component.NavigationTitle
 import echo.music.iad1tya.ui.component.podcastHome
 import echo.music.iad1tya.ui.component.rememberEpisodesInProgress
 import echo.music.iad1tya.ui.component.RandomizeGridItem
+import echo.music.iad1tya.ui.component.softGlassBorderColor
+import echo.music.iad1tya.ui.component.softGlassContainerColor
+import echo.music.iad1tya.ui.component.softGlassSheenBrush
 import echo.music.iad1tya.ui.component.SongGridItem
 import echo.music.iad1tya.ui.component.SongListItem
 import echo.music.iad1tya.ui.component.SpeedDialGridItem
@@ -216,14 +218,8 @@ fun CommunityPlaylistCard(
   val database = LocalDatabase.current
   val playerConnection = LocalPlayerConnection.current
   val scope = rememberCoroutineScope()
-  val isDark = isSystemInDarkTheme()
-
-  val containerColor =
-    if (isDark) {
-      MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
-    } else {
-      MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-    }
+  // Soft glass in both themes: the old dark branch was opaque, the light branch only half-tinted.
+  val containerColor = softGlassContainerColor(alpha = 0.62f)
 
   val dbPlaylist by database.playlistByBrowseId(item.playlist.id).collectAsState(initial = null)
   val isBookmarked = dbPlaylist?.playlist?.bookmarkedAt != null
@@ -231,10 +227,13 @@ fun CommunityPlaylistCard(
   Card(
     modifier = modifier.width(320.dp).height(420.dp),
     colors = CardDefaults.cardColors(containerColor = containerColor),
+    border = BorderStroke(1.dp, softGlassBorderColor()),
     shape = RoundedCornerShape(28.dp),
     onClick = onClick
   ) {
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+      modifier = Modifier.fillMaxSize().background(softGlassSheenBrush(alpha = 0.10f))
+    ) {
       Row(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -338,7 +337,7 @@ fun CommunityPlaylistCard(
         ) {
           Icon(
             painter = painterResource(R.drawable.ic_widget_play),
-            contentDescription = null,
+            contentDescription = stringResource(R.string.play),
             tint = MaterialTheme.colorScheme.surface,
             modifier = Modifier.size(24.dp)
           )
@@ -357,7 +356,7 @@ fun CommunityPlaylistCard(
         ) {
           Icon(
             painter = painterResource(R.drawable.radio),
-            contentDescription = null,
+            contentDescription = stringResource(R.string.radio),
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.size(24.dp)
           )
@@ -468,8 +467,9 @@ fun DailyDiscoverCard(
         ),
     colors =
       CardDefaults.cardColors(
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        containerColor = softGlassContainerColor(alpha = 0.55f),
       ),
+    border = BorderStroke(1.dp, softGlassBorderColor()),
     shape = RoundedCornerShape(28.dp)
   ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -502,6 +502,9 @@ fun DailyDiscoverCard(
               )
         )
 
+        // Soft top-light sheen over the artwork so the tile reads as glass, not a flat photo.
+        Box(modifier = Modifier.fillMaxSize().background(softGlassSheenBrush(alpha = 0.16f)))
+
         Column(
           modifier = Modifier.fillMaxSize().padding(24.dp),
           verticalArrangement = Arrangement.SpaceBetween
@@ -525,7 +528,7 @@ fun DailyDiscoverCard(
                   }
                 },
               style = MaterialTheme.typography.bodyMedium,
-              color = Color.White.copy(alpha = 0.7f)
+              color = Color.White.copy(alpha = 0.88f)
             )
           }
 
@@ -550,7 +553,7 @@ fun DailyDiscoverCard(
               ),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-            color = Color.White.copy(alpha = 0.6f),
+            color = Color.White.copy(alpha = 0.78f),
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
           )
@@ -943,8 +946,9 @@ fun HomeScreen(
     }
   ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-      val homeGlowPrimary = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.20f)
-      val homeGlowTertiary = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.16f)
+      val homeGlowPrimary = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f)
+      val homeGlowTertiary = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.24f)
+      val homeGlowSecondary = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.14f)
       val feedMaxWidth = maxWidth.coerceAtMost(1200.dp)
       // Soft two-tone ambient glow inspired by ArchiveTune, kept behind the existing content.
       Box(
@@ -965,6 +969,14 @@ fun HomeScreen(
                   colors = listOf(homeGlowTertiary, Color.Transparent),
                   center = Offset(size.width * 0.92f, size.height * 0.10f),
                   radius = glowRadius * 0.86f,
+                )
+            )
+            drawRect(
+              brush =
+                Brush.radialGradient(
+                  colors = listOf(homeGlowSecondary, Color.Transparent),
+                  center = Offset(size.width * 0.55f, size.height * 0.98f),
+                  radius = glowRadius * 0.72f,
                 )
             )
           }
@@ -1014,7 +1026,8 @@ fun HomeScreen(
                 ?.filter { !it.title.equals("Uploaded", ignoreCase = true) }
                 ?.map { it to it.title } ?: emptyList(),
             currentValue = selectedChip,
-            onValueUpdate = { viewModel.toggleChip(it) }
+            onValueUpdate = { viewModel.toggleChip(it) },
+            containerColor = softGlassContainerColor(alpha = 0.55f)
           )
         }
 
@@ -1025,10 +1038,14 @@ fun HomeScreen(
               modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
               shape = RoundedCornerShape(24.dp),
               colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                containerColor = softGlassContainerColor(alpha = 0.66f)
               ),
+              border = BorderStroke(1.dp, softGlassBorderColor()),
+              elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
             ) {
-              Column(Modifier.fillMaxWidth().padding(16.dp)) {
+              Column(
+                Modifier.fillMaxWidth().background(softGlassSheenBrush(alpha = 0.10f)).padding(16.dp)
+              ) {
                 Text("Study focus", style = MaterialTheme.typography.titleMedium)
                 Text(
                   "Explore ten listening modes and concentration timers",
@@ -1348,7 +1365,7 @@ fun HomeScreen(
                           Modifier.fillMaxSize()
                             .maskClip(MaterialTheme.shapes.extraLarge)
                             .maskBorder(
-                              BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                              BorderStroke(1.dp, softGlassBorderColor()),
                               MaterialTheme.shapes.extraLarge
                             )
                             .focusable()
@@ -1393,6 +1410,11 @@ fun HomeScreen(
                           contentDescription = null,
                           contentScale = ContentScale.Crop,
                           modifier = Modifier.fillMaxSize()
+                        )
+
+                        Box(
+                          modifier =
+                            Modifier.fillMaxSize().background(softGlassSheenBrush(alpha = 0.18f))
                         )
 
                         Box(
@@ -1952,6 +1974,41 @@ fun HomeScreen(
                     }
                   }
                 }
+              }
+            }
+          }
+        }
+
+        if (!isLoading && !isPodcastPage && homeSections.isEmpty()) {
+          item(key = "home_empty_state") {
+            Card(
+              modifier =
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).animateItem(),
+              shape = RoundedCornerShape(24.dp),
+              colors =
+                CardDefaults.cardColors(
+                  containerColor = softGlassContainerColor(alpha = 0.66f)
+                ),
+              border = BorderStroke(1.dp, softGlassBorderColor()),
+            ) {
+              Column(
+                modifier =
+                  Modifier.fillMaxWidth()
+                    .background(softGlassSheenBrush(alpha = 0.10f))
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Text(
+                  text = stringResource(R.string.home_empty_title),
+                  style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                  text = stringResource(R.string.home_empty_message),
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(onClick = viewModel::refresh) { Text(stringResource(R.string.retry)) }
               }
             }
           }

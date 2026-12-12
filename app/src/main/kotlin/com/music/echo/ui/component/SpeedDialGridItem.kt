@@ -1,5 +1,6 @@
 package echo.music.iad1tya.ui.component
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,7 +44,11 @@ fun SpeedDialGridItem(
   val scope = rememberCoroutineScope()
 
   Box(
-    modifier = modifier.aspectRatio(1f).clip(RoundedCornerShape(ThumbnailCornerRadius)),
+    modifier =
+      modifier
+        .aspectRatio(1f)
+        .clip(RoundedCornerShape(ThumbnailCornerRadius))
+        .softGlassBorder(RoundedCornerShape(ThumbnailCornerRadius)),
     contentAlignment = Alignment.Center,
   ) {
     ItemThumbnail(
@@ -54,6 +59,9 @@ fun SpeedDialGridItem(
       forceCrop = true,
       modifier = Modifier.fillMaxSize(),
     )
+
+    // Soft top-light over the cover so speed-dial tiles match the glass Home tiles.
+    Box(modifier = Modifier.fillMaxSize().background(softGlassSheenBrush(alpha = 0.16f)))
 
     if (item is SongItem && !isActive) {
       OverlayPlayButton(visible = true)

@@ -1,6 +1,7 @@
 package echo.music.iad1tya.ui.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,15 +36,24 @@ fun HomeShortcutTile(
   isPlaying: Boolean,
   modifier: Modifier = Modifier,
 ) {
+  val tileShape = RoundedCornerShape(12.dp)
   Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
     modifier =
       modifier
         .height(56.dp)
-        .clip(RoundedCornerShape(8.dp))
-        .background(
-          if (isActive) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        .then(
+          if (isActive) {
+            Modifier.clip(tileShape)
+              .background(
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                tileShape,
+              )
+              .border(1.dp, softGlassBorderColor(), tileShape)
+          } else {
+            Modifier.softGlass(tileShape, containerAlpha = 0.5f)
+          }
         ),
   ) {
     AsyncImage(
@@ -53,7 +62,7 @@ fun HomeShortcutTile(
       contentScale = ContentScale.Crop,
       modifier =
         Modifier.size(56.dp)
-          .clip(RoundedCornerShape(8.dp))
+          .clip(RoundedCornerShape(12.dp))
           .background(MaterialTheme.colorScheme.surfaceVariant),
     )
     Text(
