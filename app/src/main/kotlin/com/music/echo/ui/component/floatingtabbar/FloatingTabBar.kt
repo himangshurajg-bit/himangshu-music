@@ -44,7 +44,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -80,18 +79,18 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.isSpecified
+import kotlin.math.roundToInt
 
 /**
  * A floating tab bar that can transition between inline and expanded states.
@@ -594,28 +593,15 @@ private fun SharedTransitionScope.InlineAccessory(
 }
 
 /**
- * Lays this element out at its natural width, but never wider than [maxWidth].
- *
- * [maxWidth] is the width the bar has for this element. The content is still measured with an
- * unbounded width, so a row that needs more room is not squeezed into unreadable tabs: it keeps its
- * own size and is cut by the element's clip. [Dp.Unspecified] leaves the element alone.
- */
-private fun Modifier.capWidthAt(maxWidth: Dp): Modifier {
-  if (!maxWidth.isSpecified) return this
-  return this.layout { measurable, constraints ->
-    val natural = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-    val width = natural.width.coerceAtMost(maxWidth.roundToPx())
-    layout(width, natural.height) { natural.place(0, 0) }
-  }
-}
-
-/**
  * Height of the tab row, and the square size of the standalone tab that sits beside the tab pill.
  * The standalone tab is `fillMaxHeight().aspectRatio(1f)`, so it is exactly as wide as the row is
  * tall; the pill has to leave that much room plus one [FloatingTabBarSizes.componentSpacing].
  */
 private val TabRowHeight = 56.dp
 private val StandaloneTabSize = TabRowHeight
+
+/** Smallest the search tab may get; below this it stops being a comfortable touch target. */
+private val MinSearchTabSize = 48.dp
 
 @Composable
 private fun SharedTransitionScope.ExpandedBar(
@@ -635,39 +621,30 @@ private fun SharedTransitionScope.ExpandedBar(
 
   // The accessory spans the full width above the tab row; the tab pill and the
   // standalone tab are packed together and centered (iOS 26 style).
-  BoxWithConstraints {
-    // The bar's width is the limit: the pill may use everything except the standalone tab and the
-    // gap in front of it. The standalone tab is a fixed square laid out after the pill, so without
-    // this the pill sizes itself to its content and pushes the search circle past the bar's padding
-    // and off the screen.
-    val reservedForStandaloneTab =
-      if (standaloneTab != null) StandaloneTabSize + sizes.componentSpacing else 0.dp
-    val availableForTabPill = (maxWidth - reservedForStandaloneTab).coerceAtLeast(0.dp)
+  Column(
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
+    modifier =
+      if (accessory != null) Modifier.widthIn(max = 480.dp).fillMaxWidth()
+      else Modifier.width(IntrinsicSize.Min),
+  ) {
+    if (accessory != null) {
+      ExpandedAccessory(
+        accessory = accessory,
+        isAccessoryShared = isAccessoryShared,
+        shapes = shapes,
+        colors = colors,
+        elevations = elevations,
+        animatedVisibilityScope = animatedVisibilityScope,
+        modifier = Modifier.fillMaxWidth().height(TabRowHeight),
+      )
+    }
 
-    Column(
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
-      modifier =
-        if (accessory != null) Modifier.widthIn(max = 480.dp).fillMaxWidth()
-        else Modifier.width(IntrinsicSize.Min),
-    ) {
-      if (accessory != null) {
-        ExpandedAccessory(
-          accessory = accessory,
-          isAccessoryShared = isAccessoryShared,
-          shapes = shapes,
-          colors = colors,
-          elevations = elevations,
-          animatedVisibilityScope = animatedVisibilityScope,
-          modifier = Modifier.fillMaxWidth().height(TabRowHeight),
-        )
-      }
-
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.height(TabRowHeight),
-      ) {
+    // The tab row shares the bar's inner width. Both slots are measured at their natural size and
+    // then scaled down together when they do not fit, so the row always fits the bar without
+    // clipping anything and without dropping the selected tab's label.
+    Layout(
+      contents = {
         if (hasTabGroup) {
           ExpandedTabs(
             scope = scope,
@@ -679,10 +656,8 @@ private fun SharedTransitionScope.ExpandedBar(
             animatedVisibilityScope = animatedVisibilityScope,
             tabBarContentModifier = tabBarContentModifier,
             modifier = Modifier.fillMaxHeight(),
-            availableForTabPill = availableForTabPill,
           )
         }
-
         if (standaloneTab != null) {
           ExpandedStandaloneTab(
             standaloneTab = standaloneTab,
@@ -693,6 +668,50 @@ private fun SharedTransitionScope.ExpandedBar(
             tabBarContentModifier = tabBarContentModifier,
             modifier = Modifier.fillMaxHeight().aspectRatio(1f),
           )
+        }
+      },
+      modifier = Modifier.height(TabRowHeight),
+    ) { measurables, constraints ->
+      val gapPx = sizes.componentSpacing.roundToPx()
+      val minSearchPx = MinSearchTabSize.roundToPx()
+      val maxSearchPx = StandaloneTabSize.roundToPx()
+      val naturalConstraints =
+        Constraints(maxWidth = Constraints.Infinity, maxHeight = constraints.maxHeight)
+      var next = 0
+      val pill = if (hasTabGroup) measurables[next++].measure(naturalConstraints) else null
+      val search =
+        if (standaloneTab != null) measurables[next].measure(naturalConstraints) else null
+      val pillWidth = pill?.width?.toFloat() ?: 0f
+      val searchWidth = search?.width?.toFloat() ?: 0f
+      val available = constraints.maxWidth.toFloat()
+      // The search tab gives ground first, down to its touch-target floor; the tab row then takes
+      // whatever is left and scales its content by the same ratio.
+      val searchSlot =
+        if (search == null) 0f
+        else
+          (available - gapPx - pillWidth)
+            .coerceIn(minSearchPx.toFloat(), maxSearchPx.toFloat())
+      val pillSlot =
+        (available - (if (search != null) gapPx + searchSlot else 0f)).coerceAtLeast(0f)
+      val pillScale = if (pillWidth > 0f) (pillSlot / pillWidth).coerceAtMost(1f) else 1f
+      val searchScale = if (searchWidth > 0f) (searchSlot / searchWidth).coerceAtMost(1f) else 1f
+      val usedWidth =
+        pillWidth * pillScale + (if (search != null) gapPx + searchWidth * searchScale else 0f)
+      val height = maxOf(pill?.height ?: 0, search?.height ?: 0)
+      layout(usedWidth.roundToInt().coerceAtMost(constraints.maxWidth), height) {
+        pill?.let { placeable ->
+          placeable.placeWithLayer(0, 0) {
+            scaleX = pillScale
+            scaleY = pillScale
+            transformOrigin = TransformOrigin(0f, 0.5f)
+          }
+        }
+        search?.let { placeable ->
+          placeable.placeWithLayer((pillWidth * pillScale + gapPx).roundToInt(), 0) {
+            scaleX = searchScale
+            scaleY = searchScale
+            transformOrigin = TransformOrigin(0f, 0.5f)
+          }
         }
       }
     }
@@ -745,34 +764,12 @@ private fun SharedTransitionScope.ExpandedTabs(
   animatedVisibilityScope: AnimatedVisibilityScope,
   modifier: Modifier,
   tabBarContentModifier: Modifier,
-  /**
-   * Width the bar has for this pill: its own width minus the standalone tab and the gap before it.
-   * The pill is capped at this width and [Dp.Unspecified] leaves it unconstrained.
-   */
-  availableForTabPill: Dp = Dp.Unspecified,
 ) {
   val inlineTab = scope.getInlineTab(selectedTabKey)
   val tabWidths = remember { mutableStateMapOf<Int, Dp>() }
   val tabHeights = remember { mutableStateMapOf<Int, Dp>() }
   val tabOffsets = remember { mutableStateMapOf<Int, Dp>() }
   val density = LocalDensity.current
-  val layoutDirection = LocalLayoutDirection.current
-
-  // Last resort, after the width cap: if the row still needs more room than the bar has, the
-  // selected tab's label is the one thing that can go, so the row is not cut mid-tab. The width is
-  // measured with the label present and kept while collapsed, so the decision cannot flip back and
-  // forth frame to frame.
-  var widthWithLabel by remember { mutableStateOf<Dp?>(null) }
-  val labelPadding =
-    sizes.tabBarContentPadding.calculateLeftPadding(layoutDirection) +
-      sizes.tabBarContentPadding.calculateRightPadding(layoutDirection)
-  val collapseSelectedLabel =
-    availableForTabPill.isSpecified &&
-      widthWithLabel?.let { it + labelPadding > availableForTabPill } == true
-  // Re-measure whenever the space the pill may use changes (rotation, window resize, accessory
-  // appearing): the label comes back for one frame, is measured, and collapses again only if it
-  // still does not fit.
-  LaunchedEffect(availableForTabPill) { widthWithLabel = null }
 
   val selectedIndex = scope.tabs.indexOfFirst { it.key == selectedTabKey }.takeIf { it >= 0 } ?: 0
   val targetWidth = tabWidths[selectedIndex] ?: 0.dp
@@ -811,11 +808,6 @@ private fun SharedTransitionScope.ExpandedTabs(
         .background(color = colors.backgroundColor, shape = shapes.tabBarShape)
         .clip(shapes.tabBarShape)
         .then(tabBarContentModifier)
-        // The bar's own width is the limit. The row inside measures its content without a bound, so
-        // without this the pill would size itself to its content and run past the bar (and the
-        // search tab with it). The node is capped; the content keeps its natural size and is cut by
-        // the clip above, so nothing paints outside the pill.
-        .capWidthAt(availableForTabPill)
         .padding(sizes.tabBarContentPadding)
         .wrapContentWidth(align = Alignment.Start, unbounded = true)
         .animateContentSize(),
@@ -833,17 +825,10 @@ private fun SharedTransitionScope.ExpandedTabs(
     Row(
       horizontalArrangement = Arrangement.spacedBy(sizes.tabSpacing),
       verticalAlignment = Alignment.CenterVertically,
-      modifier =
-        Modifier.onGloballyPositioned { coords ->
-          if (!collapseSelectedLabel) {
-            widthWithLabel = with(density) { coords.size.width.toDp() }
-          }
-        },
     ) {
       scope.tabs.forEachIndexed { index, tab ->
         Tab(
           isSelected = (tab.key == selectedTabKey),
-          labelVisible = (tab.key == selectedTabKey) && !collapseSelectedLabel,
           icon = {
             Box(
               modifier =
@@ -938,8 +923,6 @@ private fun Tab(
   modifier: Modifier = Modifier,
   isStandalone: Boolean = false,
   isSelected: Boolean = false,
-  /** Whether the selected tab's label fits; see [ExpandedTabs]. */
-  labelVisible: Boolean = isSelected,
 ) {
   Row(
     verticalAlignment = Alignment.CenterVertically,
@@ -949,7 +932,7 @@ private fun Tab(
     icon()
     if (!isStandalone && !isInline) {
       androidx.compose.animation.AnimatedVisibility(
-        visible = labelVisible,
+        visible = isSelected,
         enter =
           androidx.compose.animation.expandHorizontally(expandFrom = Alignment.Start) +
             androidx.compose.animation.fadeIn(),
