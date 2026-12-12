@@ -1,17 +1,10 @@
 {
   "features": [
-    "Home: animated glow trail around the active tile's edge - a slow light travels around the currently playing shortcut tile's rim, settling to a calm static rim when reduced motion is on",
-    "Settings: live three-colour background glow from the current song's picture - the full Settings background draws exactly three larger soft washes picked from the playing song's artwork and updates when the song changes",
-    "Player: animated glow rim around the current song picture - a slow light travels around the artwork edge, matching the active Home tile, and settles to a calm static rim when reduced motion is on",
-    "UI: liquid glide, edge light and layered glass depth across tiles and the player, continuing the soft-glass look",
-    "About: Buy Me a Coffee support link - a Buy Me a Coffee entry in Support RajTune opens buymeacoffee.com/Himangshuraj",
-    "Home: a separate offline message when Home cannot load because there is no internet connection, instead of the generic empty message",
-    "Settings: removed the Discord entry from Account integrations"
+    "Bottom bar: restored the v1.4.30 bottom pill bar - the floating pill bar and its standalone circular search tap are back at natural size, exactly as in v1.4.30",
+    "Mini player: restored the v1.4.30 mini player pill docked in the bottom bar, without the later bouncy press feedback on its controls"
   ],
   "bug_fixes": [
-    "Home: the offline/empty card now updates when connectivity changes instead of freezing on its first reading",
-    "Settings glow: three-colour rendering now follows the requested mode, so a sparse artwork palette no longer changes other ambient screens",
-    "Player: stop the mini player appearing twice, clip the glass sheen to the tile shape, and size the player bar's row to fit instead of clipping it"
+    "Mini player: kept the guard that stops the mini player pill appearing twice, so the restored pill shows once in the bar"
   ],
   "contributors": [
     "PurveshShinde"
