@@ -32,8 +32,8 @@ import echo.music.iad1tya.ui.utils.resize
 /**
  * Compact tile for the shortcut grid at the top of Home: cover on the left, title on the right.
  *
- * The tile is a soft glass pill. Only the active tile gets an accent glow - one lit object per
- * screen is the budget, and the shortcut grid is the most tempting place to break it.
+ * The tile is a glass surface; only the active one gets an accent glow, because one lit object per
+ * screen is the budget.
  */
 @Composable
 fun HomeShortcutTile(
@@ -52,10 +52,10 @@ fun HomeShortcutTile(
         .height(56.dp)
         .glassSurface(
           level = GlassLevel.Pill,
-          shape = RoundedCornerShape(16.dp),
+          shape = RoundedCornerShape(8.dp),
           carriesText = true,
           glowColor = if (isActive) glass.glowPrimary else null,
-          glowAlpha = 0.26f,
+          glowAlpha = 0.18f,
           elevation = 4.dp,
         ),
   ) {
@@ -65,14 +65,16 @@ fun HomeShortcutTile(
       contentScale = ContentScale.Crop,
       modifier =
         Modifier.size(56.dp)
-          .clip(RoundedCornerShape(12.dp))
+          .clip(RoundedCornerShape(8.dp))
           .background(MaterialTheme.colorScheme.surfaceVariant),
     )
     Text(
       text = item.title,
       style = MaterialTheme.typography.labelLarge,
       fontWeight = FontWeight.Bold,
-      color = if (isActive) glass.content else glass.contentMuted,
+      color =
+        if (isActive) MaterialTheme.colorScheme.onSecondaryContainer
+        else MaterialTheme.colorScheme.onSurface,
       maxLines = 2,
       overflow = TextOverflow.Ellipsis,
       modifier = Modifier.weight(1f),
@@ -86,14 +88,14 @@ fun HomeShortcutTile(
           Icon(
             painter = painterResource(R.drawable.volume_up),
             contentDescription = null,
-            tint = glass.glowPrimary,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(16.dp),
           )
         isPinned ->
           Icon(
             painter = painterResource(R.drawable.ic_push_pin),
             contentDescription = null,
-            tint = glass.contentMuted,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(14.dp),
           )
       }
