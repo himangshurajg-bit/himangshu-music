@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -25,9 +24,17 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.music.innertube.models.YTItem
 import echo.music.iad1tya.R
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.glassSurface
+import echo.music.iad1tya.ui.theme.rajGlass
 import echo.music.iad1tya.ui.utils.resize
 
-/** Compact tile for the shortcut grid at the top of Home: cover on the left, title on the right. */
+/**
+ * Compact tile for the shortcut grid at the top of Home: cover on the left, title on the right.
+ *
+ * The tile is a soft glass pill. Only the active tile gets an accent glow - one lit object per
+ * screen is the budget, and the shortcut grid is the most tempting place to break it.
+ */
 @Composable
 fun HomeShortcutTile(
   item: YTItem,
@@ -36,15 +43,20 @@ fun HomeShortcutTile(
   isPlaying: Boolean,
   modifier: Modifier = Modifier,
 ) {
+  val glass = rajGlass()
   Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
     modifier =
       modifier
         .height(56.dp)
-        .clip(RoundedCornerShape(8.dp))
-        .background(
-          if (isActive) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        .glassSurface(
+          level = GlassLevel.Pill,
+          shape = RoundedCornerShape(16.dp),
+          carriesText = true,
+          glowColor = if (isActive) glass.glowPrimary else null,
+          glowAlpha = 0.18f,
+          elevation = 4.dp,
         ),
   ) {
     AsyncImage(
@@ -53,16 +65,14 @@ fun HomeShortcutTile(
       contentScale = ContentScale.Crop,
       modifier =
         Modifier.size(56.dp)
-          .clip(RoundedCornerShape(8.dp))
+          .clip(RoundedCornerShape(12.dp))
           .background(MaterialTheme.colorScheme.surfaceVariant),
     )
     Text(
       text = item.title,
       style = MaterialTheme.typography.labelLarge,
       fontWeight = FontWeight.Bold,
-      color =
-        if (isActive) MaterialTheme.colorScheme.onSecondaryContainer
-        else MaterialTheme.colorScheme.onSurface,
+      color = if (isActive) glass.content else glass.contentMuted,
       maxLines = 2,
       overflow = TextOverflow.Ellipsis,
       modifier = Modifier.weight(1f),
@@ -76,14 +86,14 @@ fun HomeShortcutTile(
           Icon(
             painter = painterResource(R.drawable.volume_up),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = glass.glowPrimary,
             modifier = Modifier.size(16.dp),
           )
         isPinned ->
           Icon(
             painter = painterResource(R.drawable.ic_push_pin),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = glass.contentMuted,
             modifier = Modifier.size(14.dp),
           )
       }
