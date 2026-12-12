@@ -83,9 +83,22 @@ fun UpdateSettings(
 
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
       try {
-        val url =
-          java.net.URL("https://api.github.com/repos/himangshurajg-bit/himangshu-music/releases/latest")
-        val json = url.openStream().bufferedReader().use { it.readText() }
+        // openStream() has no connect or read timeout, so a stalled request could
+        // hang this screen's IO coroutine forever.
+        val connection =
+          java.net.URL(
+              "https://api.github.com/repos/himangshurajg-bit/himangshu-music/releases/latest"
+            )
+            .openConnection() as java.net.HttpURLConnection
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 15_000
+        connection.setRequestProperty("User-Agent", "RajTune-Updater")
+        val json =
+          try {
+            connection.inputStream.bufferedReader().use { it.readText() }
+          } finally {
+            connection.disconnect()
+          }
         val targetRelease = JSONObject(json)
         releaseNotes = targetRelease.getString("body")
       } catch (e: Exception) {
