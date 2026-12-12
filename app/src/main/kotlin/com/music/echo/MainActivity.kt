@@ -1585,6 +1585,7 @@ class MainActivity : ComponentActivity() {
                     showLyricsRequested = showLyricsRequested,
                     onLyricsShown = { showLyricsRequested = false },
                     isInlineWithNav = isDefaultNavCollapsed,
+                    dockedInNavBar = hasDockedPlayerAccessory,
                   )
 
                   val navSlideDistance =
@@ -1741,6 +1742,7 @@ class MainActivity : ComponentActivity() {
                     showLyricsRequested = showLyricsRequested,
                     onLyricsShown = { showLyricsRequested = false },
                     isInlineWithNav = isDefaultNavCollapsed,
+                    dockedInNavBar = hasDockedPlayerAccessory,
                   )
                 }
 
