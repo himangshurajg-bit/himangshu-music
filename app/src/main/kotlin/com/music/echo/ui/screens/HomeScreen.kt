@@ -135,7 +135,6 @@ import echo.music.iad1tya.models.toMediaMetadata
 import echo.music.iad1tya.playback.queues.ListQueue
 import echo.music.iad1tya.playback.queues.YouTubeQueue
 import echo.music.iad1tya.ui.component.glass.GlassAmbientGlow
-import echo.music.iad1tya.ui.component.glass.GlassCard
 import echo.music.iad1tya.ui.component.glass.GlassLevel
 import echo.music.iad1tya.ui.component.glass.glassRim
 import echo.music.iad1tya.ui.component.glass.glassSurface
@@ -240,7 +239,8 @@ fun CommunityPlaylistCard(
       modifier
         .width(320.dp)
         .height(420.dp)
-        .glassRim(color = glass.borderLight, shape = RoundedCornerShape(28.dp), alpha = 0.45f),
+        // rim strength comes from the glass tokens, like every other surface
+        .glassRim(color = glass.borderLight, shape = RoundedCornerShape(28.dp)),
     colors = CardDefaults.cardColors(containerColor = containerColor),
     shape = RoundedCornerShape(28.dp),
     onClick = onClick
@@ -955,13 +955,13 @@ fun HomeScreen(
   ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
       val feedMaxWidth = maxWidth.coerceAtMost(1200.dp)
-      // One ambient light source for the whole feed. It is drawn once, behind every tile, and never
-      // animated: a glow per tile would both muddy the grid and cost a gradient fill on each item.
+      // One ambient light source for the whole feed, drawn once behind every tile. Same two tones
+      // and strengths as before; only the drawing now comes from the glow primitive.
       GlassAmbientGlow(
-        primary = MaterialTheme.colorScheme.primary,
-        secondary = MaterialTheme.colorScheme.tertiary,
-        primaryAlpha = 0.15f,
-        secondaryAlpha = 0.09f,
+        primary = MaterialTheme.colorScheme.primaryContainer,
+        secondary = MaterialTheme.colorScheme.tertiaryContainer,
+        primaryAlpha = 0.20f,
+        secondaryAlpha = 0.16f,
       )
       val horizontalLazyGridItemWidthFactor = if (feedMaxWidth * 0.475f >= 320.dp) 0.475f else 0.9f
       val horizontalLazyGridItemWidth = feedMaxWidth * horizontalLazyGridItemWidthFactor
@@ -1014,10 +1014,18 @@ fun HomeScreen(
 
         if (selectedChip == null) {
           item(key = "study_focus_entry") {
-            GlassCard(
+            Card(
               onClick = { navController.navigate("focus_modes") },
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+              modifier =
+                Modifier.fillMaxWidth()
+                  .padding(horizontal = 16.dp, vertical = 6.dp)
+                  .glassSurface(
+                    level = GlassLevel.Card,
+                    shape = RoundedCornerShape(24.dp),
+                    carriesText = true,
+                  ),
               shape = RoundedCornerShape(24.dp),
+              colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             ) {
               Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("Study focus", style = MaterialTheme.typography.titleMedium)
@@ -1387,6 +1395,21 @@ fun HomeScreen(
                           modifier = Modifier.fillMaxSize()
                         )
 
+                        Box(
+                          modifier =
+                            Modifier.fillMaxSize()
+                              .background(
+                                Brush.verticalGradient(
+                                  colors =
+                                    listOf(
+                                      Color.Transparent,
+                                      Color.Transparent,
+                                      Color.Black.copy(alpha = 0.7f)
+                                    )
+                                )
+                              )
+                        )
+
                         if (isActive && isPlaying) {
                           Box(
                             modifier =
@@ -1405,29 +1428,7 @@ fun HomeScreen(
                           }
                         }
 
-                        // The caption is a glass strip rather than a black scrim: same legibility,
-                        // and the artwork still shows through it. The tint is forced dark because
-                        // this surface sits over artwork on both themes.
-                        Column(
-                          modifier =
-                            Modifier.align(Alignment.BottomStart)
-                              .fillMaxWidth()
-                              .glassSurface(
-                                level = GlassLevel.Frosted,
-                                shape =
-                                  RoundedCornerShape(
-                                    topStart = 0.dp,
-                                    topEnd = 0.dp,
-                                    bottomEnd = 28.dp,
-                                    bottomStart = 28.dp,
-                                  ),
-                                carriesText = true,
-                                tint = Color(0xFF14121A),
-                                tintAlpha = 0.62f,
-                                elevation = 0.dp,
-                              )
-                              .padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
+                        Column(modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                           Text(
                             text = song.title,
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
