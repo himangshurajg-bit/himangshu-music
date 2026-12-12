@@ -23,7 +23,8 @@ import echo.music.iad1tya.LocalDatabase
 import echo.music.iad1tya.LocalPlayerConnection
 import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.ThumbnailCornerRadius
-import echo.music.iad1tya.ui.component.glass.accentGlow
+import echo.music.iad1tya.ui.component.glass.animatedAccentGlow
+import echo.music.iad1tya.ui.component.glass.glassSelectionSheen
 import echo.music.iad1tya.ui.component.glass.glassRim
 import echo.music.iad1tya.ui.theme.rajGlass
 import echo.music.iad1tya.playback.queues.LocalAlbumRadio
@@ -53,12 +54,13 @@ fun SpeedDialGridItem(
         .aspectRatio(1f)
         // The glow goes on before the clip: inside it, the light would only wash over the cover
         // instead of spilling into the gap around the tile.
-        .then(
-          if (isActive) {
-            Modifier.accentGlow(color = glass.glowPrimary, alpha = 0.22f, spread = 20.dp)
-          } else {
-            Modifier
-          }
+        .animatedAccentGlow(
+          color = glass.glowPrimary,
+          active = isActive,
+          idleAlpha = 0f,
+          activeAlpha = 0.22f,
+          idleSpread = 20.dp,
+          activeSpread = 26.dp,
         )
         .clip(tileShape)
         // A glass rim over the artwork: a fill would wash out the cover, a hairline does not. The
@@ -78,6 +80,14 @@ fun SpeedDialGridItem(
       forceCrop = true,
       modifier = Modifier.fillMaxSize(),
     )
+
+    if (isActive) {
+      Box(
+        modifier =
+          Modifier.matchParentSize()
+            .glassSelectionSheen(selected = isActive, color = glass.glowPrimary, alpha = 0.18f)
+      )
+    }
 
     if (item is SongItem && !isActive) {
       OverlayPlayButton(visible = true)
