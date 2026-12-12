@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import echo.music.iad1tya.R
 import echo.music.iad1tya.ui.screens.OptionStats
+import echo.music.iad1tya.ui.theme.rajGlass
 
 @Composable
 fun <E> ChipsRow(
@@ -57,9 +59,10 @@ fun <E> ChipsRow(
   currentValue: E,
   onValueUpdate: (E) -> Unit,
   modifier: Modifier = Modifier,
-  containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+  containerColor: Color = rajGlass().fillTop.copy(alpha = rajGlass().pillAlpha),
   leading: (@Composable () -> Unit)? = null,
 ) {
+  val glass = rajGlass()
   Row(
     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     modifier =
@@ -114,7 +117,11 @@ fun <E> ChipsRow(
             null
           },
         shape = RoundedCornerShape(cornerRadius),
-        border = null,
+        // Glass hairline on the unselected chips; the selected chip stays solid onSurface so it
+        // reads as chosen rather than merely lit.
+        border =
+          if (isSelected) null
+          else BorderStroke(1.dp, glass.borderLight.copy(alpha = 0.30f)),
         modifier =
           Modifier.animateContentSize(
             animationSpec =
