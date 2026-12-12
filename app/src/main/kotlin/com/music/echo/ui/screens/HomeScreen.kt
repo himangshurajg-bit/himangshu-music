@@ -134,6 +134,12 @@ import echo.music.iad1tya.extensions.toMediaItem
 import echo.music.iad1tya.models.toMediaMetadata
 import echo.music.iad1tya.playback.queues.ListQueue
 import echo.music.iad1tya.playback.queues.YouTubeQueue
+import echo.music.iad1tya.ui.component.glass.GlassAmbientGlow
+import echo.music.iad1tya.ui.component.glass.GlassCard
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.glassRim
+import echo.music.iad1tya.ui.component.glass.glassSurface
+import echo.music.iad1tya.ui.theme.rajGlass
 import echo.music.iad1tya.ui.component.AlbumGridItem
 import echo.music.iad1tya.ui.component.ArtistGridItem
 import echo.music.iad1tya.ui.component.ChipsRow
@@ -218,18 +224,23 @@ fun CommunityPlaylistCard(
   val scope = rememberCoroutineScope()
   val isDark = isSystemInDarkTheme()
 
+  val glass = rajGlass()
   val containerColor =
     if (isDark) {
-      MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
+      glass.fillTop.copy(alpha = glass.cardAlpha)
     } else {
-      MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+      glass.fillTop.copy(alpha = glass.textSafeAlpha)
     }
 
   val dbPlaylist by database.playlistByBrowseId(item.playlist.id).collectAsState(initial = null)
   val isBookmarked = dbPlaylist?.playlist?.bookmarkedAt != null
 
   Card(
-    modifier = modifier.width(320.dp).height(420.dp),
+    modifier =
+      modifier
+        .width(320.dp)
+        .height(420.dp)
+        .glassRim(color = glass.borderLight, shape = RoundedCornerShape(28.dp), alpha = 0.45f),
     colors = CardDefaults.cardColors(containerColor = containerColor),
     shape = RoundedCornerShape(28.dp),
     onClick = onClick
@@ -943,31 +954,14 @@ fun HomeScreen(
     }
   ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-      val homeGlowPrimary = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.20f)
-      val homeGlowTertiary = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.16f)
       val feedMaxWidth = maxWidth.coerceAtMost(1200.dp)
-      // Soft two-tone ambient glow inspired by ArchiveTune, kept behind the existing content.
-      Box(
-        modifier =
-          Modifier.fillMaxSize().drawBehind {
-            val glowRadius = size.minDimension * 0.82f
-            drawRect(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(homeGlowPrimary, Color.Transparent),
-                  center = Offset(size.width * 0.18f, size.height * 0.04f),
-                  radius = glowRadius,
-                )
-            )
-            drawRect(
-              brush =
-                Brush.radialGradient(
-                  colors = listOf(homeGlowTertiary, Color.Transparent),
-                  center = Offset(size.width * 0.92f, size.height * 0.10f),
-                  radius = glowRadius * 0.86f,
-                )
-            )
-          }
+      // One ambient light source for the whole feed. It is drawn once, behind every tile, and never
+      // animated: a glow per tile would both muddy the grid and cost a gradient fill on each item.
+      GlassAmbientGlow(
+        primary = MaterialTheme.colorScheme.primary,
+        secondary = MaterialTheme.colorScheme.tertiary,
+        primaryAlpha = 0.15f,
+        secondaryAlpha = 0.09f,
       )
       val horizontalLazyGridItemWidthFactor = if (feedMaxWidth * 0.475f >= 320.dp) 0.475f else 0.9f
       val horizontalLazyGridItemWidth = feedMaxWidth * horizontalLazyGridItemWidthFactor
@@ -1020,13 +1014,10 @@ fun HomeScreen(
 
         if (selectedChip == null) {
           item(key = "study_focus_entry") {
-            Card(
+            GlassCard(
               onClick = { navController.navigate("focus_modes") },
               modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
               shape = RoundedCornerShape(24.dp),
-              colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-              ),
             ) {
               Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("Study focus", style = MaterialTheme.typography.titleMedium)
@@ -1347,9 +1338,10 @@ fun HomeScreen(
                         modifier =
                           Modifier.fillMaxSize()
                             .maskClip(MaterialTheme.shapes.extraLarge)
-                            .maskBorder(
-                              BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                              MaterialTheme.shapes.extraLarge
+                            .glassRim(
+                              color = Color.White,
+                              shape = MaterialTheme.shapes.extraLarge,
+                              alpha = 0.38f,
                             )
                             .focusable()
                             .combinedClickable(
@@ -1395,21 +1387,6 @@ fun HomeScreen(
                           modifier = Modifier.fillMaxSize()
                         )
 
-                        Box(
-                          modifier =
-                            Modifier.fillMaxSize()
-                              .background(
-                                Brush.verticalGradient(
-                                  colors =
-                                    listOf(
-                                      Color.Transparent,
-                                      Color.Transparent,
-                                      Color.Black.copy(alpha = 0.7f)
-                                    )
-                                )
-                              )
-                        )
-
                         if (isActive && isPlaying) {
                           Box(
                             modifier =
@@ -1428,7 +1405,29 @@ fun HomeScreen(
                           }
                         }
 
-                        Column(modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+                        // The caption is a glass strip rather than a black scrim: same legibility,
+                        // and the artwork still shows through it. The tint is forced dark because
+                        // this surface sits over artwork on both themes.
+                        Column(
+                          modifier =
+                            Modifier.align(Alignment.BottomStart)
+                              .fillMaxWidth()
+                              .glassSurface(
+                                level = GlassLevel.Frosted,
+                                shape =
+                                  RoundedCornerShape(
+                                    topStart = 0.dp,
+                                    topEnd = 0.dp,
+                                    bottomEnd = 28.dp,
+                                    bottomStart = 28.dp,
+                                  ),
+                                carriesText = true,
+                                tint = Color(0xFF14121A),
+                                tintAlpha = 0.62f,
+                                elevation = 0.dp,
+                              )
+                              .padding(horizontal = 16.dp, vertical = 12.dp)
+                        ) {
                           Text(
                             text = song.title,
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
