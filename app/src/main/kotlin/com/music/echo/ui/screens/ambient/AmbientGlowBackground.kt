@@ -212,7 +212,9 @@ fun AmbientGlowBackground(
       // instead of six blobs repeating rotated copies of the same colours. That keeps one clear
       // glow per artwork colour and roughly halves this layer's fill cost. Six-colour modes
       // (full-screen ambient) keep the existing wash unchanged.
-      val threeColorMode = colors.size == 3
+      // Keep three-colour Settings behavior tied to the requested mode, not palette uniqueness:
+      // a six-colour screen can legitimately extract only three distinct swatches.
+      val threeColorMode = paletteColorCount.coerceIn(3, 6) == 3
       val blobRadiusBoost = if (threeColorMode) 1.3f else 1f
 
       Box(
