@@ -55,7 +55,7 @@ fun HomeShortcutTile(
           shape = RoundedCornerShape(16.dp),
           carriesText = true,
           glowColor = if (isActive) glass.glowPrimary else null,
-          glowAlpha = 0.18f,
+          glowAlpha = 0.26f,
           elevation = 4.dp,
         ),
   ) {
