@@ -83,10 +83,12 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
@@ -592,6 +594,22 @@ private fun SharedTransitionScope.InlineAccessory(
 }
 
 /**
+ * Lays this element out at its natural width, but never wider than [maxWidth].
+ *
+ * [maxWidth] is the width the bar has for this element. The content is still measured with an
+ * unbounded width, so a row that needs more room is not squeezed into unreadable tabs: it keeps its
+ * own size and is cut by the element's clip. [Dp.Unspecified] leaves the element alone.
+ */
+private fun Modifier.capWidthAt(maxWidth: Dp): Modifier {
+  if (!maxWidth.isSpecified) return this
+  return this.layout { measurable, constraints ->
+    val natural = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+    val width = natural.width.coerceAtMost(maxWidth.roundToPx())
+    layout(width, natural.height) { natural.place(0, 0) }
+  }
+}
+
+/**
  * Height of the tab row, and the square size of the standalone tab that sits beside the tab pill.
  * The standalone tab is `fillMaxHeight().aspectRatio(1f)`, so it is exactly as wide as the row is
  * tall; the pill has to leave that much room plus one [FloatingTabBarSizes.componentSpacing].
@@ -618,10 +636,10 @@ private fun SharedTransitionScope.ExpandedBar(
   // The accessory spans the full width above the tab row; the tab pill and the
   // standalone tab are packed together and centered (iOS 26 style).
   BoxWithConstraints {
-    // The standalone tab is a fixed square laid out after the pill, and the pill measures its own
-    // content without a bound, so the pill has to leave room for it explicitly or the search circle
-    // is placed past the bar's padding and clipped by the screen. This is the width the pill may
-    // use before the selected tab's label is collapsed.
+    // The bar's width is the limit: the pill may use everything except the standalone tab and the
+    // gap in front of it. The standalone tab is a fixed square laid out after the pill, so without
+    // this the pill sizes itself to its content and pushes the search circle past the bar's padding
+    // and off the screen.
     val reservedForStandaloneTab =
       if (standaloneTab != null) StandaloneTabSize + sizes.componentSpacing else 0.dp
     val availableForTabPill = (maxWidth - reservedForStandaloneTab).coerceAtLeast(0.dp)
@@ -728,8 +746,8 @@ private fun SharedTransitionScope.ExpandedTabs(
   modifier: Modifier,
   tabBarContentModifier: Modifier,
   /**
-   * Width this pill may occupy before it would push the standalone tab past the bar's padding.
-   * [Dp.Unspecified] means unconstrained, which keeps the label always visible.
+   * Width the bar has for this pill: its own width minus the standalone tab and the gap before it.
+   * The pill is capped at this width and [Dp.Unspecified] leaves it unconstrained.
    */
   availableForTabPill: Dp = Dp.Unspecified,
 ) {
@@ -740,10 +758,10 @@ private fun SharedTransitionScope.ExpandedTabs(
   val density = LocalDensity.current
   val layoutDirection = LocalLayoutDirection.current
 
-  // The selected tab's label is the widest thing in the pill, and the pill measures its content
-  // without a bound, so with the label it can grow past the space left by the standalone tab and
-  // push the search circle out of the bar. The width measured here is taken with the label present
-  // and kept while collapsed, so the decision cannot flip back and forth frame to frame.
+  // Last resort, after the width cap: if the row still needs more room than the bar has, the
+  // selected tab's label is the one thing that can go, so the row is not cut mid-tab. The width is
+  // measured with the label present and kept while collapsed, so the decision cannot flip back and
+  // forth frame to frame.
   var widthWithLabel by remember { mutableStateOf<Dp?>(null) }
   val labelPadding =
     sizes.tabBarContentPadding.calculateLeftPadding(layoutDirection) +
@@ -793,6 +811,11 @@ private fun SharedTransitionScope.ExpandedTabs(
         .background(color = colors.backgroundColor, shape = shapes.tabBarShape)
         .clip(shapes.tabBarShape)
         .then(tabBarContentModifier)
+        // The bar's own width is the limit. The row inside measures its content without a bound, so
+        // without this the pill would size itself to its content and run past the bar (and the
+        // search tab with it). The node is capped; the content keeps its natural size and is cut by
+        // the clip above, so nothing paints outside the pill.
+        .capWidthAt(availableForTabPill)
         .padding(sizes.tabBarContentPadding)
         .wrapContentWidth(align = Alignment.Start, unbounded = true)
         .animateContentSize(),
