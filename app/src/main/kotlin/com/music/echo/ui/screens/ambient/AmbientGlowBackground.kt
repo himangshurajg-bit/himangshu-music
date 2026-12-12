@@ -57,7 +57,7 @@ fun AmbientGlowBackground(
   val shouldAnimate = animate && !animationsDisabled && !LocalAnimationsDisabled.current
   var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
 
-  LaunchedEffect(mediaMetadata?.id) {
+  LaunchedEffect(mediaMetadata?.id, paletteColorCount) {
     // Do not leave the previous track's palette glowing when the new track has no artwork.
     gradientColors = emptyList()
     val currentMetadata = mediaMetadata ?: return@LaunchedEffect
@@ -208,6 +208,13 @@ fun AmbientGlowBackground(
       val o6y = oscillate(0.5f, 0.7f, 0.62f, 1.0f)
       val r6 = oscillate(0.8f, 1.8f, 0.69f, 1.0f)
 
+      // True three-colour mode (Settings): draw only those three colours, as three larger washes,
+      // instead of six blobs repeating rotated copies of the same colours. That keeps one clear
+      // glow per artwork colour and roughly halves this layer's fill cost. Six-colour modes
+      // (full-screen ambient) keep the existing wash unchanged.
+      val threeColorMode = colors.size == 3
+      val blobRadiusBoost = if (threeColorMode) 1.3f else 1f
+
       Box(
         modifier =
           Modifier.fillMaxSize().drawWithCache {
@@ -224,7 +231,7 @@ fun AmbientGlowBackground(
                     Color.Transparent,
                   ),
                 center = Offset(width * o1x, height * o1y),
-                radius = width * r1,
+                radius = width * r1 * blobRadiusBoost,
               )
             val brush2 =
               Brush.radialGradient(
@@ -235,7 +242,7 @@ fun AmbientGlowBackground(
                     Color.Transparent,
                   ),
                 center = Offset(width * o2x, height * o2y),
-                radius = width * r2,
+                radius = width * r2 * blobRadiusBoost,
               )
             val brush3 =
               Brush.radialGradient(
@@ -246,7 +253,7 @@ fun AmbientGlowBackground(
                     Color.Transparent,
                   ),
                 center = Offset(width * o3x, height * o3y),
-                radius = width * r3,
+                radius = width * r3 * blobRadiusBoost,
               )
             val brush4 =
               Brush.radialGradient(
@@ -257,7 +264,7 @@ fun AmbientGlowBackground(
                     Color.Transparent,
                   ),
                 center = Offset(width * o4x, height * o4y),
-                radius = width * r4,
+                radius = width * r4 * blobRadiusBoost,
               )
             val brush5 =
               Brush.radialGradient(
@@ -268,7 +275,7 @@ fun AmbientGlowBackground(
                     Color.Transparent,
                   ),
                 center = Offset(width * o5x, height * o5y),
-                radius = width * r5,
+                radius = width * r5 * blobRadiusBoost,
               )
             val brush6 =
               Brush.radialGradient(
@@ -279,7 +286,7 @@ fun AmbientGlowBackground(
                     Color.Transparent,
                   ),
                 center = Offset(width * o6x, height * o6y),
-                radius = width * r6,
+                radius = width * r6 * blobRadiusBoost,
               )
 
             onDrawBehind {
@@ -287,9 +294,11 @@ fun AmbientGlowBackground(
               drawRect(brush = brush1)
               drawRect(brush = brush2)
               drawRect(brush = brush3)
-              drawRect(brush = brush4)
-              drawRect(brush = brush5)
-              drawRect(brush = brush6)
+              if (!threeColorMode) {
+                drawRect(brush = brush4)
+                drawRect(brush = brush5)
+                drawRect(brush = brush6)
+              }
             }
           },
       )

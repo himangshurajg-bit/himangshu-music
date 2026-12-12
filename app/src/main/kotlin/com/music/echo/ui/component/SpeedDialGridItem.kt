@@ -97,7 +97,12 @@ fun SpeedDialGridItem(
       Box(
         modifier =
           Modifier.matchParentSize()
-            .glassSelectionSheen(selected = isActive, color = glass.glowPrimary, alpha = 0.18f)
+            .glassSelectionSheen(
+              selected = isActive,
+              color = glass.glowPrimary,
+              alpha = 0.18f,
+              shape = tileShape,
+            )
       )
     }
 
