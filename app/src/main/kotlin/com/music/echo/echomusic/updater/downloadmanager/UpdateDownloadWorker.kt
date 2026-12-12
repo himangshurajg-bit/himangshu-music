@@ -10,6 +10,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import echo.music.iad1tya.R
 import echo.music.iad1tya.echomusic.updater.sha256Hex
+import echo.music.iad1tya.echomusic.updater.verifyDownloadedApks
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -22,6 +23,25 @@ import kotlinx.coroutines.withContext
 
 class UpdateDownloadWorker(private val context: Context, workerParams: WorkerParameters) :
   CoroutineWorker(context, workerParams) {
+
+  /**
+   * Attempts per download before giving up. WorkManager retries with exponential
+   * backoff and no built-in limit, so without a cap a permanently failing download
+   * (a stalled network on a 100+ MB file, a proxy that keeps answering 5xx) would
+   * retry forever, re-posting a failure notification each time.
+   */
+  private val maxAttempts = 3
+
+  private fun failure(message: String, version: String): Result =
+    Result.failure(workDataOf("error_message" to message, "version" to version))
+
+  private fun splitFailure(message: String, version: String): Result =
+    Result.failure(
+      workDataOf("split_error" to message, "error_message" to message, "version" to version)
+    )
+
+  private fun retryOrFail(message: String, version: String): Result =
+    if (runAttemptCount + 1 >= maxAttempts) failure(message, version) else Result.retry()
 
   override suspend fun doWork(): Result =
     withContext(Dispatchers.IO) {
@@ -64,30 +84,20 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
         val connection = opened.connection
         if (connection == null) {
           val code = opened.httpCode
-          if (code > 0) {
-            DownloadNotificationManager.showDownloadFailed(
-              version,
-              context.getString(R.string.server_error, code)
-            )
-          }
-          if (code >= 500) {
-            return@withContext Result.retry()
-          }
-          return@withContext Result.failure()
+          val reason =
+            if (code > 0) context.getString(R.string.server_error, code)
+            else "The update download URL was rejected."
+          if (code > 0) DownloadNotificationManager.showDownloadFailed(version, reason)
+          if (code >= 500) return@withContext retryOrFail(reason, version)
+          return@withContext failure(reason, version)
         }
 
         val fileLength = connection.contentLengthLong
         val inputStream = connection.inputStream
 
-        val externalDownloadsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-          ?: throw IOException("App storage is unavailable")
-        val downloadDir = File(externalDownloadsDir, "echo_updates")
-        if (!downloadDir.exists() && !downloadDir.mkdirs()) {
-          connection.disconnect()
-          return@withContext Result.failure()
-        }
-
+        val downloadDir = requireDownloadDir()
         val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        clearStaleUpdateFiles(downloadDir, safeVersion)
         val isZip = apkUrl.contains("nightly.link", ignoreCase = true) || apkUrl.endsWith(".zip", ignoreCase = true)
         val downloadFile = if (isZip) File(downloadDir, "update-$safeVersion.zip")
           else File(downloadDir, "update-$safeVersion.apk")
@@ -120,7 +130,13 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
                   val notificationManager =
                     context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
                   notificationManager.notify(DownloadNotificationManager.NOTIFICATION_ID, progressNotification)
-                  setProgress(workDataOf("progress" to progress.toFloat() / 100f))
+                  setProgress(
+                    workDataOf(
+                      "progress" to progress.toFloat() / 100f,
+                      "bytes_downloaded" to totalBytesRead,
+                      "total_bytes" to fileLength,
+                    )
+                  )
                 }
               }
             }
@@ -151,32 +167,65 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
               }
             } catch (e: Exception) {
               if (downloadFile.exists()) downloadFile.delete()
-              DownloadNotificationManager.showDownloadFailed(
-                version,
-                e.message ?: "Failed to extract zip file"
-              )
-              return@withContext Result.failure()
+              val message = e.message ?: "Failed to extract zip file"
+              DownloadNotificationManager.showDownloadFailed(version, message)
+              return@withContext failure(message, version)
             } finally {
               if (downloadFile.exists()) {
                 downloadFile.delete()
               }
             }
             if (!extracted) {
-              DownloadNotificationManager.showDownloadFailed(version, "Could not find APK in zip")
-              return@withContext Result.failure()
+              val message = "The downloaded archive did not contain an APK."
+              DownloadNotificationManager.showDownloadFailed(version, message)
+              return@withContext failure(message, version)
             }
             targetApkFile
           } else {
             downloadFile
           }
 
+        // The release manifest publishes the universal APK's sha256 and size, so a
+        // truncated or swapped file is caught here instead of at the installer.
+        val expectedSha = inputData.getString("apk_sha256")?.takeIf { it.isNotBlank() }
+        if (expectedSha != null) {
+          val actual = sha256Hex(finalFile)
+          if (!actual.equals(expectedSha, ignoreCase = true)) {
+            finalFile.delete()
+            partialDownload = null
+            val message = "The downloaded update failed its integrity check. Try again."
+            DownloadNotificationManager.showDownloadFailed(version, message)
+            return@withContext failure(message, version)
+          }
+        }
+        val expectedBytes = inputData.getLong("apk_expected_bytes", 0L)
+        if (!isZip && expectedBytes > 0L && finalFile.length() != expectedBytes) {
+          finalFile.delete()
+          partialDownload = null
+          val message = "The downloaded update is the wrong size. Try again."
+          DownloadNotificationManager.showDownloadFailed(version, message)
+          return@withContext failure(message, version)
+        }
+
         val isValidApk = runCatching {
           ZipFile(finalFile).use { zip -> zip.getEntry("AndroidManifest.xml") != null }
         }.getOrDefault(false)
         if (!isValidApk) {
           finalFile.delete()
-          DownloadNotificationManager.showDownloadFailed(version, "The downloaded file is not a valid APK")
-          return@withContext Result.failure()
+          partialDownload = null
+          val message = "The downloaded file is not a valid APK."
+          DownloadNotificationManager.showDownloadFailed(version, message)
+          return@withContext failure(message, version)
+        }
+
+        // Refuse a file Android would refuse anyway, before the user taps Install:
+        // wrong app, same or older build number, or a different signing key.
+        val identityProblem = verifyDownloadedApks(context, listOf(finalFile))
+        if (identityProblem != null) {
+          finalFile.delete()
+          partialDownload = null
+          DownloadNotificationManager.showDownloadFailed(version, identityProblem)
+          return@withContext failure(identityProblem, version)
         }
 
         if (version.startsWith("nightly-r")) {
@@ -195,21 +244,43 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
         Result.success(workDataOf("file_path" to finalFile.absolutePath, "version" to version))
       } catch (e: IOException) {
         partialDownload?.delete()
-        DownloadNotificationManager.showDownloadFailed(
-          version,
-          e.message ?: context.getString(R.string.download_failed)
-        )
-        return@withContext Result.retry()
+        val message = e.message ?: context.getString(R.string.download_failed)
+        DownloadNotificationManager.showDownloadFailed(version, message)
+        retryOrFail(message, version)
       } catch (e: Exception) {
         partialDownload?.delete()
-        DownloadNotificationManager.showDownloadFailed(
-          version,
-          e.message ?: context.getString(R.string.download_failed)
-        )
-        Result.failure()
+        val message = e.message ?: context.getString(R.string.download_failed)
+        DownloadNotificationManager.showDownloadFailed(version, message)
+        failure(message, version)
       }
     }
 
+  private fun requireDownloadDir(): File {
+    val externalDownloadsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+      ?: throw IOException("App storage is unavailable")
+    val downloadDir = File(externalDownloadsDir, "echo_updates")
+    if (!downloadDir.exists() && !downloadDir.mkdirs()) {
+      throw IOException("App storage is unavailable")
+    }
+    return downloadDir
+  }
+
+  /**
+   * Deletes update files left behind by earlier versions so a long-lived install
+   * cannot accumulate several hundred megabytes of dead APKs.
+   */
+  private fun clearStaleUpdateFiles(downloadDir: File, safeVersion: String) {
+    val keepPrefixes = listOf("update-$safeVersion.", "update-$safeVersion-")
+    runCatching {
+      downloadDir.listFiles()?.forEach { file ->
+        if (file.isFile && file.name.startsWith("update-") &&
+          keepPrefixes.none { file.name.startsWith(it) }
+        ) {
+          file.delete()
+        }
+      }
+    }
+  }
 
   private data class Opened(val connection: HttpURLConnection?, val httpCode: Int)
 
@@ -282,14 +353,9 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
   ): Result {
     val downloaded = mutableListOf<File>()
     try {
-      val externalDownloadsDir =
-        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-          ?: throw IOException("App storage is unavailable")
-      val downloadDir = File(externalDownloadsDir, "echo_updates")
-      if (!downloadDir.exists() && !downloadDir.mkdirs()) {
-        return Result.failure()
-      }
+      val downloadDir = requireDownloadDir()
       val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+      clearStaleUpdateFiles(downloadDir, safeVersion)
       val totalPlanned = expectedSizes?.takeIf { it.size == urls.size }?.sum() ?: 0L
       var bytesSoFar = 0L
 
@@ -305,9 +371,14 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
           val code = opened.httpCode
           downloaded.forEach { it.delete() }
           target.delete()
-          if (code >= 500) return Result.retry()
-          val reason = if (code > 0) "HTTP_$code" else "INVALID_URL"
-          return Result.failure(workDataOf("split_error" to reason, "version" to version))
+          val reason =
+            if (code > 0) context.getString(R.string.server_error, code)
+            else "The update download URL was rejected."
+          if (code >= 500) {
+            return if (runAttemptCount + 1 >= maxAttempts) splitFailure(reason, version)
+            else Result.retry()
+          }
+          return splitFailure(reason, version)
         }
         val buffer = ByteArray(64 * 1024)
         connection.inputStream.use { inputStream ->
@@ -344,7 +415,8 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
         if (target.length() == 0L || (expectedSize > 0 && target.length() != expectedSize)) {
           downloaded.forEach { it.delete() }
           target.delete()
-          return Result.failure(workDataOf("split_error" to "SIZE_MISMATCH", "version" to version))
+          val reason = "The downloaded update is the wrong size. Try again."
+          return splitFailure(reason, version)
         }
         val expectedHash = expectedSha256?.getOrNull(i)?.takeIf { it.isNotBlank() }
         if (expectedHash != null) {
@@ -352,11 +424,9 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
           if (!actual.equals(expectedHash, ignoreCase = true)) {
             downloaded.forEach { it.delete() }
             target.delete()
-            DownloadNotificationManager.showDownloadFailed(
-              version,
-              "Integrity check failed for $rawName"
-            )
-            return Result.failure(workDataOf("split_error" to "HASH_MISMATCH", "version" to version))
+            val reason = "The downloaded update failed its integrity check. Try again."
+            DownloadNotificationManager.showDownloadFailed(version, reason)
+            return splitFailure(reason, version)
           }
         }
         downloaded += target
@@ -369,8 +439,18 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
         }
       if (!isAnyValidApk) {
         downloaded.forEach { it.delete() }
-        DownloadNotificationManager.showDownloadFailed(version, "The downloaded files are not valid APKs")
-        return Result.failure(workDataOf("split_error" to "INVALID_APK", "version" to version))
+        val reason = "The downloaded files are not valid APKs."
+        DownloadNotificationManager.showDownloadFailed(version, reason)
+        return splitFailure(reason, version)
+      }
+
+      // Same pre-flight the installer runs, so a release that could never install
+      // fails here with a reason instead of at the system prompt.
+      val identityProblem = verifyDownloadedApks(context, downloaded)
+      if (identityProblem != null) {
+        downloaded.forEach { it.delete() }
+        DownloadNotificationManager.showDownloadFailed(version, identityProblem)
+        return splitFailure(identityProblem, version)
       }
 
       return Result.success(
@@ -381,18 +461,15 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
       )
     } catch (e: IOException) {
       downloaded.forEach { it.delete() }
-      DownloadNotificationManager.showDownloadFailed(
-        version,
-        e.message ?: context.getString(R.string.download_failed)
-      )
-      return Result.failure(workDataOf("split_error" to "IO", "version" to version))
+      val message = e.message ?: context.getString(R.string.download_failed)
+      DownloadNotificationManager.showDownloadFailed(version, message)
+      return if (runAttemptCount + 1 >= maxAttempts) splitFailure(message, version)
+      else Result.retry()
     } catch (e: Exception) {
       downloaded.forEach { it.delete() }
-      DownloadNotificationManager.showDownloadFailed(
-        version,
-        e.message ?: context.getString(R.string.download_failed)
-      )
-      return Result.failure(workDataOf("split_error" to "ERROR", "version" to version))
+      val message = e.message ?: context.getString(R.string.download_failed)
+      DownloadNotificationManager.showDownloadFailed(version, message)
+      return splitFailure(message, version)
     }
   }
-}
+  }
