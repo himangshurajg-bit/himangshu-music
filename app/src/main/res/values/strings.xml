@@ -114,6 +114,8 @@
     <string name="retry">Retry</string>
     <string name="home_empty_title">Nothing here yet</string>
     <string name="home_empty_message">Pull to refresh, or check your connection and try again.</string>
+    <string name="home_offline_title">You\'re offline</string>
+    <string name="home_offline_message">Home needs an internet connection. Check your connection and tap Retry.</string>
     <string name="radio">Radio</string>
     <string name="shuffle">Shuffle</string>
     <string name="shuffle_content_desc">Shuffle</string>

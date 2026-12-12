@@ -1,6 +1,10 @@
 package echo.music.iad1tya.ui.component.glass
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -17,7 +21,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -106,6 +112,81 @@ fun Modifier.glassRim(
     onDrawWithContent {
       drawContent()
       drawPath(path = path, color = paint, style = stroke)
+    }
+  }
+}
+
+/**
+ * A slow, restrained light trail that travels around the edge of one active glass tile.
+ *
+ * Keep this on a single meaningful selection (for example the currently playing Home shortcut), not
+ * every tile in a scrolling grid. The trail is drawn in the draw phase and respects the app and
+ * system reduced-motion settings through [rememberGlassMotion].
+ */
+@Composable
+fun Modifier.animatedGlassRim(
+  color: Color,
+  shape: Shape,
+  active: Boolean,
+  width: Dp = 1.5.dp,
+): Modifier {
+  if (!active) return this
+  val motion = rememberGlassMotion()
+  if (!motion.enabled) return glassRim(color = color, shape = shape, alpha = 0.32f, width = width)
+
+  val transition = rememberInfiniteTransition(label = "activeTileRim")
+  val progress =
+    transition.animateFloat(
+      initialValue = 0f,
+      targetValue = 1f,
+      animationSpec =
+        infiniteRepeatable(
+          animation =
+            tween(
+              durationMillis = 18000,
+              easing = androidx.compose.animation.core.LinearEasing,
+            ),
+          repeatMode = androidx.compose.animation.core.RepeatMode.Restart,
+        ),
+      label = "activeTileRimProgress",
+    )
+  val strokePx = with(LocalDensity.current) { width.toPx() }
+
+  return drawWithCache {
+    val inset = strokePx / 2f
+    val outlineSize =
+      Size((size.width - strokePx).coerceAtLeast(0f), (size.height - strokePx).coerceAtLeast(0f))
+    val path = Path()
+    when (val outline = shape.createOutline(outlineSize, layoutDirection, this)) {
+      is Outline.Rectangle -> path.addRect(outline.rect)
+      is Outline.Rounded -> path.addRoundRect(outline.roundRect)
+      is Outline.Generic -> path.addPath(outline.path)
+    }
+    path.translate(Offset(inset, inset))
+    val measure = PathMeasure().apply { setPath(path, false) }
+    val pathLength = measure.length
+    val segment = Path()
+    val baseStroke = Stroke(width = strokePx * 0.62f)
+    val glowStroke = Stroke(width = strokePx * 3.2f, cap = StrokeCap.Round)
+    val highlightStroke = Stroke(width = strokePx * 1.15f, cap = StrokeCap.Round)
+
+    onDrawWithContent {
+      drawContent()
+      drawPath(path, color.copy(alpha = 0.20f), style = baseStroke)
+      if (pathLength > 0f) {
+        segment.reset()
+        val end = progress.value * pathLength
+        val start = end - pathLength * 0.12f
+        if (start < 0f) {
+          measure.getSegment(pathLength + start, pathLength, segment, startWithMoveTo = true)
+          measure.getSegment(0f, end, segment, startWithMoveTo = false)
+        } else {
+          measure.getSegment(start, end, segment, startWithMoveTo = true)
+        }
+        // A rounded trail suggests soft glow without a blur layer or per-frame brush allocation.
+        drawPath(segment, color.copy(alpha = 0.24f), style = glowStroke)
+        drawPath(segment, color.copy(alpha = 0.78f), style = highlightStroke)
+      }
     }
   }
 }
@@ -208,6 +289,6 @@ fun GlassAmbientGlow(
           drawRect(brush = warm)
           drawRect(brush = cool)
         }
-      }
+      },
   )
 }

@@ -1,5 +1,8 @@
 package echo.music.iad1tya.ui.screens
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -2134,13 +2137,33 @@ fun HomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
               ) {
+                val homeContext = LocalContext.current
+                val isOffline =
+                  remember {
+                    val connectivityManager =
+                      homeContext.getSystemService(Context.CONNECTIVITY_SERVICE)
+                        as? ConnectivityManager
+                    val capabilities =
+                      connectivityManager?.activeNetwork?.let {
+                        connectivityManager.getNetworkCapabilities(it)
+                      }
+                    capabilities == null ||
+                      !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                  }
                 Text(
-                  text = stringResource(R.string.home_empty_title),
+                  text =
+                    stringResource(
+                      if (isOffline) R.string.home_offline_title else R.string.home_empty_title
+                    ),
                   style = MaterialTheme.typography.titleMedium,
                   color = rajGlass().content,
                 )
                 Text(
-                  text = stringResource(R.string.home_empty_message),
+                  text =
+                    stringResource(
+                      if (isOffline) R.string.home_offline_message
+                      else R.string.home_empty_message
+                    ),
                   style = MaterialTheme.typography.bodyMedium,
                   color = rajGlass().contentMuted,
                 )
