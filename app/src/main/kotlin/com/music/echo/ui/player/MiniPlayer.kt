@@ -127,7 +127,6 @@ import echo.music.iad1tya.ui.component.HeartBurstIcon
 import echo.music.iad1tya.ui.component.Icon as MIcon
 import echo.music.iad1tya.ui.component.LocalGlassEffectConfig
 import echo.music.iad1tya.ui.component.isGlassSupported
-import echo.music.iad1tya.ui.component.liquidBounceFeedback
 import echo.music.iad1tya.ui.component.liquidGlass
 import echo.music.iad1tya.ui.screens.settings.DarkMode
 import echo.music.iad1tya.ui.theme.PlayerColorExtractor
@@ -905,7 +904,6 @@ private fun LegacyMiniPlayer(progressState: ProgressState, modifier: Modifier = 
       IconButton(
         enabled = canSkipNext && !isListenTogetherGuest,
         onClick = if (isListenTogetherGuest) ({}) else ({ playerConnection.seekToNext() }),
-        modifier = Modifier.liquidBounceFeedback(),
       ) {
         Icon(painter = painterResource(R.drawable.skip_next), contentDescription = null)
       }
@@ -960,7 +958,6 @@ private fun LegacyPlayPauseButton(
   val isMuted by playerConnection.isMuted.collectAsState()
 
   IconButton(
-    modifier = Modifier.liquidBounceFeedback(),
     onClick = {
       if (isListenTogetherGuest) {
         playerConnection.toggleMute()
@@ -1092,7 +1089,7 @@ private fun FavoriteButton(
           color = if (isLiked) errorColor.copy(alpha = 0.1f) else Color.Transparent,
           shape = CircleShape,
         )
-        .liquidBounceFeedback().clickable { playerConnection.service.toggleLike() },
+        .clickable { playerConnection.service.toggleLike() },
   ) {
     HeartBurstIcon(
       isLiked = isLiked,
@@ -1351,7 +1348,7 @@ private fun MiniPlayerControls(
       onClick =
         if (isListenTogetherGuest) ({})
         else ({ playerConnection.player.seekToPreviousMediaItem() }),
-      modifier = Modifier.size(32.dp).liquidBounceFeedback(),
+      modifier = Modifier.size(32.dp),
     ) {
       Icon(
         painter = painterResource(R.drawable.skip_previous),
@@ -1395,7 +1392,7 @@ private fun MiniPlayerControls(
     Box(
       contentAlignment = Alignment.Center,
       modifier =
-        Modifier.size(48.dp).clip(CircleShape).liquidBounceFeedback().clickable {
+        Modifier.size(48.dp).clip(CircleShape).clickable {
           if (isListenTogetherGuest) {
             playerConnection.toggleMute()
             return@clickable
@@ -1444,7 +1441,7 @@ private fun MiniPlayerControls(
     IconButton(
       enabled = canSkipNext && !isListenTogetherGuest,
       onClick = if (isListenTogetherGuest) ({}) else ({ playerConnection.player.seekToNext() }),
-      modifier = Modifier.size(32.dp).liquidBounceFeedback(),
+      modifier = Modifier.size(32.dp),
     ) {
       Icon(
         painter = painterResource(R.drawable.skip_next),
