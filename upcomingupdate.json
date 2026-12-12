@@ -2,7 +2,12 @@
   "features": [
     "Home: soft glass tiles and a glow light system - reusable glassSurface/GlassCard/GlassPill surfaces and accentGlow/pressGlow modifiers with theme tokens, applied to the home tiles, cards, hero caption and player, with text-safe fills, a fixed glow budget and a fill-only fallback where blur is too expensive",
     "Home: bouncy liquid press feedback across the interface - springy press compression, a gentle tilt toward your touch and a springy release on tiles, cards, chips, menus and player controls, with springy item placement on Home; respects reduced-motion settings, and swipe, drag and scrub gestures are untouched",
-    "Home: stronger ambient glow behind content, and a friendly empty state with a Retry button when Home has no sections to show yet"
+    "Home: stronger ambient glow behind content, and a friendly empty state with a Retry button when Home has no sections to show yet",
+    "Home: animated glow trail around the active tile's edge - a slow light travels around the currently playing shortcut tile's rim, settling to a calm static rim when reduced motion is on",
+    "Settings: live three-colour background glow from the current song's picture - the full Settings background glows with colours picked from the playing song's artwork and updates when the song changes",
+    "About: Buy Me a Coffee support link - a Buy Me a Coffee entry in Support RajTune opens buymeacoffee.com/Himangshuraj",
+    "Home: a separate offline message when Home cannot load because there is no internet connection, instead of the generic empty message",
+    "Settings: removed the Discord entry from Account integrations"
   ],
   "bug_fixes": [
     "Home and shared grids: restore the gap between tiles - glass tiles now sit with clear spacing again instead of edge-to-edge, at the same thumbnail size as before"

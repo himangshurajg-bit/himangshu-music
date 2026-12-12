@@ -24,6 +24,7 @@ import echo.music.iad1tya.LocalPlayerConnection
 import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.ThumbnailCornerRadius
 import echo.music.iad1tya.ui.component.glass.animatedAccentGlow
+import echo.music.iad1tya.ui.component.glass.animatedGlassRim
 import echo.music.iad1tya.ui.component.glass.glassSelectionSheen
 import echo.music.iad1tya.ui.component.glass.glassRim
 import echo.music.iad1tya.ui.theme.rajGlass
@@ -65,10 +66,20 @@ fun SpeedDialGridItem(
         .clip(tileShape)
         // A glass rim over the artwork: a fill would wash out the cover, a hairline does not. The
         // active tile is the one lit object in the grid, so it gets the brighter rim too.
-        .glassRim(
-          color = if (isActive) glass.glowPrimary else glass.borderLight,
-          shape = tileShape,
-          alpha = if (isActive) 0.85f else 0.40f,
+        .then(
+          if (isActive) {
+            Modifier.animatedGlassRim(
+              color = glass.glowPrimary,
+              shape = tileShape,
+              active = true,
+            )
+          } else {
+            Modifier.glassRim(
+              color = glass.borderLight,
+              shape = tileShape,
+              alpha = 0.40f,
+            )
+          },
         )
         .liquidBounceFeedback(),
     contentAlignment = Alignment.Center,

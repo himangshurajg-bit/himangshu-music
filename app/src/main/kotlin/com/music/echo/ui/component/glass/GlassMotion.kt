@@ -3,11 +3,11 @@ package echo.music.iad1tya.ui.component.glass
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
@@ -22,12 +22,12 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -44,11 +44,11 @@ import kotlinx.coroutines.delay
  *
  * 1. **Springs, not linear tweens.** A bounce is a spring overshoot; a tween cannot produce one.
  *    Only the reduced-motion path uses a short fade instead.
- * 2. **Only alpha, scale, translation and glow intensity.** All of it runs through
- *    `graphicsLayer`, so nothing here re-runs measure or layout. Nothing animates a size, and
- *    nothing animates inside a scrolling list in a way that would relayout it.
- * 3. **Nothing loops.** There is no infinite animation anywhere in the glass system: glow settles at
- *    a level, it does not breathe or pulse, so it cannot strobe while audio is playing.
+ * 2. **No layout motion.** Press and settle changes run through `graphicsLayer`; the one active
+ *    tile's edge trail is a draw-phase stroke. Nothing animates a size or re-runs measure/layout.
+ * 3. **Continuous motion is opt-in and singular.** Ordinary glass settles and stops; only one
+ *    meaningful active tile may run the slow edge-light trail, never every item in a scrolling
+ *    grid.
  * 4. **Reduce motion wins.** [rememberGlassMotion] folds the app's own animations switch together
  *    with the system animator duration scale. When motion is reduced every spec becomes `snap()`,
  *    the press scale becomes 1, and entrances become a 90ms cross-fade with no rise and no stagger.

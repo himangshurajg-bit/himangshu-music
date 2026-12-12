@@ -1470,12 +1470,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/update",
     ),
     SearchableSetting(
-      stringResource(R.string.discord_integration),
-      stringResource(R.string.discord_integration_desc),
-      "Account",
-      "settings/account",
-    ),
-    SearchableSetting(
       stringResource(R.string.lastfm_integration),
       stringResource(R.string.lastfm_integration_desc),
       "Account",
@@ -1957,12 +1951,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "Search for lyrics in parallel and choose the provider that responds first, ignoring priority",
       "Content",
       "settings/content",
-    ),
-    SearchableSetting(
-      stringResource(R.string.discord),
-      stringResource(R.string.discord_integration_desc),
-      "Account",
-      "settings/account",
     ),
     SearchableSetting("Add another account", null, "Account", "settings/account"),
     SearchableSetting("Edit Discord Profile", null, "Discord", "settings/discord"),
