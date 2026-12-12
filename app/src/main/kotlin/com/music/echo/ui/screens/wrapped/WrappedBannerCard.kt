@@ -21,6 +21,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import echo.music.iad1tya.R
+import echo.music.iad1tya.ui.component.softGlassBorderColor
+import echo.music.iad1tya.ui.component.softGlassContainerColor
+import echo.music.iad1tya.ui.component.softGlassSheenBrush
 
 /**
  * Clean, minimal, Pixel UI / Material You inspired banner card for Echo Wrapped. Adapts to Monet
