@@ -126,10 +126,11 @@ fun collectInstalledSplitHashes(context: Context): InstalledSplitHashes {
   val appInfo =
     runCatching { context.packageManager.getApplicationInfo(context.packageName, 0) }.getOrNull()
       ?: return InstalledSplitHashes(null, emptyMap())
-  val versionCode =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) appInfo.longVersionCode
-    else appInfo.versionCode.toLong()
-  val stamp = "$versionCode:${appInfo.lastUpdateTime}"
+  val packageInfo =
+    runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+      ?: return InstalledSplitHashes(null, emptyMap())
+  val versionCode = versionCodeOf(packageInfo)
+  val stamp = "$versionCode:${packageInfo.lastUpdateTime}"
   val prefs = context.getSharedPreferences(HASH_CACHE_PREFS, Context.MODE_PRIVATE)
   readCachedHashes(prefs.getString(HASH_CACHE_KEY, null), stamp)?.let { return it }
 
@@ -381,9 +382,9 @@ class UpdateSplitInstallReceiver : BroadcastReceiver() {
   @Suppress("DEPRECATION")
   private fun pendingUserActionIntent(intent: Intent): Intent? =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      intent.getParcelableExtra(PackageInstaller.EXTRA_INTENT, Intent::class.java)
+      intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
     } else {
-      intent.getParcelableExtra(PackageInstaller.EXTRA_INTENT)
+      intent.getParcelableExtra(Intent.EXTRA_INTENT)
     }
 
   private fun describeStatus(status: Int, systemMessage: String): String =
