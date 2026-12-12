@@ -1,6 +1,12 @@
 package echo.music.iad1tya.ui.component.glass
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -106,6 +112,73 @@ fun Modifier.glassRim(
     onDrawWithContent {
       drawContent()
       drawPath(path = path, color = paint, style = stroke)
+    }
+  }
+}
+
+/**
+ * The pane's edge light: a light travelling along the surface's rim, brightest where it currently is
+ * and dying away around the rest of the outline.
+ *
+ * This is the "glow from the sides" of a glass tile. It is drawn as a stroke on the shape outline
+ * with a moving gradient, so the light lives on the edge of the pane rather than behind its content,
+ * which is also why it can never sit under text. [level] is read in the draw phase, so a press or a
+ * selection can raise it without recomposing; [periodMillis] is the time one trip along the rim
+ * takes. Under reduced motion the light parks on the leading edge instead of travelling.
+ */
+@Composable
+fun Modifier.edgeLight(
+  color: Color,
+  shape: Shape,
+  alpha: Float = 0.45f,
+  width: Dp = 1.4.dp,
+  periodMillis: Int = 18_000,
+  level: () -> Float = { 1f },
+): Modifier {
+  if (alpha <= 0f) return this
+  val motion = rememberGlassMotion()
+  val strokePx = with(LocalDensity.current) { width.toPx() }
+  val drift = rememberInfiniteTransition(label = "glassEdgeLight")
+  val travelled =
+    drift.animateFloat(
+      initialValue = 0f,
+      targetValue = 1f,
+      animationSpec =
+        infiniteRepeatable(
+          animation = tween(durationMillis = periodMillis, easing = LinearEasing),
+          repeatMode = RepeatMode.Reverse,
+        ),
+      label = "edgeLightTravel",
+    )
+  return drawWithCache {
+    val inset = strokePx / 2f
+    val outlineSize =
+      Size((size.width - strokePx).coerceAtLeast(0f), (size.height - strokePx).coerceAtLeast(0f))
+    val path = Path()
+    when (val outline = shape.createOutline(outlineSize, layoutDirection, this)) {
+      is Outline.Rectangle -> path.addRect(outline.rect)
+      is Outline.Rounded -> path.addRoundRect(outline.roundRect)
+      is Outline.Generic -> path.addPath(outline.path)
+    }
+    path.translate(Offset(inset, inset))
+    val stroke = Stroke(width = strokePx)
+    onDrawBehind {
+      val strength = level().coerceIn(0f, 1f)
+      if (strength <= 0.01f) return@onDrawBehind
+      // Parked on the leading edge when motion is reduced, travelling otherwise.
+      val travel = if (motion.enabled) travelled.value else 0.5f
+      val hot = 0.10f + 0.80f * travel
+      val brush =
+        Brush.linearGradient(
+          0f to Color.Transparent,
+          (hot - 0.24f).coerceIn(0f, 1f) to color.copy(alpha = alpha * 0.28f * strength),
+          hot to color.copy(alpha = alpha * strength),
+          (hot + 0.24f).coerceIn(0f, 1f) to color.copy(alpha = alpha * 0.28f * strength),
+          1f to Color.Transparent,
+          start = Offset.Zero,
+          end = Offset(size.width, size.height),
+        )
+      drawPath(path = path, brush = brush, style = stroke)
     }
   }
 }

@@ -51,8 +51,9 @@ import kotlinx.coroutines.delay
  * 2. **Only alpha, scale, translation and glow intensity.** All of it runs through
  *    `graphicsLayer`, so nothing here re-runs measure or layout. Nothing animates a size, and
  *    nothing animates inside a scrolling list in a way that would relayout it.
- * 3. **Nothing loops.** There is no infinite animation anywhere in the glass system: glow settles at
- *    a level, it does not breathe or pulse, so it cannot strobe while audio is playing.
+ * 3. **Nothing strobes.** Glow settles at a level rather than pulsing. The only looping motion is
+ *    the liquid glide and the edge light, and both run on 18-26 second periods and are read in the
+ *    draw phase, so they read as a slow drift and can never flicker while audio is playing.
  * 4. **Reduce motion wins.** [rememberGlassMotion] folds the app's own animations switch together
  *    with the system animator duration scale. When motion is reduced every spec becomes `snap()`,
  *    the press scale becomes 1, and entrances become a 90ms cross-fade with no rise and no stagger.
@@ -299,7 +300,14 @@ fun Modifier.liquidSheen(
     val band = size.width * bandFraction
     val brush =
       Brush.linearGradient(
-        colors = listOf(Color.Transparent, color.copy(alpha = alpha), Color.Transparent),
+        colors =
+          listOf(
+            Color.Transparent,
+            color.copy(alpha = alpha * 0.35f),
+            color.copy(alpha = alpha),
+            color.copy(alpha = alpha * 0.35f),
+            Color.Transparent,
+          ),
         start = Offset(-band, 0f),
         end = Offset(0f, size.height),
       )
@@ -375,6 +383,54 @@ fun Modifier.glassSelectionSheen(
     }
   }
   return liquidSheen(color = color, progress = { sweep.value }, alpha = alpha, shape = shape)
+}
+
+/**
+ * The resting liquid of a surface: one wide, soft gradient that glides across it slowly and keeps
+ * going, so a tile reads as a liquid pane rather than a flat tint.
+ *
+ * Unlike [glassPressSheen] this is always on, so it is built to be cheap: one cached brush, one
+ * draw-phase read of the drift phase, and a translate on the canvas - no recomposition, no layout,
+ * no allocation per frame. It follows the surface because it is clipped to [shape]. Under reduced
+ * motion it parks the highlight instead of moving it.
+ */
+@Composable
+fun Modifier.liquidGlide(
+  color: Color,
+  shape: Shape? = null,
+  alpha: Float = 0.10f,
+  periodMillis: Int = 26_000,
+): Modifier {
+  val motion = rememberGlassMotion()
+  if (!motion.enabled) {
+    return liquidSheen(
+      color = color,
+      progress = { 0.45f },
+      alpha = alpha * 0.8f,
+      bandFraction = 1.15f,
+      shape = shape,
+    )
+  }
+  val drift = rememberInfiniteTransition(label = "glassGlide")
+  val phase =
+    drift.animateFloat(
+      initialValue = 0f,
+      targetValue = 1f,
+      animationSpec =
+        infiniteRepeatable(
+          animation = tween(durationMillis = periodMillis, easing = LinearEasing),
+          repeatMode = RepeatMode.Restart,
+        ),
+      label = "glidePhase",
+    )
+  // State object read in the draw phase, never a delegated value: the glide must not recompose.
+  return liquidSheen(
+    color = color,
+    progress = { phase.value },
+    alpha = alpha,
+    bandFraction = 1.15f,
+    shape = shape,
+  )
 }
 
 /**
