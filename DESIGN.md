@@ -22,11 +22,60 @@ Use the correct semantic color roles as defined by our theme:
 
 ---
 
-## 2. Liquid Glass System (Glassmorphism)
+## 2. Glass + Glow System
 
-RajTune keeps Echo Music’s original Liquid Glass implementation and placements only: the floating navigation bar, mini-player, and full-screen player. Use the existing `Modifier.liquidGlass()` and component settings; do not add glass treatments to other screens or controls, and do not add an album-art ambient-glow layer. The global switch defaults off, and unsupported Android versions use the existing non-glass fallback.
+Glass is a design system, not per-screen decoration. Two renderers, one set of tokens, one glow budget.
 
-The renderer and tuning controls live in `ui/component/GlassEffect.kt` and `ui/screens/settings/GlassEffectSettings.kt`. Keep those original controls and their per-component switches aligned with the three supported surfaces; avoid extra effects or new placements.
+### 2.1 `glassSurface` - the default
+
+`Modifier.glassSurface(level, shape, carriesText, glowColor, tint)` in
+`ui/component/glass/GlassSurface.kt` paints a soft glass surface: a translucent fill lit at the top, a
+hairline border that fades away from the light, a specular wash that doubles as the inner highlight,
+and a soft outer shadow. It is fill-only - no RenderEffect, no offscreen layer - so it is safe on
+every tile in a grid or a pager. Tokens live in `ui/theme/GlassTokens.kt` and are provided by
+`echomusicTheme`, so a screen never passes raw colours.
+
+Tiers (`GlassLevel`): `Tile` (small, no text), `Card` (text), `Pill` (chips, controls), `Frosted`
+(denser fill meant to sit over artwork). `carriesText = true` raises the fill to the text-safe floor
+(`textSafeAlpha`, 0.74 dark / 0.80 light), so the surface - not the backdrop - decides text contrast.
+`tint` forces a fill for a surface over artwork, which must stay dark glass on a light theme too.
+
+`GlassCard` adds press and focus light instead of a ripple; `GlassPill` is the chip/small-control
+variant. Prefer them over hand-rolled backgrounds.
+
+### 2.2 Text on glass
+
+Never put `onSurface` on a glass surface. Use `rajGlass().content` / `contentMuted`, which are checked
+against the composited fill with `readableOn`. Below the text-safe floor a bright album cover wins the
+contrast fight and the label fails AA.
+
+### 2.3 Glow budget
+
+Glow is additive light: it can only raise luminance, never lower it. The budget is fixed:
+
+* **One screen-wide ambient glow** (`GlassAmbientGlow`), drawn once behind the feed, never animated.
+* **One accent glow on the active or featured element** (`accentGlow`), e.g. the hero card, the playing
+  tile, the player artwork. Never one per tile: a dozen glows read as a muddy wash, not a dozen lights.
+* **Never under text.** Accent glow spills outside the surface bounds on purpose. Glow behind a label
+  lowers its contrast.
+* Press and focus light comes from `pressGlow` on glass controls, biased to the bottom edge of a card
+  so the label above it keeps its contrast.
+
+### 2.4 Blur
+
+Blur is the expensive part and is capped deliberately. `liquidGlass()` (backdrop sampling, API 31+)
+stays where it was: floating navigation bar, mini player, full-screen player, behind its existing
+global switch. `glassFrost()` (blur of an element's own content) is the seam for a frosted hero or
+player layer; it is a no-op below API 31 and on low-RAM devices (`glassBlurAvailable`). Home tiles do
+not blur: a scrolling grid of blurred surfaces re-records and re-blurs every tile as it moves, the
+worst case on a mid-range phone. Fill-only glass is the fallback and it is the same design, just not
+frosted.
+
+### 2.5 Legacy renderer
+
+`Modifier.liquidGlass()` and its tuning controls in `ui/component/GlassEffect.kt` and
+`ui/screens/settings/GlassEffectSettings.kt` are unchanged and keep their per-component switches. Do
+not add new placements to them; new surfaces use `glassSurface`.
 
 ## 3. Components in Detail
 
