@@ -470,6 +470,5 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
       val message = e.message ?: context.getString(R.string.download_failed)
       DownloadNotificationManager.showDownloadFailed(version, message)
       return splitFailure(message, version)
-    }
-  }
+      }
 }
