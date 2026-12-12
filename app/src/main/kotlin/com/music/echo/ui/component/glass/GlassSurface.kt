@@ -1,6 +1,7 @@
 package echo.music.iad1tya.ui.component.glass
 
 import android.app.ActivityManager
+import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,8 +69,13 @@ enum class GlassLevel {
 }
 
 /** True when this device can afford a real blur pass at all. */
-fun glassBlurAvailable(context: android.content.Context): Boolean =
-  Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !ActivityManager.isLowRamDevice(context)
+fun glassBlurAvailable(context: Context): Boolean {
+  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+  // Instance method, not the static helper: the static ActivityManager.isLowRamDevice(Context)
+  // does not resolve on every SDK stub set.
+  val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+  return activityManager?.isLowRamDevice != true
+}
 
 /**
  * Blurs this element's own content so a glass fill laid over it reads as frosted.
@@ -96,7 +102,7 @@ fun Modifier.glassSurface(
   shape: Shape = RoundedCornerShape(rajGlass().tileCorner),
   carriesText: Boolean = false,
   glowColor: Color? = null,
-  glowAlpha: Float = 0.20f,
+  glowAlpha: Float = 0.28f,
   elevation: Dp = 8.dp,
   tint: Color? = null,
   tintAlpha: Float? = null,
@@ -119,7 +125,7 @@ fun Modifier.glassSurface(
 
   var surface = this
   if (glowColor != null && glowAlpha > 0f) {
-    surface = surface.accentGlow(color = glowColor, alpha = glowAlpha, spread = 44.dp)
+    surface = surface.accentGlow(color = glowColor, alpha = glowAlpha, spread = 52.dp)
   }
   return surface
     .shadow(
