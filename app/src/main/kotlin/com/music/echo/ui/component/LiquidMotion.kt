@@ -9,13 +9,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -39,6 +38,7 @@ fun Modifier.liquidBounceFeedback(enabled: Boolean = true): Modifier {
 
   val press = remember { Animatable(0f) }
   val tilt = remember { Animatable(0f) }
+  val animationScope = rememberCoroutineScope()
 
   return this.graphicsLayer {
       val amount = press.value
@@ -46,14 +46,14 @@ fun Modifier.liquidBounceFeedback(enabled: Boolean = true): Modifier {
       scaleY = 1f - amount * 0.04f
       rotationZ = tilt.value
     }
-    .pointerInput(press, tilt) {
+    .pointerInput(press, tilt, animationScope) {
       awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         val width = size.width.coerceAtLeast(1).toFloat()
         val tiltTarget = (((down.position.x / width) - 0.5f) * -1.2f).coerceIn(-0.6f, 0.6f)
 
-        coroutineScope {
-          val pressIn = launch {
+        val pressIn =
+          animationScope.launch {
             press.animateTo(
               targetValue = 1f,
               animationSpec =
@@ -63,7 +63,8 @@ fun Modifier.liquidBounceFeedback(enabled: Boolean = true): Modifier {
                 ),
             )
           }
-          val tiltIn = launch {
+        val tiltIn =
+          animationScope.launch {
             tilt.animateTo(
               targetValue = tiltTarget,
               animationSpec =
@@ -74,32 +75,29 @@ fun Modifier.liquidBounceFeedback(enabled: Boolean = true): Modifier {
             )
           }
 
-          waitForUpOrCancellation(pass = PointerEventPass.Initial)
-          pressIn.cancelAndJoin()
-          tiltIn.cancelAndJoin()
+        waitForUpOrCancellation(pass = PointerEventPass.Initial)
+        pressIn.cancel()
+        tiltIn.cancel()
 
-          val pressOut = launch {
-            press.animateTo(
-              targetValue = 0f,
-              animationSpec =
-                spring(
-                  stiffness = Spring.StiffnessMedium,
-                  dampingRatio = Spring.DampingRatioLowBouncy,
-                ),
-            )
-          }
-          val tiltOut = launch {
-            tilt.animateTo(
-              targetValue = 0f,
-              animationSpec =
-                spring(
-                  stiffness = Spring.StiffnessMedium,
-                  dampingRatio = Spring.DampingRatioLowBouncy,
-                ),
-            )
-          }
-          pressOut.join()
-          tiltOut.join()
+        animationScope.launch {
+          press.animateTo(
+            targetValue = 0f,
+            animationSpec =
+              spring(
+                stiffness = Spring.StiffnessMedium,
+                dampingRatio = Spring.DampingRatioLowBouncy,
+              ),
+          )
+        }
+        animationScope.launch {
+          tilt.animateTo(
+            targetValue = 0f,
+            animationSpec =
+              spring(
+                stiffness = Spring.StiffnessMedium,
+                dampingRatio = Spring.DampingRatioLowBouncy,
+              ),
+          )
         }
       }
     }
