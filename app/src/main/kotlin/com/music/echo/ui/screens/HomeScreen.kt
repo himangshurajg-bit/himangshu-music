@@ -1,5 +1,9 @@
 package echo.music.iad1tya.ui.screens
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -60,6 +64,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -587,6 +592,51 @@ fun DailyDiscoverCard(
       }
     }
   }
+}
+
+/** Tracks connectivity while the Home empty state is visible, so its message updates live. */
+@Composable
+private fun rememberHomeOffline(): Boolean {
+  val context = LocalContext.current
+  val connectivityManager =
+    remember(context) {
+      context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    }
+  var isOffline by remember(connectivityManager) { mutableStateOf(true) }
+
+  DisposableEffect(connectivityManager) {
+    val manager = connectivityManager
+    if (manager == null) {
+      isOffline = true
+      onDispose {}
+    } else {
+      fun refreshConnectivity() {
+        val capabilities =
+          manager.activeNetwork?.let { network -> manager.getNetworkCapabilities(network) }
+        isOffline =
+          capabilities == null ||
+            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+      }
+
+      val callback =
+        object : ConnectivityManager.NetworkCallback() {
+          override fun onAvailable(network: Network) = refreshConnectivity()
+
+          override fun onLost(network: Network) = refreshConnectivity()
+
+          override fun onCapabilitiesChanged(
+            network: Network,
+            networkCapabilities: NetworkCapabilities,
+          ) = refreshConnectivity()
+        }
+
+      runCatching { manager.registerDefaultNetworkCallback(callback) }
+      refreshConnectivity()
+      onDispose { runCatching { manager.unregisterNetworkCallback(callback) } }
+    }
+  }
+
+  return isOffline
 }
 
 @OptIn(
@@ -2134,13 +2184,21 @@ fun HomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
               ) {
+                val isOffline = rememberHomeOffline()
                 Text(
-                  text = stringResource(R.string.home_empty_title),
+                  text =
+                    stringResource(
+                      if (isOffline) R.string.home_offline_title else R.string.home_empty_title
+                    ),
                   style = MaterialTheme.typography.titleMedium,
                   color = rajGlass().content,
                 )
                 Text(
-                  text = stringResource(R.string.home_empty_message),
+                  text =
+                    stringResource(
+                      if (isOffline) R.string.home_offline_message
+                      else R.string.home_empty_message
+                    ),
                   style = MaterialTheme.typography.bodyMedium,
                   color = rajGlass().contentMuted,
                 )

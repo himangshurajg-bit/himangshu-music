@@ -254,6 +254,12 @@ fun AboutScreen(
                     "upi://pay?pa=himangshurajg%40okicici&pn=Himangshu%20Raj%20Gogoi&tn=Support%20RajTune"
                   )
                 }
+              ),
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.buymeacoffee),
+                title = { Text("Buy Me a Coffee") },
+                description = { Text("buymeacoffee.com/Himangshuraj") },
+                onClick = { uriHandler.openUri("https://www.buymeacoffee.com/Himangshuraj") }
               )
             )
         )

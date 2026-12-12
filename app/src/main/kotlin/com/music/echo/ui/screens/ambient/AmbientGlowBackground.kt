@@ -33,6 +33,7 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
+import echo.music.iad1tya.LocalAnimationsDisabled
 import echo.music.iad1tya.models.MediaMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,6 +44,7 @@ fun AmbientGlowBackground(
   modifier: Modifier = Modifier,
   intensity: Float = 1f,
   animate: Boolean = true,
+  paletteColorCount: Int = 6,
 ) {
   val glowIntensity = intensity.coerceIn(0f, 1f)
   val context = LocalContext.current
@@ -52,10 +54,12 @@ fun AmbientGlowBackground(
       Settings.Global.ANIMATOR_DURATION_SCALE,
       1f,
     ) == 0f
-  val shouldAnimate = animate && !animationsDisabled
+  val shouldAnimate = animate && !animationsDisabled && !LocalAnimationsDisabled.current
   var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
 
-  LaunchedEffect(mediaMetadata?.id) {
+  LaunchedEffect(mediaMetadata?.id, paletteColorCount) {
+    // Do not leave the previous track's palette glowing when the new track has no artwork.
+    gradientColors = emptyList()
     val currentMetadata = mediaMetadata ?: return@LaunchedEffect
     val url = currentMetadata.thumbnailUrl ?: return@LaunchedEffect
 
@@ -71,16 +75,54 @@ fun AmbientGlowBackground(
           val palette =
             Palette.from(bitmap).maximumColorCount(8).resizeBitmapArea(100 * 100).generate()
 
+          val requestedColorCount = paletteColorCount.coerceIn(3, 6)
           val extractedColors =
-            listOfNotNull(
-                palette.getVibrantColor(fallbackColor).let { Color(it) },
-                palette.getLightVibrantColor(fallbackColor).let { Color(it) },
-                palette.getDarkVibrantColor(fallbackColor).let { Color(it) },
-                palette.getMutedColor(fallbackColor).let { Color(it) },
-                palette.getLightMutedColor(fallbackColor).let { Color(it) },
-                palette.getDarkMutedColor(fallbackColor).let { Color(it) }
-              )
-              .distinct()
+            if (requestedColorCount == 3) {
+              val artworkColors =
+                listOfNotNull(
+                    palette.vibrantSwatch?.rgb?.let { Color(it) },
+                    palette.mutedSwatch?.rgb?.let { Color(it) },
+                    palette.dominantSwatch?.rgb?.let { Color(it) },
+                    palette.lightVibrantSwatch?.rgb?.let { Color(it) },
+                    palette.darkVibrantSwatch?.rgb?.let { Color(it) },
+                  )
+                  .distinct()
+                  .take(3)
+                  .toMutableList()
+              // Album art can be very flat. Derive matching colors if its palette has fewer than
+              // three distinct swatches so the Settings glow remains a three-color wash.
+              val seed = artworkColors.firstOrNull() ?: Color(fallbackColor)
+              listOf(
+                  androidx.compose.ui.graphics.lerp(seed, Color.White, 0.24f),
+                  androidx.compose.ui.graphics.lerp(seed, Color.Black, 0.24f),
+                )
+                .forEach { if (it !in artworkColors) artworkColors.add(it) }
+              if (artworkColors.size < 3) {
+                val hsv = FloatArray(3)
+                android.graphics.Color.colorToHSV(seed.toArgb(), hsv)
+                val baseHue = hsv[0]
+                // Monochrome covers still get distinct soft accents derived from the cover color.
+                for (offset in listOf(120f, 240f)) {
+                  hsv[0] = (baseHue + offset) % 360f
+                  if (hsv[1] < 0.18f) hsv[1] = 0.36f
+                  hsv[2] = hsv[2].coerceIn(0.38f, 0.88f)
+                  val derived = Color(android.graphics.Color.HSVToColor(hsv))
+                  if (derived !in artworkColors) artworkColors.add(derived)
+                }
+              }
+              artworkColors.take(3)
+            } else {
+              listOfNotNull(
+                  palette.getVibrantColor(fallbackColor).let { Color(it) },
+                  palette.getLightVibrantColor(fallbackColor).let { Color(it) },
+                  palette.getDarkVibrantColor(fallbackColor).let { Color(it) },
+                  palette.getMutedColor(fallbackColor).let { Color(it) },
+                  palette.getLightMutedColor(fallbackColor).let { Color(it) },
+                  palette.getDarkMutedColor(fallbackColor).let { Color(it) },
+                )
+                .distinct()
+                .take(requestedColorCount)
+            }
 
           withContext(Dispatchers.Main) { gradientColors = extractedColors }
         }
@@ -95,7 +137,7 @@ fun AmbientGlowBackground(
       else EnterTransition.None togetherWith ExitTransition.None
     },
     label = "GlowAnimatedContent",
-    modifier = modifier
+    modifier = modifier,
   ) { colors ->
     if (colors.isNotEmpty()) {
       val progress =
@@ -108,9 +150,9 @@ fun AmbientGlowBackground(
               animationSpec =
                 infiniteRepeatable(
                   animation = tween(24000, easing = LinearEasing),
-                  repeatMode = RepeatMode.Restart
+                  repeatMode = RepeatMode.Restart,
                 ),
-              label = "glowProgress"
+              label = "glowProgress",
             )
           animatedProgress
         } else {
@@ -126,7 +168,7 @@ fun AmbientGlowBackground(
         return androidx.compose.ui.graphics.lerp(
           colors.getOrElse(a) { Color.DarkGray },
           colors.getOrElse(b) { Color.DarkGray },
-          frac
+          frac,
         )
       }
 
@@ -166,6 +208,15 @@ fun AmbientGlowBackground(
       val o6y = oscillate(0.5f, 0.7f, 0.62f, 1.0f)
       val r6 = oscillate(0.8f, 1.8f, 0.69f, 1.0f)
 
+      // True three-colour mode (Settings): draw only those three colours, as three larger washes,
+      // instead of six blobs repeating rotated copies of the same colours. That keeps one clear
+      // glow per artwork colour and roughly halves this layer's fill cost. Six-colour modes
+      // (full-screen ambient) keep the existing wash unchanged.
+      // Keep three-colour Settings behavior tied to the requested mode, not palette uniqueness:
+      // a six-colour screen can legitimately extract only three distinct swatches.
+      val threeColorMode = paletteColorCount.coerceIn(3, 6) == 3
+      val blobRadiusBoost = if (threeColorMode) 1.3f else 1f
+
       Box(
         modifier =
           Modifier.fillMaxSize().drawWithCache {
@@ -182,7 +233,7 @@ fun AmbientGlowBackground(
                     Color.Transparent,
                   ),
                 center = Offset(width * o1x, height * o1y),
-                radius = width * r1
+                radius = width * r1 * blobRadiusBoost,
               )
             val brush2 =
               Brush.radialGradient(
@@ -193,7 +244,7 @@ fun AmbientGlowBackground(
                     Color.Transparent,
                   ),
                 center = Offset(width * o2x, height * o2y),
-                radius = width * r2
+                radius = width * r2 * blobRadiusBoost,
               )
             val brush3 =
               Brush.radialGradient(
@@ -204,7 +255,7 @@ fun AmbientGlowBackground(
                     Color.Transparent,
                   ),
                 center = Offset(width * o3x, height * o3y),
-                radius = width * r3
+                radius = width * r3 * blobRadiusBoost,
               )
             val brush4 =
               Brush.radialGradient(
@@ -215,7 +266,7 @@ fun AmbientGlowBackground(
                     Color.Transparent,
                   ),
                 center = Offset(width * o4x, height * o4y),
-                radius = width * r4
+                radius = width * r4 * blobRadiusBoost,
               )
             val brush5 =
               Brush.radialGradient(
@@ -226,7 +277,7 @@ fun AmbientGlowBackground(
                     Color.Transparent,
                   ),
                 center = Offset(width * o5x, height * o5y),
-                radius = width * r5
+                radius = width * r5 * blobRadiusBoost,
               )
             val brush6 =
               Brush.radialGradient(
@@ -237,7 +288,7 @@ fun AmbientGlowBackground(
                     Color.Transparent,
                   ),
                 center = Offset(width * o6x, height * o6y),
-                radius = width * r6
+                radius = width * r6 * blobRadiusBoost,
               )
 
             onDrawBehind {
@@ -245,11 +296,13 @@ fun AmbientGlowBackground(
               drawRect(brush = brush1)
               drawRect(brush = brush2)
               drawRect(brush = brush3)
-              drawRect(brush = brush4)
-              drawRect(brush = brush5)
-              drawRect(brush = brush6)
+              if (!threeColorMode) {
+                drawRect(brush = brush4)
+                drawRect(brush = brush5)
+                drawRect(brush = brush6)
+              }
             }
-          }
+          },
       )
     } else {
       // Fallback backgound

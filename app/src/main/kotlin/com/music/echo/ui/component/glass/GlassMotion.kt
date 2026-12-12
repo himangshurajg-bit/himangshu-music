@@ -48,12 +48,11 @@ import kotlinx.coroutines.delay
  *
  * 1. **Springs, not linear tweens.** A bounce is a spring overshoot; a tween cannot produce one.
  *    Only the reduced-motion path uses a short fade instead.
- * 2. **Only alpha, scale, translation and glow intensity.** All of it runs through
- *    `graphicsLayer`, so nothing here re-runs measure or layout. Nothing animates a size, and
- *    nothing animates inside a scrolling list in a way that would relayout it.
- * 3. **Nothing strobes.** Glow settles at a level rather than pulsing. The only looping motion is
- *    the liquid glide and the edge light, and both run on 18-26 second periods and are read in the
- *    draw phase, so they read as a slow drift and can never flicker while audio is playing.
+ * 2. **No layout motion.** Press/settle uses `graphicsLayer`; glides and edge lights stay in the
+ *    draw phase. Nothing animates a size or re-runs measure/layout.
+ * 3. **No strobes; continuous light stays slow.** Liquid glides and edge lights use long draw-phase
+ *    cycles; the separate active-tile trail is limited to one meaningful selection. Reduced motion
+ *    parks these effects rather than looping them.
  * 4. **Reduce motion wins.** [rememberGlassMotion] folds the app's own animations switch together
  *    with the system animator duration scale. When motion is reduced every spec becomes `snap()`,
  *    the press scale becomes 1, and entrances become a 90ms cross-fade with no rise and no stagger.

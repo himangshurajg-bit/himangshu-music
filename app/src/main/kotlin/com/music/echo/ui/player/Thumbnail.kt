@@ -93,6 +93,7 @@ import echo.music.iad1tya.extensions.metadata
 import echo.music.iad1tya.listentogether.RoomRole
 import echo.music.iad1tya.spotify.Spotify
 import echo.music.iad1tya.ui.component.glass.accentGlow
+import echo.music.iad1tya.ui.component.glass.animatedGlassRim
 import echo.music.iad1tya.ui.component.glass.liquidMorphIn
 import echo.music.iad1tya.ui.component.glass.rememberBloomLevel
 import echo.music.iad1tya.ui.utils.resize
@@ -658,6 +659,20 @@ private fun ThumbnailItem(
               MaterialShapes.Clover8Leaf.toShape()
             } else {
               RoundedCornerShape(dimensions.cornerRadius)
+            },
+          )
+          // The same slow edge-light trail as the active Home tile, singular to the current
+          // song's picture, settling to a static rim when reduced motion is on. The rotating
+          // clover shape is excluded: a rim there would fight the artwork's own spin.
+          .then(
+            if (isCurrentItem && !rotatingThumbnail) {
+              Modifier.animatedGlassRim(
+                color = MaterialTheme.colorScheme.primary,
+                shape = RoundedCornerShape(dimensions.cornerRadius),
+                active = true,
+              )
+            } else {
+              Modifier
             },
           )
           .graphicsLayer { rotationZ = -rotation },
