@@ -3,11 +3,11 @@ package echo.music.iad1tya.ui.component.glass
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
@@ -22,14 +22,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -48,11 +48,11 @@ import kotlinx.coroutines.delay
  *
  * 1. **Springs, not linear tweens.** A bounce is a spring overshoot; a tween cannot produce one.
  *    Only the reduced-motion path uses a short fade instead.
- * 2. **No layout motion.** Press and settle changes run through `graphicsLayer`; the one active
- *    tile's edge trail is a draw-phase stroke. Nothing animates a size or re-runs measure/layout.
- * 3. **Continuous motion is opt-in and singular.** Ordinary glass settles and stops; only one
- *    meaningful active tile may run the slow edge-light trail, never every item in a scrolling
- *    grid.
+ * 2. **No layout motion.** Press/settle uses `graphicsLayer`; glides and edge lights stay in the
+ *    draw phase. Nothing animates a size or re-runs measure/layout.
+ * 3. **No strobes; continuous light stays slow.** Liquid glides and edge lights use long draw-phase
+ *    cycles; the separate active-tile trail is limited to one meaningful selection. Reduced motion
+ *    parks these effects rather than looping them.
  * 4. **Reduce motion wins.** [rememberGlassMotion] folds the app's own animations switch together
  *    with the system animator duration scale. When motion is reduced every spec becomes `snap()`,
  *    the press scale becomes 1, and entrances become a 90ms cross-fade with no rise and no stagger.
@@ -299,7 +299,14 @@ fun Modifier.liquidSheen(
     val band = size.width * bandFraction
     val brush =
       Brush.linearGradient(
-        colors = listOf(Color.Transparent, color.copy(alpha = alpha), Color.Transparent),
+        colors =
+          listOf(
+            Color.Transparent,
+            color.copy(alpha = alpha * 0.35f),
+            color.copy(alpha = alpha),
+            color.copy(alpha = alpha * 0.35f),
+            Color.Transparent,
+          ),
         start = Offset(-band, 0f),
         end = Offset(0f, size.height),
       )
@@ -375,6 +382,54 @@ fun Modifier.glassSelectionSheen(
     }
   }
   return liquidSheen(color = color, progress = { sweep.value }, alpha = alpha, shape = shape)
+}
+
+/**
+ * The resting liquid of a surface: one wide, soft gradient that glides across it slowly and keeps
+ * going, so a tile reads as a liquid pane rather than a flat tint.
+ *
+ * Unlike [glassPressSheen] this is always on, so it is built to be cheap: one cached brush, one
+ * draw-phase read of the drift phase, and a translate on the canvas - no recomposition, no layout,
+ * no allocation per frame. It follows the surface because it is clipped to [shape]. Under reduced
+ * motion it parks the highlight instead of moving it.
+ */
+@Composable
+fun Modifier.liquidGlide(
+  color: Color,
+  shape: Shape? = null,
+  alpha: Float = 0.10f,
+  periodMillis: Int = 26_000,
+): Modifier {
+  val motion = rememberGlassMotion()
+  if (!motion.enabled) {
+    return liquidSheen(
+      color = color,
+      progress = { 0.45f },
+      alpha = alpha * 0.8f,
+      bandFraction = 1.15f,
+      shape = shape,
+    )
+  }
+  val drift = rememberInfiniteTransition(label = "glassGlide")
+  val phase =
+    drift.animateFloat(
+      initialValue = 0f,
+      targetValue = 1f,
+      animationSpec =
+        infiniteRepeatable(
+          animation = tween(durationMillis = periodMillis, easing = LinearEasing),
+          repeatMode = RepeatMode.Restart,
+        ),
+      label = "glidePhase",
+    )
+  // State object read in the draw phase, never a delegated value: the glide must not recompose.
+  return liquidSheen(
+    color = color,
+    progress = { phase.value },
+    alpha = alpha,
+    bandFraction = 1.15f,
+    shape = shape,
+  )
 }
 
 /**

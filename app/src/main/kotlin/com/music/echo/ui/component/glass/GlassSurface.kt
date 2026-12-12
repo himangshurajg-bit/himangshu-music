@@ -150,12 +150,23 @@ fun Modifier.glassSurface(
           start = Offset.Zero,
           end = Offset(size.width * 0.9f, size.height * 0.95f),
         )
+      // The underside of the pane: the face is lit from above, so the bottom edge of the glass
+      // carries a little less light than the top. It darkens the fill slightly, which can only help
+      // the dark text this surface carries.
+      val underside =
+        Brush.verticalGradient(
+          0.52f to Color.Transparent,
+          1f to tokens.shadow.copy(alpha = tokens.shadow.alpha * 0.55f),
+        )
       onDrawBehind {
         drawRect(brush = fill)
         drawRect(brush = wash)
+        drawRect(brush = underside)
       }
     }
+    .liquidGlide(color = tokens.borderLight, shape = shape, alpha = 0.09f)
     .border(width = 1.dp, brush = borderBrush, shape = shape)
+    .edgeLight(color = tokens.borderLight, shape = shape, alpha = 0.40f)
 }
 
 /** A [glassSurface] box: glass fill, rim, optional accent glow, content on top. */
