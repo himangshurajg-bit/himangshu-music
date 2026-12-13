@@ -200,6 +200,8 @@ import echo.music.iad1tya.ui.component.AppFloatingNavBar
 import echo.music.iad1tya.ui.component.GlassIconAction
 import echo.music.iad1tya.ui.component.glass.GlassLevel
 import echo.music.iad1tya.ui.component.glass.glassSurface
+import echo.music.iad1tya.ui.component.glass.LocalSettingsGlass
+import echo.music.iad1tya.ui.component.glass.SettingsAmbientGlow
 import echo.music.iad1tya.ui.component.glass.liquidSheen
 import echo.music.iad1tya.ui.theme.rajGlass
 import echo.music.iad1tya.ui.component.GlassEffectConfig
@@ -1872,6 +1874,14 @@ class MainActivity : ComponentActivity() {
                 )
               }
               Box(Modifier.weight(1f)) {
+                // The whole settings section shares one live backdrop and one lit-tile setting: every
+                // route under "settings" gets the mixing wash behind it and the stronger rim on its
+                // tiles, and nothing outside settings does.
+                val onSettingsRoute = currentRoute?.startsWith("settings") == true
+                Box(modifier = Modifier.fillMaxSize()) {
+                  if (onSettingsRoute) {
+                    SettingsAmbientGlow(modifier = Modifier.fillMaxSize())
+                  }
                 NavHost(
                   navController = navController,
                   startDestination =
@@ -1952,12 +1962,15 @@ class MainActivity : ComponentActivity() {
                     Modifier.layerBackdrop(appBackdrop)
                       .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                 ) {
-                  navigationBuilder(
-                    navController = navController,
-                    scrollBehavior = topAppBarScrollBehavior,
-                    activity = this@MainActivity,
-                    snackbarHostState = snackbarHostState,
-                  )
+                  CompositionLocalProvider(LocalSettingsGlass provides onSettingsRoute) {
+                    navigationBuilder(
+                      navController = navController,
+                      scrollBehavior = topAppBarScrollBehavior,
+                      activity = this@MainActivity,
+                      snackbarHostState = snackbarHostState,
+                    )
+                  }
+                }
                 }
               }
             }
