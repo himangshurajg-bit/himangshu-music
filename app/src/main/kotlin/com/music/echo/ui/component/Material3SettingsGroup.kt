@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.LocalSettingsGlass
 import echo.music.iad1tya.ui.component.glass.glassSurface
 import echo.music.iad1tya.ui.utils.scrollToOnHighlight
 
@@ -91,6 +92,10 @@ fun Material3SettingsGroup(
                 level = GlassLevel.Card,
                 shape = shape,
                 carriesText = true,
+                // Settings asks for a lit tile: a stronger liquid glide and a rim that reads as a
+                // glowing border. Everywhere else the defaults keep the tile quiet.
+                glideAlpha = if (LocalSettingsGlass.current) 0.20f else 0.09f,
+                rimAlpha = if (LocalSettingsGlass.current) 0.80f else 0.40f,
                 // A highlighted row keeps its tint, carried by the glass rather than a solid fill.
                 tint = if (item.isHighlighted) MaterialTheme.colorScheme.surfaceVariant else null,
                 elevation = 0.dp,
