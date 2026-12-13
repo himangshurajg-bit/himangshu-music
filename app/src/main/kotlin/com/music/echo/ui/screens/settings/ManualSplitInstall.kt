@@ -59,27 +59,27 @@ fun ManualSplitInstallCard() {
       busy = true
       status = "Preparing ${uris.size} file(s)..."
       scope.launch {
-        val result =
+        // One String result, built by explicit branches: an early `return@runCatching` inside an
+        // untyped block makes the whole block Unit and poisons the inferred type.
+        val result: String =
           withContext(Dispatchers.IO) {
-            runCatching {
-                val dir = File(context.cacheDir, "manual_splits").apply { deleteRecursively(); mkdirs() }
-                val files =
-                  uris.mapNotNull { uri -> copyToCache(context, uri, dir) }
-                if (files.isEmpty()) {
-                  return@runCatching "Could not read the selected files."
-                }
-                val verified = verifyApkFiles(context, files)
-                if (!verified) {
-                  return@runCatching
-                    "Those files are not this app's splits, or they are a different version. " +
-                      "Use the base APK and splits from the same release, signed with the same key."
-                }
-                when (val outcome = SplitInstaller.installSplits(context, files, versionLabel(context))) {
-                  SplitInstallOutcome.Started -> "Handed to the system installer."
-                  is SplitInstallOutcome.Failed -> outcome.message
-                }
+            try {
+              val dir = File(context.cacheDir, "manual_splits").apply { deleteRecursively(); mkdirs() }
+              val files = uris.mapNotNull { uri -> copyToCache(context, uri, dir) }
+              when {
+                files.isEmpty() -> "Could not read the selected files."
+                !verifyApkFiles(context, files) ->
+                  "Those files are not this app's splits, or they are a different version. " +
+                    "Use the base APK and splits from the same release, signed with the same key."
+                else ->
+                  when (val outcome = SplitInstaller.installSplits(context, files, versionLabel(context))) {
+                    SplitInstallOutcome.Started -> "Handed to the system installer."
+                    is SplitInstallOutcome.Failed -> outcome.message
+                  }
               }
-              .getOrElse { it.message ?: "Install failed." }
+            } catch (t: Throwable) {
+              t.message ?: "Install failed."
+            }
           }
         status = result
         busy = false
