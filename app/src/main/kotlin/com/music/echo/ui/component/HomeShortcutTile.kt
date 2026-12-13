@@ -1,6 +1,7 @@
 package echo.music.iad1tya.ui.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -16,26 +17,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.innertube.models.YTItem
 import echo.music.iad1tya.R
-import echo.music.iad1tya.ui.component.glass.GlassLevel
-import echo.music.iad1tya.ui.component.glass.animatedAccentGlow
-import echo.music.iad1tya.ui.component.glass.glassSurface
-import echo.music.iad1tya.ui.theme.rajGlass
+import echo.music.iad1tya.ui.theme.NothingRed
+import echo.music.iad1tya.ui.theme.NothingTextStyles
+import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.ui.utils.resize
 
-/**
- * Compact tile for the shortcut grid at the top of Home: cover on the left, title on the right.
- *
- * The tile is a glass surface; only the active one gets an accent glow, because one lit object per
- * screen is the budget.
- */
+/** Compact tile for the shortcut grid at the top of Home: cover on the left, title on the right. */
 @Composable
 fun HomeShortcutTile(
   item: YTItem,
@@ -44,28 +42,35 @@ fun HomeShortcutTile(
   isPlaying: Boolean,
   modifier: Modifier = Modifier,
 ) {
-  val glass = rajGlass()
+  val isNothing = MaterialTheme.isNothingTheme
+  val tokens = MaterialTheme.nothing
+  val tileShape = RoundedCornerShape(if (isNothing) 16.dp else 8.dp)
   Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
     modifier =
       modifier
         .height(56.dp)
-        .animatedAccentGlow(
-          color = glass.glowPrimary,
-          active = isActive,
-          idleAlpha = 0f,
-          activeAlpha = 0.18f,
-          idleSpread = 16.dp,
-          activeSpread = 22.dp,
+        .clip(tileShape)
+        .background(
+          when {
+            isNothing && isActive -> tokens.surface2
+            isNothing -> tokens.surface1
+            isActive -> MaterialTheme.colorScheme.secondaryContainer
+            else -> Color.Transparent
+          },
         )
-        .glassSurface(
-          level = GlassLevel.Pill,
-          shape = RoundedCornerShape(8.dp),
-          carriesText = true,
-          elevation = 4.dp,
-        )
-        .liquidBounceFeedback(),
+        .then(
+          if (isNothing) {
+            Modifier.border(
+              1.dp,
+              if (isActive) tokens.textPrimary.copy(alpha = 0.55f) else tokens.border,
+              tileShape,
+            )
+          } else {
+            Modifier
+          },
+        ),
   ) {
     AsyncImage(
       model = item.thumbnail?.resize(226, 226),
@@ -73,16 +78,21 @@ fun HomeShortcutTile(
       contentScale = ContentScale.Crop,
       modifier =
         Modifier.size(56.dp)
-          .clip(RoundedCornerShape(8.dp))
-          .background(MaterialTheme.colorScheme.surfaceVariant),
+          .clip(RoundedCornerShape(if (isNothing) 14.dp else 8.dp))
+          .background(if (isNothing) tokens.surface2 else MaterialTheme.colorScheme.surfaceVariant),
     )
     Text(
       text = item.title,
-      style = MaterialTheme.typography.labelLarge,
+      style =
+        if (isNothing) NothingTextStyles.trackTitle.copy(fontSize = 13.sp)
+        else MaterialTheme.typography.labelLarge,
       fontWeight = FontWeight.Bold,
       color =
-        if (isActive) MaterialTheme.colorScheme.onSecondaryContainer
-        else MaterialTheme.colorScheme.onSurface,
+        when {
+          isNothing -> tokens.textPrimary
+          isActive -> MaterialTheme.colorScheme.onSecondaryContainer
+          else -> MaterialTheme.colorScheme.onSurface
+        },
       maxLines = 2,
       overflow = TextOverflow.Ellipsis,
       modifier = Modifier.weight(1f),
@@ -93,17 +103,21 @@ fun HomeShortcutTile(
     ) {
       when {
         isActive && isPlaying ->
-          Icon(
-            painter = painterResource(R.drawable.volume_up),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(16.dp),
-          )
+          if (isNothing) {
+            NothingDotEqualizer(isPlaying = true, columns = 3, rows = 4, dotSize = 2.5.dp, dotSpacing = 1.5.dp)
+          } else {
+            Icon(
+              painter = painterResource(R.drawable.volume_up),
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(16.dp),
+            )
+          }
         isPinned ->
           Icon(
             painter = painterResource(R.drawable.ic_push_pin),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (isNothing) NothingRed else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(14.dp),
           )
       }

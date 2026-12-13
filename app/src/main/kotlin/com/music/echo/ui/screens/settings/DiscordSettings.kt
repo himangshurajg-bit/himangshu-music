@@ -39,6 +39,7 @@ import coil3.toBitmap
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.LocalPlayerConnection
 import echo.music.iad1tya.R
+import echo.music.iad1tya.ui.component.EchoSwitch
 import echo.music.iad1tya.constants.*
 import echo.music.iad1tya.db.entities.Song
 import echo.music.iad1tya.discord.DiscordOAuthRepository
@@ -952,7 +953,7 @@ private fun DiscordAccountGroupCard(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                Switch(
+                EchoSwitch(
                   checked = discordRpcEnabled,
                   onCheckedChange = { isChecked ->
                     onDiscordRpcEnabledChange(isChecked)
@@ -1043,7 +1044,7 @@ private fun DiscordAccountGroupCard(
 
                 Spacer(modifier = Modifier.width(4.dp))
 
-                Switch(
+                EchoSwitch(
                   checked = discordRpcEnabled,
                   onCheckedChange = { isChecked ->
                     onDiscordRpcEnabledChange(isChecked)
