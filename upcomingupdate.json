@@ -1,11 +1,10 @@
 {
   "features": [
-    "Bottom bar: restored the v1.4.30 bottom pill bar - the floating pill bar and its standalone circular search tap are back at natural size, exactly as in v1.4.30",
-    "Mini player: restored the v1.4.30 mini player pill docked in the bottom bar, without the later bouncy press feedback on its controls"
+    "Header: glass top app bar with scroll-driven motion - a soft glass pane rounded only at the bottom carries the title and header actions, its sheen tracks the scroll position instead of looping, and the title settles as the bar condenses",
+    "Header actions: glass circular icon buttons on the new glass header",
+    "Settings: live colour-mixing glow - one shared wash behind Settings mixes in the current track's artwork colour and fades between tracks (with a palette fallback when there is no artwork), and Settings tiles are lit more strongly while screens elsewhere keep the quieter defaults"
   ],
-  "bug_fixes": [
-    "Mini player: kept the guard that stops the mini player pill appearing twice, so the restored pill shows once in the bar"
-  ],
+  "bug_fixes": [],
   "contributors": [
     "PurveshShinde"
   ]
