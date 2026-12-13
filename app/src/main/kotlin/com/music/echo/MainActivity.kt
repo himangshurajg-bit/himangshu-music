@@ -1876,14 +1876,16 @@ class MainActivity : ComponentActivity() {
               Box(Modifier.weight(1f)) {
                 // The whole settings section shares one live backdrop and one lit-tile setting: every
                 // route under "settings" gets the mixing wash behind it and the stronger rim on its
-                // tiles, and nothing outside settings does.
+                // tiles, and nothing outside settings does. The provider wraps the NavHost itself,
+                // because the NavHost's trailing lambda is a NavGraphBuilder scope, not a composable.
                 val onSettingsRoute = currentRoute?.startsWith("settings") == true
-                Box(modifier = Modifier.fillMaxSize()) {
-                  if (onSettingsRoute) {
-                    SettingsAmbientGlow(modifier = Modifier.fillMaxSize())
-                  }
-                NavHost(
-                  navController = navController,
+                CompositionLocalProvider(LocalSettingsGlass provides onSettingsRoute) {
+                  Box(modifier = Modifier.fillMaxSize()) {
+                    if (onSettingsRoute) {
+                      SettingsAmbientGlow(modifier = Modifier.fillMaxSize())
+                    }
+                    NavHost(
+                      navController = navController,
                   startDestination =
                     when (tabOpenedFromShortcut ?: defaultOpenTab) {
                       NavigationTab.HOME -> Screens.Home
@@ -1962,15 +1964,14 @@ class MainActivity : ComponentActivity() {
                     Modifier.layerBackdrop(appBackdrop)
                       .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                 ) {
-                  CompositionLocalProvider(LocalSettingsGlass provides onSettingsRoute) {
-                    navigationBuilder(
-                      navController = navController,
-                      scrollBehavior = topAppBarScrollBehavior,
-                      activity = this@MainActivity,
-                      snackbarHostState = snackbarHostState,
-                    )
-                  }
+                  navigationBuilder(
+                    navController = navController,
+                    scrollBehavior = topAppBarScrollBehavior,
+                    activity = this@MainActivity,
+                    snackbarHostState = snackbarHostState,
+                  )
                 }
+                  }
                 }
               }
             }
