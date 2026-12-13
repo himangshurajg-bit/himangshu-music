@@ -3285,9 +3285,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     reason: Int,
   ) {
     cutoffGuard.onTrackChanged(mediaItem?.mediaId)
-    silenceSkipJob?.cancel()
-    silenceSkipJob = null
-    playerSilenceProcessors.values.forEach { it.resetTracking() }
+    resetInstantSilenceSkip()
     val prevItem = trackedMediaItem
     resumePodcastPosition(mediaItem, prevItem, reason)
     applyEpisodeSpeed()
@@ -4456,6 +4454,12 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   }
 
   private var isSilenceSkipping = false
+
+  private fun resetInstantSilenceSkip() {
+    silenceSkipJob?.cancel()
+    silenceSkipJob = null
+    playerSilenceProcessors.values.forEach { it.resetTracking() }
+  }
 
   private fun handleLongSilenceDetected() {
     if (!instantSilenceSkipEnabled.value) return
@@ -6263,6 +6267,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     // the outgoing (soon-to-be-released) session, so the incoming track plays
     // without normalization/EQ.
     currentMediaMetadata.value = player.currentMetadata
+    resetInstantSilenceSkip()
     // Same reason: no transition fires for the incoming player, so warm the
     // covers of what follows it here.
     prefetchQueueArtwork()
