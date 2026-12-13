@@ -300,6 +300,10 @@ fun UpdateSettings(
       Spacer(modifier = Modifier.height(16.dp))
     }
 
+    // Manual door for a split set he already has; the in-app update path is unchanged.
+    ManualSplitInstallCard()
+    Spacer(modifier = Modifier.height(16.dp))
+
     releaseNotes?.let { notes ->
       echo.music.iad1tya.ui.component.PreferenceGroupTitle(title = "What's New")
       androidx.compose.material3.Card(
