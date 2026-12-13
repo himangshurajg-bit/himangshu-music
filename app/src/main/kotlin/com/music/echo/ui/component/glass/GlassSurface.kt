@@ -106,6 +106,10 @@ fun Modifier.glassSurface(
   elevation: Dp = 8.dp,
   tint: Color? = null,
   tintAlpha: Float? = null,
+  /** Strength of the resting liquid glide; Settings raises it, the rest of the app keeps it low. */
+  glideAlpha: Float = 0.09f,
+  /** Strength of the travelling rim light; Settings raises it to read as a lit border. */
+  rimAlpha: Float = 0.40f,
 ): Modifier {
   val tokens = rajGlass()
   val baseAlpha =
@@ -164,9 +168,9 @@ fun Modifier.glassSurface(
         drawRect(brush = underside)
       }
     }
-    .liquidGlide(color = tokens.borderLight, shape = shape, alpha = 0.09f)
+    .liquidGlide(color = tokens.borderLight, shape = shape, alpha = glideAlpha)
     .border(width = 1.dp, brush = borderBrush, shape = shape)
-    .edgeLight(color = tokens.borderLight, shape = shape, alpha = 0.40f)
+    .edgeLight(color = tokens.borderLight, shape = shape, alpha = rimAlpha)
 }
 
 /** A [glassSurface] box: glass fill, rim, optional accent glow, content on top. */
