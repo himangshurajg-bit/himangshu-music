@@ -949,3 +949,4 @@ enum class RecommendationSource {
 
 val RecommendationSourceKey = stringPreferencesKey("recommendation_source")
 val LanSyncEnabledKey = booleanPreferencesKey("lanSyncEnabled")
+val ShowBestPartKey = booleanPreferencesKey("show_best_part")
