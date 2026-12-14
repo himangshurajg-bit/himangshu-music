@@ -59,16 +59,28 @@ object ParametricEQParser {
 
   private fun parseFilterLine(line: String): ParametricEQBand? {
     return try {
-      if (!line.contains("ON", ignoreCase = true)) {
-        return null
-      }
+      // OFF bands are kept (with enabled = false) so export/import preserves
+      // the user's setup; lines with no ON/OFF token at all (legacy exports
+      // written without one) are treated as enabled.
+      val enabled = !Regex("""\bOFF\b""", RegexOption.IGNORE_CASE).containsMatchIn(line)
 
       val filterType = parseFilterType(line) ?: return null
       val frequency = parseValue(line, "Fc", "Hz") ?: return null
-      val gain = parseValue(line, "Gain", "dB") ?: return null
+      // EqualizerAPO LPQ/HPQ lines carry no Gain token; gain is meaningless
+      // for a low/high-pass, so default it instead of dropping the band.
+      val gain =
+        parseValue(line, "Gain", "dB")
+          ?: if (filterType == FilterType.LPQ || filterType == FilterType.HPQ) 0.0
+          else return null
       val q = parseValue(line, "Q", null) ?: return null
 
-      ParametricEQBand(filterType = filterType, frequency = frequency, gain = gain, q = q)
+      ParametricEQBand(
+        filterType = filterType,
+        frequency = frequency,
+        gain = gain,
+        q = q,
+        enabled = enabled,
+      )
     } catch (_: Exception) {
       null
     }
@@ -97,7 +109,7 @@ object ParametricEQParser {
     sb.appendLine("Preamp: ${eq.preamp} dB")
     eq.bands.forEachIndexed { index, band ->
       sb.appendLine(
-        "Filter ${index + 1}: ${band.filterType} Fc ${band.frequency} Hz " +
+        "Filter ${index + 1}: ${if (band.enabled) "ON" else "OFF"} ${band.filterType} Fc ${band.frequency} Hz " +
           "Gain ${band.gain} dB Q ${band.q}",
       )
     }
@@ -109,7 +121,7 @@ object ParametricEQParser {
     sb.appendLine("Preamp: ${eq.preamp} dB")
     eq.bands.forEachIndexed { index, band ->
       sb.appendLine(
-        "Filter ${index + 1}: ON ${band.filterType} " +
+        "Filter ${index + 1}: ${if (band.enabled) "ON" else "OFF"} ${band.filterType} " +
           "Fc ${band.frequency.toInt()} Hz " +
           "Gain ${band.gain} dB " +
           "Q ${String.format("%.2f", band.q)}",

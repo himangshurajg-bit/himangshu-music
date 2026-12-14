@@ -41,7 +41,8 @@ class BiquadFilter(
       FilterType.PK -> calculatePeakingCoefficients()
       FilterType.LSC -> calculateLowShelfCoefficients()
       FilterType.HSC -> calculateHighShelfCoefficients()
-      else -> calculatePeakingCoefficients()
+      FilterType.LPQ -> calculateLowPassCoefficients()
+      FilterType.HPQ -> calculateHighPassCoefficients()
     }
   }
 
@@ -129,6 +130,55 @@ class BiquadFilter(
     a1 = 2.0 * (aMinusOne - aPlusOne * cosOmega)
     a2 = aPlusOne - aMinusOne * cosOmega - twoSqrtAAlpha
 
+    if (a0 != 0.0) {
+      b0 /= a0
+      b1 /= a0
+      b2 /= a0
+      a1 /= a0
+      a2 /= a0
+      a0 = 1.0
+    }
+  }
+
+  private fun calculateLowPassCoefficients() {
+    val safeSampleRate = if (sampleRate >= 22) sampleRate else 44100
+    val safeFrequency = frequency.coerceIn(10.0, (safeSampleRate / 2.0) - 1.0)
+    val safeQ = if (q.isFinite() && q > 0.0) q else 0.707
+
+    val omega = 2.0 * PI * safeFrequency / safeSampleRate
+    val sinOmega = sin(omega)
+    val cosOmega = cos(omega)
+    val alpha = sinOmega / (2.0 * safeQ)
+
+    b0 = (1.0 - cosOmega) / 2.0
+    b1 = 1.0 - cosOmega
+    b2 = (1.0 - cosOmega) / 2.0
+    a0 = 1.0 + alpha
+    a1 = -2.0 * cosOmega
+    a2 = 1.0 - alpha
+    normalizeCoefficients()
+  }
+
+  private fun calculateHighPassCoefficients() {
+    val safeSampleRate = if (sampleRate >= 22) sampleRate else 44100
+    val safeFrequency = frequency.coerceIn(10.0, (safeSampleRate / 2.0) - 1.0)
+    val safeQ = if (q.isFinite() && q > 0.0) q else 0.707
+
+    val omega = 2.0 * PI * safeFrequency / safeSampleRate
+    val sinOmega = sin(omega)
+    val cosOmega = cos(omega)
+    val alpha = sinOmega / (2.0 * safeQ)
+
+    b0 = (1.0 + cosOmega) / 2.0
+    b1 = -(1.0 + cosOmega)
+    b2 = (1.0 + cosOmega) / 2.0
+    a0 = 1.0 + alpha
+    a1 = -2.0 * cosOmega
+    a2 = 1.0 - alpha
+    normalizeCoefficients()
+  }
+
+  private fun normalizeCoefficients() {
     if (a0 != 0.0) {
       b0 /= a0
       b1 /= a0
