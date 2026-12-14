@@ -279,46 +279,6 @@ fun UpdateScreen(navController: NavHostController) {
     }
   }
 
-  var pendingInstallAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-
-  val installPermissionLauncher = rememberLauncherForActivityResult(
-    ActivityResultContracts.StartActivityForResult()
-  ) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()) {
-      val action = pendingInstallAction
-      pendingInstallAction = null
-      if (action != null) {
-        action()
-      } else {
-        val file = downloadedFile
-        if (file != null && file.isFile) {
-          val available = status as? EchoUpdateStatus.Available
-          launchApkInstaller(
-            file,
-            available?.manifest?.packageName.orEmpty(),
-            available?.versionCode ?: 0L,
-          )
-        }
-        else scope.launch { snackbarHostState.showSnackbar("The downloaded update is no longer available. Download it again.") }
-      }
-    } else {
-      scope.launch { snackbarHostState.showSnackbar("Allow RajTune to install unknown apps, then tap Install again.") }
-    }
-  }
-
-  fun startInstall(onReady: () -> Unit) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-      !context.packageManager.canRequestPackageInstalls()
-    ) {
-      pendingInstallAction = onReady
-      val permissionIntent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
-        .setData(Uri.parse("package:${context.packageName}"))
-      installPermissionLauncher.launch(permissionIntent)
-    } else {
-      onReady()
-    }
-  }
-
   fun launchSplitInstaller(
     files: List<File>,
     version: String,
@@ -356,6 +316,65 @@ fun UpdateScreen(navController: NavHostController) {
           snackbarHostState.showSnackbar("${outcome.message} You can also try the full download.")
         }
       }
+    }
+  }
+
+  var pendingInstallAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+  val installPermissionLauncher = rememberLauncherForActivityResult(
+    ActivityResultContracts.StartActivityForResult()
+  ) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()) {
+      val action = pendingInstallAction
+      pendingInstallAction = null
+      if (action != null) {
+        action()
+      } else {
+        // The pending action can be lost if the settings trip recreates this
+        // screen; resume whichever download actually completed instead of
+        // losing a finished small (split) update and only retrying the
+        // legacy full-APK file. A single work output carries one or the
+        // other, set by the observer above.
+        val available = status as? EchoUpdateStatus.Available
+        val splits = splitFiles
+        val file = downloadedFile
+        if (
+          available != null &&
+            splits != null &&
+            splits.isNotEmpty() &&
+            splits.all { it.isFile } &&
+            splitDownloadedVersion == available.version
+        ) {
+          launchSplitInstaller(
+            splits,
+            available.version,
+            available.manifest?.packageName.orEmpty(),
+            available.versionCode,
+          )
+        } else if (file != null && file.isFile) {
+          launchApkInstaller(
+            file,
+            available?.manifest?.packageName.orEmpty(),
+            available?.versionCode ?: 0L,
+          )
+        }
+        else scope.launch { snackbarHostState.showSnackbar("The downloaded update is no longer available. Download it again.") }
+      }
+    } else {
+      scope.launch { snackbarHostState.showSnackbar("Allow RajTune to install unknown apps, then tap Install again.") }
+    }
+  }
+
+  fun startInstall(onReady: () -> Unit) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+      !context.packageManager.canRequestPackageInstalls()
+    ) {
+      pendingInstallAction = onReady
+      val permissionIntent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+        .setData(Uri.parse("package:${context.packageName}"))
+      installPermissionLauncher.launch(permissionIntent)
+    } else {
+      onReady()
     }
   }
 

@@ -248,6 +248,9 @@ fun verifyDownloadedApks(context: Context, files: List<File>): String? {
       return "The downloaded files come from different builds ($seen and $code)."
     }
     val signers = signerDigests(info)
+    if (installedSigners.isNotEmpty() && signers.isEmpty()) {
+      return "Could not verify the downloaded update's signing certificate."
+    }
     if (signers.isNotEmpty() && installedSigners.isNotEmpty() && signers != installedSigners) {
       return "The downloaded update is signed with a different key than the installed app."
     }
@@ -283,6 +286,14 @@ object SplitInstaller {
     if (files.isEmpty() || files.any { !it.isFile || it.length() == 0L }) {
       return SplitInstallOutcome.Failed(
         "The downloaded update is no longer available. Download it again."
+      )
+    }
+    // A PackageInstaller session keys staged files by name: writing the same
+    // name twice would silently replace the first file inside the session, so
+    // refuse that set here with a reason instead of at the system prompt.
+    if (duplicateInstallFileNames(files.map { it.name }).isNotEmpty()) {
+      return SplitInstallOutcome.Failed(
+        "The downloaded update has duplicate files. Download it again."
       )
     }
     verifyDownloadedApks(context, files)?.let { return SplitInstallOutcome.Failed(it) }
@@ -388,22 +399,7 @@ class UpdateSplitInstallReceiver : BroadcastReceiver() {
     }
 
   private fun describeStatus(status: Int, systemMessage: String): String =
-    when (status) {
-      PackageInstaller.STATUS_FAILURE_BLOCKED ->
-        "Android blocked the install. Check that RajTune is allowed to install unknown apps."
-      PackageInstaller.STATUS_FAILURE_INVALID ->
-        "Android could not read the downloaded update. Update again from the Update screen."
-      PackageInstaller.STATUS_FAILURE_CONFLICT ->
-        "The update conflicts with the installed app. Uninstall RajTune and install the full download."
-      PackageInstaller.STATUS_FAILURE_STORAGE ->
-        "There is not enough free storage to install the update."
-      PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-        "The update is not compatible with this device."
-      else ->
-        systemMessage.ifBlank {
-          "The update could not be installed. Update again from the Update screen."
-        }
-    }
+    describeSplitInstallFailure(status, systemMessage)
 
   private fun notifyFailure(context: Context, version: String, message: String) {
     try {
