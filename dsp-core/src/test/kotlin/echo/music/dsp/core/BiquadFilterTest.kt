@@ -74,4 +74,34 @@ class BiquadFilterTest {
     val out = filter.processSample(0.5)
     assertFalse("Output near Nyquist should not be NaN", out.isNaN())
   }
+
+  @Test
+  fun testLowPassPassesDc() {
+    val filter =
+      BiquadFilter(
+        sampleRate = 44100,
+        frequency = 1000.0,
+        gain = 0.0,
+        q = 0.707,
+        filterType = FilterType.LPQ,
+      )
+    var out = 0.0
+    repeat(2000) { out = filter.processSample(1.0) }
+    assertEquals(1.0, out, 0.01)
+  }
+
+  @Test
+  fun testHighPassBlocksDc() {
+    val filter =
+      BiquadFilter(
+        sampleRate = 44100,
+        frequency = 1000.0,
+        gain = 0.0,
+        q = 0.707,
+        filterType = FilterType.HPQ,
+      )
+    var out = 1.0
+    repeat(2000) { out = filter.processSample(1.0) }
+    assertEquals(0.0, out, 0.01)
+  }
 }

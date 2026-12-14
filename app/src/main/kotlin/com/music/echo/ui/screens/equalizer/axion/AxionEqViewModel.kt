@@ -18,6 +18,17 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+internal const val AXION_BAND_COUNT = 10
+
+/**
+ * Normalises imported/preset band gains to the fixed 10-band layout every Axion consumer
+ * assumes (sliders 0..9, syncFromBands indices 1/4/5/8, bandFrequencies[index] on
+ * save/apply). Short profiles are padded with 0f, long ones truncated, so an imported
+ * custom profile with any band count can no longer crash the screen.
+ */
+internal fun normalizeAxionBandGains(gains: FloatArray): FloatArray =
+  FloatArray(AXION_BAND_COUNT) { gains.getOrElse(it) { 0f } }
+
 @HiltViewModel
 class AxionEqViewModel
 @Inject
@@ -35,7 +46,7 @@ constructor(
   private val bandFrequencies =
     doubleArrayOf(31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
 
-  private val _bandGains = MutableStateFlow(FloatArray(10) { prefs.getFloat("band_$it", 0f) })
+  private val _bandGains = MutableStateFlow(FloatArray(AXION_BAND_COUNT) { prefs.getFloat("band_$it", 0f) })
   val bandGains = _bandGains.asStateFlow()
 
   private val _mode = MutableStateFlow(prefs.getInt("mode", 0))
@@ -73,6 +84,7 @@ constructor(
   }
 
   fun setBandGain(index: Int, gain: Float) {
+    if (index !in 0 until AXION_BAND_COUNT) return
     val newGains = _bandGains.value.copyOf()
     newGains[index] = gain
     _bandGains.value = newGains
@@ -84,9 +96,10 @@ constructor(
   }
 
   fun setBandsGains(gains: FloatArray, fromUser: Boolean = false) {
-    _bandGains.value = gains
+    val normalized = normalizeAxionBandGains(gains)
+    _bandGains.value = normalized
     val editor = prefs.edit()
-    gains.forEachIndexed { index, f -> editor.putFloat("band_$index", f) }
+    normalized.forEachIndexed { index, f -> editor.putFloat("band_$index", f) }
     editor.apply()
     _isDirty.value = fromUser
     if (_enabled.value) {
@@ -95,7 +108,7 @@ constructor(
   }
 
   fun reset() {
-    val flat = FloatArray(10) { 0f }
+    val flat = FloatArray(AXION_BAND_COUNT) { 0f }
     setBandsGains(flat)
   }
 

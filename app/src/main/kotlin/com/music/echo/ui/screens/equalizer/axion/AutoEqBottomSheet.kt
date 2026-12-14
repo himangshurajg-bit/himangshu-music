@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import echo.music.iad1tya.R
+import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
@@ -104,7 +105,11 @@ fun AutoEqBottomSheet(
                       // Some paths in the index already have %20, so we just append
                       val url =
                         "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/${item.path}/${nameEncoded}%20GraphicEQ.txt"
-                      val response = URL(url).readText()
+                      val connection = URL(url).openConnection() as HttpURLConnection
+                      connection.connectTimeout = 10_000
+                      connection.readTimeout = 10_000
+                      val response =
+                        connection.inputStream.bufferedReader().use { it.readText() }
                       android.util.Log.d(
                         "AutoEq",
                         "Fetched ${response.length} bytes for ${item.name}",

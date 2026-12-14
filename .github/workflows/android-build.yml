@@ -56,7 +56,7 @@ jobs:
         JAVA_TOOL_OPTIONS: "-Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2 -Drobolectric.dependency.repo.id=google-central"
       run: |
         chmod +x gradlew
-        ./gradlew :core:testDebugUnitTest :lyrics:testDebugUnitTest :audio-dsp:testDebugUnitTest :app:testUniversalGmsDebugUnitTest
+        ./gradlew :dsp-core:test :core:testDebugUnitTest :lyrics:testDebugUnitTest :audio-dsp:testDebugUnitTest :app:testUniversalGmsDebugUnitTest
 
     - name: Decode Keystore
       if: ${{ env.KEYSTORE_BASE64 != '' }}
