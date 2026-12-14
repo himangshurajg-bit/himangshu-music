@@ -572,7 +572,7 @@ fun PlayerSettings(
                 highlightKey == stringResource(R.string.transitions) ||
                   highlightKey == stringResource(R.string.crossfade) ||
                   highlightKey == stringResource(R.string.automix),
-              icon = painterResource(R.drawable.graphic_eq),
+              icon = painterResource(R.drawable.ic_mix_beta),
               title = { Text(stringResource(R.string.transitions)) },
               description = {
                 Text(
@@ -754,7 +754,7 @@ fun PlayerSettings(
           add(
             Material3SettingsItem(
               isHighlighted = (highlightKey == stringResource(R.string.spatial_audio)),
-              icon = painterResource(R.drawable.graphic_eq),
+              icon = painterResource(R.drawable.spatial_tracking_apple),
               title = { Text(stringResource(R.string.spatial_audio)) },
               description = { Text(stringResource(R.string.spatial_audio_desc)) },
               trailingContent = {
@@ -779,7 +779,7 @@ fun PlayerSettings(
           add(
             Material3SettingsItem(
               isHighlighted = (highlightKey == stringResource(R.string.audio_offload)),
-              icon = painterResource(R.drawable.graphic_eq),
+              icon = painterResource(R.drawable.discover_tune),
               title = { Text(stringResource(R.string.audio_offload)) },
               description = {
                 Text(
@@ -944,7 +944,7 @@ fun PlayerSettings(
           )
           add(
             Material3SettingsItem(
-              icon = painterResource(R.drawable.graphic_eq),
+              icon = painterResource(R.drawable.ic_audio_lab),
               title = { Text("Audio Lab & Signal Path") },
               description = { Text("Progenitor studio reverb, Spatial 8D orbit, and live DSP signal path") },
               onClick = { navController.navigate("settings/audio_lab") },
