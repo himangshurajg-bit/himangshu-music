@@ -2175,13 +2175,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     val nextWindowIndex = player.nextMediaItemIndex
 
     if (consecutivePlaybackErr <= MAX_CONSECUTIVE_ERR && nextWindowIndex != C.INDEX_UNSET) {
+      val shouldPlay = player.playWhenReady
       player.seekTo(nextWindowIndex, C.TIME_UNSET)
       player.prepare()
-        if (player.playWhenReady) {
-          player.play()
-        }
-
-      if (castConnectionHandler?.isCasting?.value != true) {
+      if (shouldPlay) {
         player.play()
       }
       return
