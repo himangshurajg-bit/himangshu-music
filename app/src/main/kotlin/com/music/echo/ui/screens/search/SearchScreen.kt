@@ -6,8 +6,8 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -52,13 +53,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -74,8 +76,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
+import coil3.compose.AsyncImage
 import com.music.innertube.models.WatchEndpoint
-import com.music.innertube.pages.MoodAndGenres
 import com.music.innertube.utils.YouTubeUrlParser
 import echo.music.iad1tya.LocalDatabase
 import echo.music.iad1tya.LocalIsPlayerExpanded
@@ -87,6 +89,10 @@ import echo.music.iad1tya.constants.SearchSource
 import echo.music.iad1tya.constants.SearchSourceKey
 import echo.music.iad1tya.db.entities.SearchHistory
 import echo.music.iad1tya.playback.queues.YouTubeQueue
+import echo.music.iad1tya.ui.theme.NothingRed
+import echo.music.iad1tya.ui.theme.NothingTextStyles
+import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.utils.rememberEnumPreference
 import echo.music.iad1tya.utils.rememberPreference
 import echo.music.iad1tya.viewmodels.HomeViewModel
@@ -95,6 +101,7 @@ import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,6 +121,7 @@ fun SearchScreen(
   val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
 
   val moodAndGenresList by moodAndGenresViewModel.moodAndGenres.collectAsState()
+  val categoryArtwork by moodAndGenresViewModel.artwork.collectAsState()
 
   var searchSource by rememberEnumPreference(SearchSourceKey, SearchSource.ONLINE)
   var query by
@@ -125,13 +133,11 @@ fun SearchScreen(
 
   val speechRecognizerLauncher =
     rememberLauncherForActivityResult(
-      contract = ActivityResultContracts.StartActivityForResult()
+      contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
       if (result.resultCode == Activity.RESULT_OK) {
         val spokenText =
-          result.data
-            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            ?.firstOrNull()
+          result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spokenText.isNullOrBlank()) {
           query = TextFieldValue(spokenText)
           if (spokenText.isNotEmpty()) {
@@ -195,12 +201,10 @@ fun SearchScreen(
     }
   }
 
-  val onCategoryClick: (MoodAndGenres.Item) -> Unit = { item ->
-    navController.navigate(
-      "youtube_browse/${item.endpoint.browseId}?params=${item.endpoint.params}"
-    )
-  }
+  val discoverSections = remember(moodAndGenresList) { buildDiscoverSections(moodAndGenresList) }
 
+  val isNothing = MaterialTheme.isNothingTheme
+  val tokens = MaterialTheme.nothing
   val bottomPadding =
     LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
 
@@ -209,8 +213,14 @@ fun SearchScreen(
       Column(
         modifier =
           Modifier.fillMaxWidth()
-            .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.statusBars)
+            .background(
+              when {
+                isNothing -> tokens.canvas
+                pureBlack -> Color.Black
+                else -> MaterialTheme.colorScheme.background
+              },
+            )
+            .windowInsetsPadding(WindowInsets.statusBars),
       ) {
         // Top Header: Title "Search"
         if (!searchActive) {
@@ -220,19 +230,28 @@ fun SearchScreen(
                 .padding(horizontal = 20.dp)
                 .padding(top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
+            if (isNothing) {
+              Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(NothingRed))
+            }
             Text(
-              text = stringResource(R.string.search),
+              text =
+                if (isNothing) stringResource(R.string.search).uppercase()
+                else stringResource(R.string.search),
               style =
-                MaterialTheme.typography.titleLarge.copy(
-                  fontWeight = FontWeight.Bold,
-                  fontSize = 24.sp
-                ),
+                if (isNothing) NothingTextStyles.screenTitle
+                else
+                  MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                  ),
+              color = if (isNothing) tokens.textPrimary else MaterialTheme.colorScheme.onBackground,
             )
           }
         }
 
-        // Material You Stadium-Pill SearchBar
+        // Stadium-Pill SearchBar
         Box(
           modifier =
             Modifier.fillMaxWidth()
@@ -241,8 +260,14 @@ fun SearchScreen(
               .height(56.dp)
               .clip(CircleShape)
               .background(
-                if (pureBlack) Color.White.copy(alpha = 0.12f)
-                else MaterialTheme.colorScheme.surfaceContainerHigh
+                when {
+                  isNothing -> tokens.surface2
+                  pureBlack -> Color.White.copy(alpha = 0.12f)
+                  else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+              )
+              .then(
+                if (isNothing) Modifier.border(1.dp, tokens.border, CircleShape) else Modifier,
               )
               .clickable {
                 if (!searchActive) {
@@ -274,10 +299,11 @@ fun SearchScreen(
               Icon(
                 painter =
                   painterResource(
-                    if (searchActive) R.drawable.arrow_back else R.drawable.search
+                    if (searchActive) R.drawable.arrow_back else R.drawable.search,
                   ),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint =
+                  if (isNothing) tokens.textPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(22.dp),
               )
             }
@@ -288,13 +314,20 @@ fun SearchScreen(
               if (query.text.isEmpty()) {
                 Text(
                   text =
-                    if (searchSource == SearchSource.ONLINE) "Artists, Songs, Lyrics & More"
-                    else stringResource(R.string.search_library),
+                    when {
+                      isNothing && searchSource == SearchSource.ONLINE ->
+                        "SEARCH ARTISTS, SONGS, LYRICS..."
+                      isNothing -> "SEARCH LIBRARY..."
+                      searchSource == SearchSource.ONLINE -> "Artists, Songs, Lyrics & More"
+                      else -> stringResource(R.string.search_library)
+                    },
                   style =
-                    TextStyle(
-                      color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                      fontSize = 16.sp,
-                    ),
+                    if (isNothing) NothingTextStyles.monoTimer.copy(color = tokens.textSecondary)
+                    else
+                      TextStyle(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        fontSize = 16.sp,
+                      ),
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
@@ -303,9 +336,9 @@ fun SearchScreen(
                 value = query,
                 onValueChange = { query = it },
                 modifier =
-                  Modifier.fillMaxWidth()
-                    .focusRequester(focusRequester)
-                    .onFocusChanged { if (it.isFocused) searchActive = true },
+                  Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged {
+                    if (it.isFocused) searchActive = true
+                  },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions =
@@ -315,14 +348,19 @@ fun SearchScreen(
                       keyboardController?.hide()
                       searchActive = false
                       onSearch(query.text)
-                    }
+                    },
                   ),
                 textStyle =
                   TextStyle(
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color =
+                      if (isNothing) tokens.textPrimary else MaterialTheme.colorScheme.onSurface,
+                    fontFamily =
+                      if (isNothing) echo.music.iad1tya.ui.theme.NothingFonts.Sans
+                      else androidx.compose.ui.text.font.FontFamily.Default,
                     fontSize = 16.sp,
                   ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                cursorBrush =
+                  SolidColor(if (isNothing) NothingRed else MaterialTheme.colorScheme.primary),
               )
             }
 
@@ -382,10 +420,10 @@ fun SearchScreen(
                       when (searchSource) {
                         SearchSource.LOCAL -> R.drawable.library_music
                         SearchSource.ONLINE -> R.drawable.globe_search
-                      }
+                      },
                     ),
                   contentDescription = "Search Source",
-                  tint = MaterialTheme.colorScheme.primary,
+                  tint = if (isNothing) NothingRed else MaterialTheme.colorScheme.primary,
                   modifier = Modifier.size(21.dp),
                 )
               }
@@ -394,12 +432,15 @@ fun SearchScreen(
         }
       }
     },
-    containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.background,
+    containerColor =
+      when {
+        isNothing -> tokens.canvas
+        pureBlack -> Color.Black
+        else -> MaterialTheme.colorScheme.background
+      },
   ) { paddingValues ->
     Box(
-      modifier =
-        Modifier.fillMaxSize()
-          .padding(top = paddingValues.calculateTopPadding())
+      modifier = Modifier.fillMaxSize().padding(top = paddingValues.calculateTopPadding()),
     ) {
       if (searchActive && showSearchContent) {
         when (searchSource) {
@@ -434,8 +475,7 @@ fun SearchScreen(
             )
         }
       } else if (!searchActive) {
-        // Live YouTube Music mood/genre discovery; each card opens its own browse endpoint.
-        val categories = uniqueSearchGenreCategories(moodAndGenresList.orEmpty().flatMap { it.items })
+        // Discover: charts, then YouTube Music moods and genres (2 columns)
         LazyVerticalGrid(
           columns = GridCells.Fixed(2),
           contentPadding =
@@ -449,14 +489,37 @@ fun SearchScreen(
           verticalArrangement = Arrangement.spacedBy(12.dp),
           modifier = Modifier.fillMaxSize(),
         ) {
-          items(
-            items = categories,
-            key = { it.searchGenreCategoryKey() },
-          ) { category ->
-            SearchGenreCard(
-              category = category,
-              onClick = { onCategoryClick(category) },
-            )
+          item(key = "charts", span = { GridItemSpan(maxLineSpan) }) {
+            ChartsEntryCard(onClick = { navController.navigate("charts_screen") })
+          }
+          discoverSections.forEachIndexed { index, section ->
+            section.title?.let { title ->
+              item(key = "section_$index", span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                  text = title,
+                  style = MaterialTheme.typography.titleLarge,
+                  fontWeight = FontWeight.Bold,
+                  modifier = Modifier.padding(top = 12.dp, start = 2.dp),
+                )
+              }
+            }
+            items(items = section.categories, key = { "${index}_${it.ytParams ?: it.title}" }) {
+              category ->
+              val params = category.ytParams
+              if (category.imageUrl == null && params != null) {
+                LaunchedEffect(params) {
+                  moodAndGenresViewModel.loadArtwork(
+                    category.browseId ?: MOODS_AND_GENRES_CATEGORY,
+                    params,
+                  )
+                }
+              }
+              DiscoverCategoryCard(
+                category = category,
+                imageUrl = category.imageUrl ?: params?.let { categoryArtwork[it] },
+                onClick = { navController.navigate(category.route()) },
+              )
+            }
           }
         }
       }
@@ -491,52 +554,144 @@ fun SearchScreen(
 }
 
 @Composable
-private fun SearchGenreCard(
-  category: MoodAndGenres.Item,
+private fun ChartsEntryCard(onClick: () -> Unit) {
+  DiscoverCategoryCard(
+    category =
+      DiscoverCategory(
+        title = stringResource(R.string.charts),
+        searchQuery = "",
+        startColor = Color(0xFFE11D48),
+        endColor = Color(0xFF7C3AED),
+        imageUrl =
+          "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=900&auto=format&fit=crop&q=80",
+      ),
+    onClick = onClick,
+  )
+}
+
+@Composable
+fun DiscoverCategoryCard(
+  category: DiscoverCategory,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
+  imageUrl: String? = category.imageUrl,
 ) {
-  val accent = Color(category.stripeColor)
+  val isNothing = MaterialTheme.isNothingTheme
+  val tokens = MaterialTheme.nothing
+  if (isNothing) {
+    Box(
+      modifier =
+        modifier
+          .fillMaxWidth()
+          .height(92.dp)
+          .clip(RoundedCornerShape(20.dp))
+          .background(tokens.surface1)
+          .border(1.dp, tokens.border, RoundedCornerShape(20.dp))
+          .clickable(onClick = onClick)
+          .padding(14.dp),
+    ) {
+      Box(
+        modifier =
+          Modifier.align(Alignment.TopEnd)
+            .size(6.dp)
+            .clip(CircleShape)
+            .background(tokens.textMuted),
+      )
+      Text(
+        text = category.title.uppercase(),
+        style = NothingTextStyles.sectionHeader.copy(fontSize = 14.sp),
+        color = tokens.textPrimary,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.align(Alignment.BottomStart),
+      )
+    }
+    return
+  }
+
   Box(
     modifier =
       modifier
         .fillMaxWidth()
         .height(104.dp)
-        .clip(RoundedCornerShape(18.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+        .clip(RoundedCornerShape(16.dp))
+        .background(
+          Brush.horizontalGradient(
+            colors = listOf(category.startColor, category.endColor),
+          ),
+        )
         .clickable(onClick = onClick),
   ) {
-    Image(
-      painter = painterResource(searchGenreBannerForTitle(category.title)),
-      contentDescription = null,
-      contentScale = ContentScale.Crop,
-      modifier = Modifier.fillMaxSize(),
+    // Artist / Genre photo spanning the full card with a smooth gradient fade mask
+    if (imageUrl != null) {
+      AsyncImage(
+        model = imageUrl,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        alignment = Alignment.CenterEnd,
+        modifier = Modifier.fillMaxSize(),
+      )
+    } else {
+      // No picture (yet): a large tilted note on the coloured tile, like a sticker.
+      Icon(
+        painter = painterResource(R.drawable.music_note),
+        contentDescription = null,
+        tint = Color.White.copy(alpha = 0.28f),
+        modifier =
+          Modifier.align(Alignment.CenterEnd)
+            .padding(end = 6.dp)
+            .size(76.dp)
+            .rotate(18f),
+      )
+    }
+
+    // Smooth multi-stop horizontal gradient fade mask
+    // Completely solid on the left (so title sits on clean vibrant background)
+    // and seamlessly transitions to transparent on the right (so artist photo reveals smoothly)
+    Box(
+      modifier =
+        Modifier.fillMaxSize()
+          .background(
+            Brush.horizontalGradient(
+              colorStops =
+                arrayOf(
+                  0.0f to category.startColor,
+                  0.25f to category.startColor,
+                  0.48f to category.startColor.copy(alpha = 0.85f),
+                  0.70f to category.startColor.copy(alpha = 0.40f),
+                  1.0f to Color.Transparent,
+                ),
+            ),
+          ),
     )
+
+    // Subtle bottom vertical scrim for crisp text readability
     Box(
       modifier =
         Modifier.fillMaxSize()
           .background(
             Brush.verticalGradient(
-              0f to Color.Black.copy(alpha = 0.02f),
-              0.42f to Color.Black.copy(alpha = 0.08f),
-              1f to Color.Black.copy(alpha = 0.64f),
-            )
+              colors =
+                listOf(
+                  Color.Transparent,
+                  Color.Black.copy(alpha = 0.38f),
+                ),
+              startY = 60f,
+            ),
           ),
     )
-    Box(
-      modifier =
-        Modifier.width(5.dp)
-          .fillMaxSize()
-          .background(accent),
-    )
+
+    // Category title at bottom left
     Text(
       text = category.title,
       color = Color.White,
-      style = MaterialTheme.typography.titleMedium,
-      fontWeight = FontWeight.SemiBold,
+      fontSize = 17.sp,
+      fontWeight = FontWeight.Bold,
+      lineHeight = 21.sp,
       maxLines = 2,
       overflow = TextOverflow.Ellipsis,
-      modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 12.dp, bottom = 14.dp),
+      modifier =
+        Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 12.dp, end = 24.dp),
     )
   }
 }

@@ -9,7 +9,9 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,6 +85,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
@@ -93,13 +96,15 @@ import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.AppBarHeight
 import echo.music.iad1tya.constants.ListThumbnailSize
 import echo.music.iad1tya.constants.ThumbnailCornerRadius
-import echo.music.iad1tya.models.toMediaMetadata
 import echo.music.iad1tya.spotify.SpotifyMapper
 import echo.music.iad1tya.spotify.models.SpotifyTrack
 import echo.music.iad1tya.ui.component.EmptyPlaceholder
 import echo.music.iad1tya.ui.component.ListItem
 import echo.music.iad1tya.ui.component.OnlineBlur
 import echo.music.iad1tya.ui.component.PlayingIndicator
+import echo.music.iad1tya.ui.theme.NothingTextStyles
+import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.utils.joinByBullet
 import echo.music.iad1tya.utils.listItemShape
 import echo.music.iad1tya.utils.makeTimeString
@@ -117,10 +122,10 @@ fun SpotifyPlaylistDetailScreen(
 ) {
   val uiState by viewModel.uiState.collectAsState()
   val playerConnection = LocalPlayerConnection.current
-  val mediaMetadata by playerConnection?.mediaMetadata?.collectAsState()
-    ?: remember { mutableStateOf(null) }
-  val isPlaying by playerConnection?.isEffectivelyPlaying?.collectAsState()
-    ?: remember { mutableStateOf(false) }
+  val mediaMetadata by
+    playerConnection?.mediaMetadata?.collectAsState() ?: remember { mutableStateOf(null) }
+  val isPlaying by
+    playerConnection?.isEffectivelyPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
 
   val coroutineScope = rememberCoroutineScope()
   val snackbarHostState = remember { SnackbarHostState() }
@@ -128,9 +133,10 @@ fun SpotifyPlaylistDetailScreen(
   val context = LocalContext.current
 
   var isSearching by rememberSaveable { mutableStateOf(false) }
-  var query by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-    mutableStateOf(TextFieldValue())
-  }
+  var query by
+    rememberSaveable(stateSaver = TextFieldValue.Saver) {
+      mutableStateOf(TextFieldValue())
+    }
   val focusRequester = remember { FocusRequester() }
 
   LaunchedEffect(isSearching) {
@@ -161,24 +167,26 @@ fun SpotifyPlaylistDetailScreen(
     }
   }
 
-  val filteredTracks = remember(uiState.tracks, query) {
-    if (query.text.isEmpty()) {
-      uiState.tracks
-    } else {
-      uiState.tracks.filter { track ->
-        track.name.contains(query.text, ignoreCase = true) ||
-          track.artists.any { it.name.contains(query.text, ignoreCase = true) }
+  val filteredTracks =
+    remember(uiState.tracks, query) {
+      if (query.text.isEmpty()) {
+        uiState.tracks
+      } else {
+        uiState.tracks.filter { track ->
+          track.name.contains(query.text, ignoreCase = true) ||
+            track.artists.any { it.name.contains(query.text, ignoreCase = true) }
+        }
       }
     }
-  }
   val displayedTracks = if (isSearching) filteredTracks else uiState.tracks
 
   val effectiveTitle = uiState.title.ifBlank { playlistTitle }
   val effectiveCover = uiState.coverUrl ?: playlistCover
 
-  val isPlaylistCurrent = uiState.tracks.any {
-    it.name.equals(mediaMetadata?.title, ignoreCase = true)
-  }
+  val isPlaylistCurrent =
+    uiState.tracks.any {
+      it.name.equals(mediaMetadata?.title, ignoreCase = true)
+    }
   val isPlaylistPlaying = isPlaying && isPlaylistCurrent
 
   val transparentAppBar by remember {
@@ -202,7 +210,8 @@ fun SpotifyPlaylistDetailScreen(
       LazyColumn(
         state = lazyListState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
+        contentPadding =
+          LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
       ) {
         // Playlist Header Hero Section
         if (!isSearching) {
@@ -229,7 +238,7 @@ fun SpotifyPlaylistDetailScreen(
                         coroutineScope.launch {
                           snackbarHostState.showSnackbar("Unable to match stream on YouTube/Addon")
                         }
-                      }
+                      },
                     )
                   }
                 }
@@ -248,23 +257,25 @@ fun SpotifyPlaylistDetailScreen(
                       coroutineScope.launch {
                         snackbarHostState.showSnackbar("Unable to match stream on YouTube/Addon")
                       }
-                    }
+                    },
                   )
                 }
               },
               onShare = {
-                val shareUrl = if (playlistId == "liked") {
-                  "https://open.spotify.com/collection/tracks"
-                } else {
-                  "https://open.spotify.com/playlist/$playlistId"
-                }
-                val intent = Intent().apply {
-                  action = Intent.ACTION_SEND
-                  type = "text/plain"
-                  putExtra(Intent.EXTRA_TEXT, "$effectiveTitle: $shareUrl")
-                }
+                val shareUrl =
+                  if (playlistId == "liked") {
+                    "https://open.spotify.com/collection/tracks"
+                  } else {
+                    "https://open.spotify.com/playlist/$playlistId"
+                  }
+                val intent =
+                  Intent().apply {
+                    action = Intent.ACTION_SEND
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, "$effectiveTitle: $shareUrl")
+                  }
                 context.startActivity(Intent.createChooser(intent, null))
-              }
+              },
             )
           }
         }
@@ -282,14 +293,17 @@ fun SpotifyPlaylistDetailScreen(
         // Track List Items (styled as grouped Nothing OS cards)
         itemsIndexed(
           items = displayedTracks,
-          key = { index, track -> "${track.id}_$index" }
+          key = { index, track -> "${track.id}_$index" },
         ) { index, track ->
           val currentMediaTitle = mediaMetadata?.title
-          val isCurrentSong = currentMediaTitle.equals(track.name, ignoreCase = true) ||
-            (currentMediaTitle != null && SpotifyMapper.titleSimilarity(track.name, currentMediaTitle) >= 0.7)
+          val isCurrentSong =
+            currentMediaTitle.equals(track.name, ignoreCase = true) ||
+              (currentMediaTitle != null &&
+                SpotifyMapper.titleSimilarity(track.name, currentMediaTitle) >= 0.7)
           val isResolving = uiState.resolvingTrackId == track.id
           val coverUrl = SpotifyMapper.getTrackThumbnail(track)
-          val durationText = if (track.durationMs > 0) makeTimeString(track.durationMs.toLong()) else null
+          val durationText =
+            if (track.durationMs > 0) makeTimeString(track.durationMs.toLong()) else null
 
           ListItem(
             title = track.name,
@@ -315,18 +329,18 @@ fun SpotifyPlaylistDetailScreen(
                   model = coverUrl,
                   contentDescription = null,
                   contentScale = ContentScale.Crop,
-                  modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(ThumbnailCornerRadius))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                  modifier =
+                    Modifier.fillMaxSize()
+                      .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                      .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 )
 
                 if (isResolving) {
                   Box(
-                    modifier = Modifier
-                      .fillMaxSize()
-                      .clip(RoundedCornerShape(ThumbnailCornerRadius))
-                      .background(Color.Black.copy(alpha = 0.5f)),
+                    modifier =
+                      Modifier.fillMaxSize()
+                        .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                        .background(Color.Black.copy(alpha = 0.5f)),
                     contentAlignment = Alignment.Center,
                   ) {
                     CircularProgressIndicator(
@@ -337,10 +351,10 @@ fun SpotifyPlaylistDetailScreen(
                   }
                 } else if (isCurrentSong) {
                   Box(
-                    modifier = Modifier
-                      .fillMaxSize()
-                      .clip(RoundedCornerShape(ThumbnailCornerRadius))
-                      .background(Color.Black.copy(alpha = 0.5f)),
+                    modifier =
+                      Modifier.fillMaxSize()
+                        .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                        .background(Color.Black.copy(alpha = 0.5f)),
                     contentAlignment = Alignment.Center,
                   ) {
                     if (isPlaying) {
@@ -364,13 +378,14 @@ fun SpotifyPlaylistDetailScreen(
               IconButton(
                 onClick = {
                   val trackUrl = "https://open.spotify.com/track/${track.id}"
-                  val intent = Intent().apply {
-                    action = Intent.ACTION_SEND
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "${track.name}: $trackUrl")
-                  }
+                  val intent =
+                    Intent().apply {
+                      action = Intent.ACTION_SEND
+                      type = "text/plain"
+                      putExtra(Intent.EXTRA_TEXT, "${track.name}: $trackUrl")
+                    }
                   context.startActivity(Intent.createChooser(intent, null))
-                }
+                },
               ) {
                 Icon(
                   painter = painterResource(R.drawable.more_vert),
@@ -381,9 +396,8 @@ fun SpotifyPlaylistDetailScreen(
             },
             shape = listItemShape(index, displayedTracks.size),
             isActive = isCurrentSong,
-            modifier = Modifier
-              .fillMaxWidth()
-              .clickable {
+            modifier =
+              Modifier.fillMaxWidth().clickable {
                 if (isCurrentSong) {
                   playerConnection?.togglePlayPause()
                 } else {
@@ -396,9 +410,11 @@ fun SpotifyPlaylistDetailScreen(
                     },
                     onError = {
                       coroutineScope.launch {
-                        snackbarHostState.showSnackbar("Could not match \"${track.name}\" to a playable stream")
+                        snackbarHostState.showSnackbar(
+                          "Could not match \"${track.name}\" to a playable stream",
+                        )
                       }
-                    }
+                    },
                   )
                 }
               },
@@ -457,10 +473,11 @@ fun SpotifyPlaylistDetailScreen(
               navController.navigateUp()
             }
           },
-          modifier = Modifier.background(
-            MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-            CircleShape,
-          ),
+          modifier =
+            Modifier.background(
+              MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+              CircleShape,
+            ),
         ) {
           Icon(
             painter = painterResource(R.drawable.arrow_back),
@@ -481,10 +498,11 @@ fun SpotifyPlaylistDetailScreen(
         } else {
           IconButton(
             onClick = { isSearching = true },
-            modifier = Modifier.background(
-              MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-              CircleShape,
-            ),
+            modifier =
+              Modifier.background(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                CircleShape,
+              ),
           ) {
             Icon(
               painter = painterResource(R.drawable.search),
@@ -498,18 +516,20 @@ fun SpotifyPlaylistDetailScreen(
               coroutineScope.launch {
                 val success = viewModel.refreshAndAwait()
                 Toast.makeText(
-                  context,
-                  context.getString(
-                    if (success) R.string.spotify_sync_success else R.string.spotify_sync_failed
-                  ),
-                  Toast.LENGTH_SHORT,
-                ).show()
+                    context,
+                    context.getString(
+                      if (success) R.string.spotify_sync_success else R.string.spotify_sync_failed,
+                    ),
+                    Toast.LENGTH_SHORT,
+                  )
+                  .show()
               }
             },
-            modifier = Modifier.background(
-              MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-              CircleShape,
-            ),
+            modifier =
+              Modifier.background(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                CircleShape,
+              ),
           ) {
             Icon(
               painter = painterResource(R.drawable.cached),
@@ -519,17 +539,18 @@ fun SpotifyPlaylistDetailScreen(
           }
         }
       },
-      colors = TopAppBarDefaults.topAppBarColors(
-        containerColor =
-          if (transparentAppBar && !isSearching) Color.Transparent
-          else MaterialTheme.colorScheme.surface,
-      ),
+      colors =
+        TopAppBarDefaults.topAppBarColors(
+          containerColor =
+            if (transparentAppBar && !isSearching) Color.Transparent
+            else MaterialTheme.colorScheme.surface,
+        ),
       scrollBehavior = scrollBehavior,
     )
 
     SnackbarHost(
       hostState = snackbarHostState,
-      modifier = Modifier.align(Alignment.BottomCenter)
+      modifier = Modifier.align(Alignment.BottomCenter),
     )
   }
 }
@@ -554,35 +575,36 @@ private fun SpotifyPlaylistHeader(
     // Ambient Blur Backdrop extending under status bar and TopAppBar
     OnlineBlur(
       thumbnailUrl = coverUrl,
-      modifier = Modifier
-        .matchParentSize()
-        .offset { IntOffset(0, headerOffset) }
+      modifier = Modifier.matchParentSize().offset { IntOffset(0, headerOffset) },
     )
 
     Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(bottom = 24.dp),
+      modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       Spacer(Modifier.height(16.dp))
 
+      val isNothing = MaterialTheme.isNothingTheme
+      val nothingTokens = MaterialTheme.nothing
+      val coverShape = RoundedCornerShape(if (isNothing) 22.dp else 8.dp)
       // Hero Artwork
       Box(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 48.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp),
         contentAlignment = Alignment.Center,
       ) {
         AsyncImage(
           model = ImageRequest.Builder(LocalContext.current).data(coverUrl).build(),
           contentDescription = title,
-          modifier = Modifier
-            .then(
-              if (LocalConfiguration.current.screenWidthDp > 600) Modifier.size(300.dp)
-              else Modifier.fillMaxWidth().aspectRatio(1f)
-            )
-            .clip(RoundedCornerShape(8.dp)),
+          modifier =
+            Modifier.then(
+                if (LocalConfiguration.current.screenWidthDp > 600) Modifier.size(300.dp)
+                else Modifier.fillMaxWidth().aspectRatio(1f),
+              )
+              .clip(coverShape)
+              .then(
+                if (isNothing) Modifier.border(1.dp, nothingTokens.border, coverShape)
+                else Modifier,
+              ),
           contentScale = ContentScale.Crop,
         )
       }
@@ -596,11 +618,13 @@ private fun SpotifyPlaylistHeader(
         modifier = Modifier.padding(horizontal = 32.dp),
       ) {
         Text(
-          text = title,
-          style = MaterialTheme.typography.headlineMedium,
+          text = if (isNothing) title.uppercase() else title,
+          style =
+            if (isNothing) NothingTextStyles.screenTitle.copy(fontSize = 24.sp)
+            else MaterialTheme.typography.headlineMedium,
           fontWeight = FontWeight.Bold,
           textAlign = TextAlign.Center,
-          color = MaterialTheme.colorScheme.onSurface,
+          color = if (isNothing) nothingTokens.textPrimary else MaterialTheme.colorScheme.onSurface,
         )
       }
 
@@ -608,10 +632,10 @@ private fun SpotifyPlaylistHeader(
 
       // Subtitle / Source
       Text(
-        text = "Spotify Playlist",
-        style = MaterialTheme.typography.bodyMedium,
+        text = if (isNothing) "SPOTIFY PLAYLIST" else "Spotify Playlist",
+        style = if (isNothing) NothingTextStyles.monoBadge else MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
+        color = if (isNothing) nothingTokens.textSecondary else MaterialTheme.colorScheme.primary,
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(horizontal = 32.dp),
       )
@@ -620,29 +644,34 @@ private fun SpotifyPlaylistHeader(
 
       // Metadata Badge
       val totalDurationMs = remember(tracks) { tracks.sumOf { it.durationMs.toLong() } }
+      val spotifyMeta = buildString {
+        append(pluralStringResource(R.plurals.n_song, totalCount, totalCount))
+        if (totalDurationMs > 0) {
+          append(" • ")
+          val totalSec = totalDurationMs / 1000
+          val hours = totalSec / 3600
+          val minutes = (totalSec % 3600) / 60
+          if (hours > 0) {
+            append("${hours}h ${minutes}m")
+          } else {
+            append("${minutes}m")
+          }
+        }
+      }
       Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = if (isNothing) CircleShape else RoundedCornerShape(6.dp),
+        color = if (isNothing) nothingTokens.surface1 else MaterialTheme.colorScheme.surfaceVariant,
+        border = if (isNothing) BorderStroke(1.dp, nothingTokens.border) else null,
         modifier = Modifier.padding(horizontal = 32.dp),
       ) {
         Text(
-          text = buildString {
-            append(pluralStringResource(R.plurals.n_song, totalCount, totalCount))
-            if (totalDurationMs > 0) {
-              append(" • ")
-              val totalSec = totalDurationMs / 1000
-              val hours = totalSec / 3600
-              val minutes = (totalSec % 3600) / 60
-              if (hours > 0) {
-                append("${hours}h ${minutes}m")
-              } else {
-                append("${minutes}m")
-              }
-            }
-          },
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+          text = if (isNothing) spotifyMeta.uppercase() else spotifyMeta,
+          style =
+            if (isNothing) NothingTextStyles.monoIndex else MaterialTheme.typography.bodyMedium,
+          color =
+            if (isNothing) nothingTokens.textSecondary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
         )
       }
 
@@ -650,20 +679,21 @@ private fun SpotifyPlaylistHeader(
 
       // Action Buttons (Play / Shuffle / Share)
       Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 32.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         // Play Button (Uses primary color and toggles play/pause icon)
         Button(
           onClick = onPlayClick,
-          shape = ButtonDefaults.shape,
-          colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-          ),
+          shape = if (isNothing) CircleShape else ButtonDefaults.shape,
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor =
+                if (isNothing) nothingTokens.textPrimary else MaterialTheme.colorScheme.primary,
+              contentColor =
+                if (isNothing) nothingTokens.canvas else MaterialTheme.colorScheme.onPrimary,
+            ),
           contentPadding = PaddingValues(vertical = 12.dp),
           modifier = Modifier.weight(1f),
         ) {
@@ -672,17 +702,22 @@ private fun SpotifyPlaylistHeader(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Icon(
-              painter = painterResource(
-                if (isPlaylistPlaying) R.drawable.pause else R.drawable.play
-              ),
+              painter =
+                painterResource(
+                  if (isPlaylistPlaying) R.drawable.pause else R.drawable.play,
+                ),
               contentDescription = null,
               modifier = Modifier.size(20.dp),
-              tint = MaterialTheme.colorScheme.onPrimary,
+              tint = if (isNothing) nothingTokens.canvas else MaterialTheme.colorScheme.onPrimary,
             )
             Spacer(Modifier.width(8.dp))
             Text(
-              text = if (isPlaylistPlaying) stringResource(R.string.pause) else stringResource(R.string.play),
-              style = MaterialTheme.typography.labelLarge,
+              text =
+                (if (isPlaylistPlaying) stringResource(R.string.pause)
+                  else stringResource(R.string.play))
+                  .let { if (isNothing) it.uppercase() else it },
+              style =
+                if (isNothing) NothingTextStyles.monoBadge else MaterialTheme.typography.labelLarge,
               fontWeight = FontWeight.Bold,
             )
           }
@@ -691,11 +726,16 @@ private fun SpotifyPlaylistHeader(
         // Shuffle Button
         Button(
           onClick = onShuffle,
-          shape = ButtonDefaults.shape,
-          colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-          ),
+          shape = if (isNothing) CircleShape else ButtonDefaults.shape,
+          border = if (isNothing) BorderStroke(1.dp, nothingTokens.border) else null,
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor =
+                if (isNothing) nothingTokens.surface2 else MaterialTheme.colorScheme.surfaceVariant,
+              contentColor =
+                if (isNothing) nothingTokens.textPrimary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
           contentPadding = PaddingValues(vertical = 12.dp),
           modifier = Modifier.weight(1f),
         ) {
@@ -707,12 +747,17 @@ private fun SpotifyPlaylistHeader(
               painter = painterResource(R.drawable.shuffle),
               contentDescription = null,
               modifier = Modifier.size(20.dp),
-              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              tint =
+                if (isNothing) nothingTokens.textPrimary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.width(8.dp))
             Text(
-              text = stringResource(R.string.shuffle),
-              style = MaterialTheme.typography.labelLarge,
+              text =
+                if (isNothing) stringResource(R.string.shuffle).uppercase()
+                else stringResource(R.string.shuffle),
+              style =
+                if (isNothing) NothingTextStyles.monoBadge else MaterialTheme.typography.labelLarge,
               fontWeight = FontWeight.Bold,
             )
           }
@@ -722,7 +767,9 @@ private fun SpotifyPlaylistHeader(
         Surface(
           onClick = onShare,
           shape = CircleShape,
-          color = MaterialTheme.colorScheme.surfaceVariant,
+          color =
+            if (isNothing) nothingTokens.surface1 else MaterialTheme.colorScheme.surfaceVariant,
+          border = if (isNothing) BorderStroke(1.dp, nothingTokens.border) else null,
           modifier = Modifier.size(48.dp),
         ) {
           Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
@@ -730,7 +777,9 @@ private fun SpotifyPlaylistHeader(
               painter = painterResource(R.drawable.share),
               contentDescription = stringResource(R.string.share),
               modifier = Modifier.size(20.dp),
-              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              tint =
+                if (isNothing) nothingTokens.textPrimary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
         }

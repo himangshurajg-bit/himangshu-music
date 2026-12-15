@@ -1,12 +1,18 @@
+/*
+ * EchoMusic (2026)
+ * © Chartreux Westia — github.com/koiverse
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ *
+ * WebView authentication handling adapted from Vivi Music (vivimusic Project (C) 2026, GPL-3.0)
+ * https://github.com/vivizzz007/vivi-music
+ */
+
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package echo.music.iad1tya.ui.screens
 
-import android.net.Uri
-import android.webkit.CookieManager
-import android.webkit.WebResourceRequest
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,14 +37,12 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
-import echo.music.iad1tya.spotify.SpotifyAuth
 import echo.music.iad1tya.spotifyimport.SpotifyImportProgressUi
 import echo.music.iad1tya.spotifyimport.SpotifyImportSourceType
 import echo.music.iad1tya.spotifyimport.SpotifyImportSourceUi
 import echo.music.iad1tya.spotifyimport.SpotifyImportSummaryUi
 import echo.music.iad1tya.spotifyimport.SpotifyImportUiState
 import echo.music.iad1tya.spotifyimport.SpotifyImportViewModel
-import echo.music.iad1tya.utils.resetAuthWebViewSession
 import echo.music.iad1tya.ui.component.DefaultDialog
 import echo.music.iad1tya.ui.component.IconButton
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
@@ -67,26 +71,26 @@ fun SpotifyImportScreen(
             Icon(painterResource(R.drawable.arrow_back), null)
           }
         },
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
       )
-    }
+    },
   ) { innerPadding ->
     LazyColumn(
       modifier =
         Modifier.fillMaxSize()
           .windowInsetsPadding(
             LocalPlayerAwareWindowInsets.current.only(
-              WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-            )
+              WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
+            ),
           ),
       contentPadding =
         PaddingValues(
           top = innerPadding.calculateTopPadding(),
           bottom = innerPadding.calculateBottomPadding() + 32.dp,
           start = 16.dp,
-          end = 16.dp
+          end = 16.dp,
         ),
-      verticalArrangement = Arrangement.spacedBy(16.dp)
+      verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       item {
         Spacer(modifier = Modifier.height(16.dp))
@@ -152,7 +156,7 @@ private fun spotifyImportItems(
         Text(
           if (state.accountName.isNotBlank())
             stringResource(R.string.spotify_connected_as, state.accountName)
-          else stringResource(R.string.spotify_account)
+          else stringResource(R.string.spotify_account),
         )
       },
       description =
@@ -168,7 +172,7 @@ private fun spotifyImportItems(
       description = {
         Text(
           if (state.hasSources) stringResource(R.string.spotify_available_count, state.sources.size)
-          else stringResource(R.string.spotify_no_sources)
+          else stringResource(R.string.spotify_no_sources),
         )
       },
       icon = painterResource(R.drawable.playlist_play),
@@ -294,8 +298,8 @@ private fun SpotifyImportProgressDialog(
           progress.completedSources,
           progress.totalSources,
           progress.matchedTracks,
-          progress.totalTracks
-        )
+          progress.totalTracks,
+        ),
       )
       LinearProgressIndicator(
         progress = { progress.percent.toFloat() / 100f },
@@ -312,13 +316,10 @@ private fun SpotifyLoginSheet(
 ) {
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   var webView by remember { mutableStateOf<WebView?>(null) }
-  var captured by remember { mutableStateOf(false) }
 
   DisposableEffect(Unit) {
     onDispose {
-      webView?.stopLoading()
-      webView?.loadUrl("about:blank")
-      webView?.destroy()
+      webView?.destroySpotifyLoginWebView()
       webView = null
     }
   }
@@ -349,84 +350,18 @@ private fun SpotifyLoginSheet(
         modifier = Modifier.fillMaxWidth().weight(1f).clip(MaterialTheme.shapes.large),
         factory = { context ->
           val container = android.widget.FrameLayout(context)
-          var mainWebView: WebView? = null
           val spotifyWebView =
-            WebView(context).apply {
-              val cookieManager = CookieManager.getInstance()
-              cookieManager.setAcceptCookie(true)
-              cookieManager.setAcceptThirdPartyCookies(this, true)
-              configureSpotifyLoginWebView()
-
-              fun captureCookies(url: String?): Boolean {
-                if (captured) return true
-                val cookies = readSpotifyCookies(cookieManager, url)
-                val spDc = cookies["sp_dc"].orEmpty()
-                if (spDc.isBlank()) return false
-                captured = true
-                cookieManager.flush()
-                onCookiesCaptured(spDc, cookies["sp_key"].orEmpty())
-                return true
-              }
-
-              webViewClient =
-                object : WebViewClient() {
-                  override fun shouldOverrideUrlLoading(
-                    view: WebView,
-                    request: WebResourceRequest,
-                  ): Boolean =
-                    shouldOverrideSpotifyLoginUrl(
-                      view = view,
-                      url = request.url?.toString(),
-                      captureCookies = { url -> captureCookies(url) }
-                    )
-
-                  @Deprecated("Deprecated in Java")
-                  override fun shouldOverrideUrlLoading(
-                    view: WebView,
-                    url: String?,
-                  ): Boolean =
-                    shouldOverrideSpotifyLoginUrl(
-                      view = view,
-                      url = url,
-                      captureCookies = { targetUrl -> captureCookies(targetUrl) }
-                    )
-
-                  override fun onPageStarted(
-                    view: WebView,
-                    url: String?,
-                    favicon: android.graphics.Bitmap?,
-                  ) {
-                    captureCookies(url)
-                  }
-
-                  override fun onPageFinished(
-                    view: WebView,
-                    url: String?,
-                  ) {
-                    captureCookies(url)
-                  }
-                }
-
-              webChromeClient =
-                SpotifyLoginWebChromeClient(
-                  container = container,
-                  parentWebView = this,
-                  captureCookies = { url -> captureCookies(url) },
-                  onActiveWebViewChanged = { activeWebView -> webView = activeWebView }
-                )
-
-              webView = this
-              mainWebView = this
-              resetAuthWebViewSession(context, this) {
-                loadUrl(SpotifyAuth.LOGIN_URL)
-              }
-            }
+            createSpotifyLoginWebView(
+              container = container,
+              onCookiesCaptured = onCookiesCaptured,
+              onActiveWebViewChanged = { activeWebView -> webView = activeWebView },
+            )
           container.addView(
             spotifyWebView,
             android.widget.FrameLayout.LayoutParams(
               android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-              android.view.ViewGroup.LayoutParams.MATCH_PARENT
-            )
+              android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
           )
           container
         },
@@ -436,189 +371,6 @@ private fun SpotifyLoginSheet(
       )
     }
   }
-}
-
-private const val SpotifyLoginUserAgent =
-  "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-
-private fun WebView.destroySpotifyLoginWebView() {
-  stopLoading()
-  loadUrl("about:blank")
-  (parent as? android.view.ViewGroup)?.removeView(this)
-  destroy()
-}
-
-@android.annotation.SuppressLint("SetJavaScriptEnabled")
-private fun WebView.configureSpotifyLoginWebView() {
-  settings.apply {
-    javaScriptEnabled = true
-    domStorageEnabled = true
-    javaScriptCanOpenWindowsAutomatically = true
-    setSupportMultipleWindows(true)
-    allowFileAccess = false
-    allowContentAccess = false
-    setSupportZoom(true)
-    builtInZoomControls = true
-    displayZoomControls = false
-    mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-    userAgentString = SpotifyLoginUserAgent
-  }
-}
-
-private class SpotifyLoginWebChromeClient(
-  private val container: android.widget.FrameLayout,
-  private val parentWebView: WebView,
-  private val captureCookies: (String?) -> Boolean,
-  private val onActiveWebViewChanged: (WebView) -> Unit,
-) : android.webkit.WebChromeClient() {
-  override fun onCreateWindow(
-    view: WebView,
-    isDialog: Boolean,
-    isUserGesture: Boolean,
-    resultMsg: android.os.Message,
-  ): Boolean {
-    closePopupWebViews()
-
-    val popupWebView =
-      WebView(view.context).apply {
-        val cookieManager = CookieManager.getInstance()
-        cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(this, true)
-        configureSpotifyLoginWebView()
-        webViewClient =
-          object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(
-              view: WebView,
-              request: WebResourceRequest,
-            ): Boolean =
-              shouldOverrideSpotifyLoginUrl(
-                view = view,
-                url = request.url?.toString(),
-                captureCookies = captureCookies
-              )
-
-            @Deprecated("Deprecated in Java")
-            override fun shouldOverrideUrlLoading(
-              view: WebView,
-              url: String?,
-            ): Boolean =
-              shouldOverrideSpotifyLoginUrl(view = view, url = url, captureCookies = captureCookies)
-
-            override fun onPageStarted(
-              view: WebView,
-              url: String?,
-              favicon: android.graphics.Bitmap?,
-            ) {
-              captureCookies(url)
-            }
-
-            override fun onPageFinished(
-              view: WebView,
-              url: String?,
-            ) {
-              captureCookies(url)
-            }
-          }
-      }
-
-    val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
-    container.addView(
-      popupWebView,
-      android.widget.FrameLayout.LayoutParams(
-        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-        android.view.ViewGroup.LayoutParams.MATCH_PARENT
-      )
-    )
-    popupWebView.bringToFront()
-    popupWebView.requestFocus()
-    onActiveWebViewChanged(popupWebView)
-    transport.webView = popupWebView
-    resultMsg.sendToTarget()
-    return true
-  }
-
-  override fun onCloseWindow(window: WebView) {
-    window.destroySpotifyLoginWebView()
-    onActiveWebViewChanged(parentWebView)
-  }
-
-  private fun closePopupWebViews() {
-    for (index in container.childCount - 1 downTo 0) {
-      val child = container.getChildAt(index) as? WebView ?: continue
-      if (child !== parentWebView) {
-        child.destroySpotifyLoginWebView()
-      }
-    }
-    onActiveWebViewChanged(parentWebView)
-  }
-}
-
-private fun shouldOverrideSpotifyLoginUrl(
-  view: WebView,
-  url: String?,
-  captureCookies: (String?) -> Boolean,
-): Boolean {
-  if (captureCookies(url)) return true
-
-  val targetUrl = url?.takeIf(String::isNotBlank) ?: return false
-  if (targetUrl.isWebViewLoadableUrl()) return false
-
-  targetUrl.intentBrowserFallbackUrl()?.let { fallbackUrl -> view.loadUrl(fallbackUrl) }
-  return true
-}
-
-private fun String.isWebViewLoadableUrl(): Boolean {
-  val scheme = runCatching { android.net.Uri.parse(this).scheme?.lowercase() }.getOrNull()
-  return scheme == "https" || scheme == "http"
-}
-
-private fun String.intentBrowserFallbackUrl(): String? =
-  runCatching { android.content.Intent.parseUri(this, android.content.Intent.URI_INTENT_SCHEME) }
-    .getOrNull()
-    ?.getStringExtra("browser_fallback_url")
-    ?.takeIf { it.isWebViewLoadableUrl() }
-
-private fun readSpotifyCookies(
-  cookieManager: CookieManager,
-  currentUrl: String?,
-): Map<String, String> {
-  val urls =
-    linkedSetOf(
-      "https://open.spotify.com",
-      "https://accounts.spotify.com",
-      "https://spotify.com",
-    )
-  currentUrl?.toSpotifyCookieOrigin()?.let(urls::add)
-  val cookies = linkedMapOf<String, String>()
-  cookieManager.flush()
-  urls.forEach { url ->
-    cookieManager
-      .getCookie(url)
-      ?.split(";")
-      ?.map(String::trim)
-      ?.filter(String::isNotBlank)
-      ?.forEach { part ->
-        val separator = part.indexOf('=')
-        if (separator <= 0) return@forEach
-        val key = part.substring(0, separator).trim()
-        val value = part.substring(separator + 1).trim()
-        if (key.isNotBlank()) {
-          cookies[key] = value
-        }
-      }
-  }
-  return cookies
-}
-
-private fun String.toSpotifyCookieOrigin(): String? {
-  val uri = runCatching { Uri.parse(this) }.getOrNull() ?: return null
-  val host = uri.host?.lowercase() ?: return null
-  if (host != "spotify.com" && !host.endsWith(".spotify.com")) return null
-  val scheme =
-    uri.scheme?.takeIf {
-      it.equals("https", ignoreCase = true) || it.equals("http", ignoreCase = true)
-    } ?: "https"
-  return "$scheme://$host"
 }
 
 @Composable
@@ -638,7 +390,7 @@ private fun SpotifyAddByLinkDialog(
           text = stringResource(R.string.spotify_import_by_link_desc),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(top = 4.dp)
+          modifier = Modifier.padding(top = 4.dp),
         )
       }
     },
@@ -650,7 +402,7 @@ private fun SpotifyAddByLinkDialog(
       if (enabled && finalUrl.isNotBlank()) {
         onAdd(finalUrl)
       }
-    }
+    },
   )
 }
 

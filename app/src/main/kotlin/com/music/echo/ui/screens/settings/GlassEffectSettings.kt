@@ -15,7 +15,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +55,7 @@ import echo.music.iad1tya.constants.LiquidGlassVibrancyKey
 import echo.music.iad1tya.constants.UseFloatingNavBarKey
 import echo.music.iad1tya.ui.component.ColorPickerDialog
 import echo.music.iad1tya.ui.component.DefaultDialog
+import echo.music.iad1tya.ui.component.EchoSwitch
 import echo.music.iad1tya.ui.component.IconButton as AppIconButton
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
@@ -116,6 +116,8 @@ fun GlassEffectSettings(
     rememberPreference(LiquidGlassNavBarEnabledKey, defaultValue = true)
   val (useFloatingNavBar, onUseFloatingNavBarChange) =
     rememberPreference(UseFloatingNavBarKey, defaultValue = false)
+  val (collapseNavBarOnScroll, onCollapseNavBarOnScrollChange) =
+    rememberPreference(CollapseNavBarOnScrollKey, defaultValue = true)
 
   var showVibrancyDialog by rememberSaveable { mutableStateOf(false) }
   var showBlurRadiusDialog by rememberSaveable { mutableStateOf(false) }
@@ -149,7 +151,7 @@ fun GlassEffectSettings(
             title = { Text(stringResource(R.string.liquid_glass_global_enabled)) },
             description = { Text(stringResource(R.string.liquid_glass_performance_warning)) },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = globalEnabled,
                 onCheckedChange = onGlobalEnabledChange,
                 enabled = true,
@@ -181,7 +183,7 @@ fun GlassEffectSettings(
             title = { Text(stringResource(R.string.floating_nav_bar)) },
             description = { Text(stringResource(R.string.floating_nav_bar_desc)) },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = useFloatingNavBar,
                 onCheckedChange = onUseFloatingNavBarChange,
                 thumbContent = {
@@ -197,6 +199,32 @@ fun GlassEffectSettings(
               )
             },
             onClick = { onUseFloatingNavBarChange(!useFloatingNavBar) },
+          ),
+          // Only the default bar collapses this way; the floating bar has its own shrink.
+          Material3SettingsItem(
+            icon = painterResource(R.drawable.nav_bar),
+            title = { Text(stringResource(R.string.collapse_nav_bar_on_scroll)) },
+            description = { Text(stringResource(R.string.collapse_nav_bar_on_scroll_desc)) },
+            trailingContent = {
+              EchoSwitch(
+                checked = collapseNavBarOnScroll,
+                onCheckedChange = onCollapseNavBarOnScrollChange,
+                enabled = !useFloatingNavBar,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id = if (collapseNavBarOnScroll) R.drawable.check else R.drawable.close,
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                  )
+                },
+              )
+            },
+            onClick = {
+              if (!useFloatingNavBar) onCollapseNavBarOnScrollChange(!collapseNavBarOnScroll)
+            },
           ),
         ),
     )
@@ -236,7 +264,7 @@ fun GlassEffectSettings(
             title = { Text(stringResource(R.string.liquid_glass_chromatic_aberration)) },
             description = { Text(stringResource(R.string.liquid_glass_chromatic_aberration_desc)) },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = chromaticAberration,
                 onCheckedChange = onChromaticAberrationChange,
                 thumbContent = {
@@ -258,7 +286,7 @@ fun GlassEffectSettings(
             title = { Text(stringResource(R.string.liquid_glass_depth_effect)) },
             description = { Text(stringResource(R.string.liquid_glass_depth_effect_desc)) },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = depthEffect,
                 onCheckedChange = onDepthEffectChange,
                 thumbContent = {
@@ -314,7 +342,7 @@ fun GlassEffectSettings(
             title = { Text(stringResource(R.string.liquid_glass_player)) },
             description = { Text(stringResource(R.string.liquid_glass_player_desc)) },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = playerEnabled,
                 onCheckedChange = onPlayerEnabledChange,
                 thumbContent = {
@@ -336,7 +364,7 @@ fun GlassEffectSettings(
             title = { Text(stringResource(R.string.liquid_glass_mini_player)) },
             description = { Text(stringResource(R.string.liquid_glass_mini_player_desc)) },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = miniPlayerEnabled,
                 onCheckedChange = onMiniPlayerEnabledChange,
                 thumbContent = {
@@ -358,7 +386,7 @@ fun GlassEffectSettings(
             title = { Text(stringResource(R.string.liquid_glass_nav_bar)) },
             description = { Text(stringResource(R.string.liquid_glass_nav_bar_desc)) },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = navBarEnabled,
                 onCheckedChange = onNavBarEnabledChange,
                 thumbContent = {

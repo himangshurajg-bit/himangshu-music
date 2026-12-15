@@ -43,7 +43,6 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -141,8 +140,10 @@ import echo.music.iad1tya.ai.AiRecommendationHelper
 import echo.music.iad1tya.constants.*
 import echo.music.iad1tya.constants.AiRecommendationsKey
 import echo.music.iad1tya.constants.AlbumArtThemeRecoloringKey
+import echo.music.iad1tya.constants.AnimationsEnabledKey
 import echo.music.iad1tya.constants.AppBarHeight
 import echo.music.iad1tya.constants.AppLanguageKey
+import echo.music.iad1tya.constants.CollapseNavBarOnScrollKey
 import echo.music.iad1tya.constants.DarkModeKey
 import echo.music.iad1tya.constants.DefaultOpenTabKey
 import echo.music.iad1tya.constants.DisableScreenshotKey
@@ -224,8 +225,12 @@ import echo.music.iad1tya.ui.screens.settings.NavigationTab
 import echo.music.iad1tya.ui.screens.settings.RingtoneViewModel
 import echo.music.iad1tya.ui.theme.ColorSaver
 import echo.music.iad1tya.ui.theme.DefaultThemeColor
+import echo.music.iad1tya.ui.theme.NothingRed
+import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.echomusicTheme
 import echo.music.iad1tya.ui.theme.extractThemeColor
+import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.ui.utils.appBarScrollBehavior
 import echo.music.iad1tya.ui.utils.resetHeightOffset
 import echo.music.iad1tya.utils.SyncUtils
@@ -290,6 +295,7 @@ class MainActivity : ComponentActivity() {
 
   @Inject
   lateinit var listenTogetherManager: echo.music.iad1tya.listentogether.ListenTogetherManager
+  private lateinit var navController: NavHostController
   private val activityNavController = ActivityNavControllerState()
   private var pendingIntent: Intent? = null
 
@@ -378,12 +384,11 @@ class MainActivity : ComponentActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    val controller = activityNavController.currentOrNull()
-    if (controller != null) {
-      handleDeepLinkIntent(intent, controller)
-      handleRecognitionIntent(intent, controller)
-      handleAodModeIntent(intent, controller)
-      handleAssistantSearchIntent(intent, controller)
+    if (::navController.isInitialized) {
+      handleDeepLinkIntent(intent, navController)
+      handleRecognitionIntent(intent, navController)
+      handleAssistantSearchIntent(intent, navController)
+      handleAodModeIntent(intent, navController)
     } else {
       pendingIntent = intent
     }
@@ -433,7 +438,7 @@ class MainActivity : ComponentActivity() {
     }
 
     if (java.io.File(filesDir, "clear_export_state").exists()) {
-      lifecycleScope.launch {
+      lifecycleScope.launch(Dispatchers.IO) {
         dataStore.edit { preferences ->
           preferences.remove(echo.music.iad1tya.constants.ExportingSongIdsKey)
           preferences.remove(echo.music.iad1tya.constants.ExportedSongIdsKey)
@@ -443,22 +448,7 @@ class MainActivity : ComponentActivity() {
       }
     }
 
-    lifecycleScope.launch {
-      val aiRecommendationsEnabled =
-        dataStore.data.map { it[AiRecommendationsKey] ?: false }.first()
-      if (aiRecommendationsEnabled) {
-        val lastUpdate = dataStore.data.map { it[LastAiRecommendationUpdateDayKey] ?: 0L }.first()
-        val currentDay = System.currentTimeMillis() / (1000 * 60 * 60 * 24)
-        if (lastUpdate != currentDay) {
-          dataStore.edit { it[LastAiRecommendationUpdateDayKey] = currentDay }
-          try {
-            AiRecommendationHelper.generateRecommendations(this@MainActivity)
-          } catch (e: Exception) {
-            Timber.w(e, "AI recommendations generation failed (network/DB); app continues")
-          }
-        }
-      }
-
+    lifecycleScope.launch(Dispatchers.IO) {
       dataStore.data
         .map {
           (try {
@@ -468,19 +458,21 @@ class MainActivity : ComponentActivity() {
           }) ?: false
         }
         .distinctUntilChanged()
-        .collectLatest {
-          if (it) {
-            window.setFlags(
-              WindowManager.LayoutParams.FLAG_SECURE,
-              WindowManager.LayoutParams.FLAG_SECURE,
-            )
-          } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        .collectLatest { secure ->
+          withContext(Dispatchers.Main) {
+            if (secure) {
+              window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE,
+              )
+            } else {
+              window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
           }
         }
     }
 
-    lifecycleScope.launch {
+    lifecycleScope.launch(Dispatchers.IO) {
       val aiRecommendationsEnabled =
         dataStore.data.map { it[AiRecommendationsKey] ?: false }.first()
       if (aiRecommendationsEnabled) {
@@ -488,11 +480,7 @@ class MainActivity : ComponentActivity() {
         val currentDay = System.currentTimeMillis() / (1000 * 60 * 60 * 24)
         if (lastUpdate != currentDay) {
           dataStore.edit { it[LastAiRecommendationUpdateDayKey] = currentDay }
-          try {
-            AiRecommendationHelper.generateRecommendations(this@MainActivity)
-          } catch (e: Exception) {
-            Timber.w(e, "AI recommendations generation failed (network/DB); app continues")
-          }
+          AiRecommendationHelper.generateRecommendations(this@MainActivity)
         }
       }
 
@@ -607,8 +595,7 @@ class MainActivity : ComponentActivity() {
         // Only mark the version seen once its changelog is actually shown (see
         // onDismiss below) — if the fetch fails here, retry on the next launch
         // instead of losing that version's release notes forever.
-        whatsNewInfo =
-          echo.music.iad1tya.echomusic.updater.fetchChangelogForVersion(context, currentVersion)
+        whatsNewInfo = echo.music.iad1tya.echomusic.updater.fetchChangelogForVersion(context, currentVersion)
       }
     }
 
@@ -751,7 +738,11 @@ class MainActivity : ComponentActivity() {
     LaunchedEffect(useDarkTheme) { setSystemBarAppearance(useDarkTheme) }
 
     val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = false)
-    val pureBlack = remember(pureBlackEnabled, useDarkTheme) { pureBlackEnabled && useDarkTheme }
+    val isNothingTheme by rememberPreference(IsNothingThemeKey, defaultValue = false)
+    val pureBlack =
+      remember(pureBlackEnabled, useDarkTheme, isNothingTheme) {
+        (pureBlackEnabled || isNothingTheme) && useDarkTheme
+      }
     val isMonochrome by rememberPreference(IsMonochromeThemeKey, defaultValue = false)
 
     val (selectedThemeColorInt) =
@@ -766,9 +757,15 @@ class MainActivity : ComponentActivity() {
       enableAlbumArtThemeRecoloring,
       isEffectivelyPlaying,
       selectedThemeColor,
+      isNothingTheme,
     ) {
       val connection = playerConnection
-      if (!enableAlbumArtThemeRecoloring || !isEffectivelyPlaying || connection == null) {
+      if (
+        isNothingTheme ||
+          !enableAlbumArtThemeRecoloring ||
+          !isEffectivelyPlaying ||
+          connection == null
+      ) {
         themeColor = selectedThemeColor
         return@LaunchedEffect
       }
@@ -808,6 +805,7 @@ class MainActivity : ComponentActivity() {
       darkTheme = useDarkTheme,
       pureBlack = pureBlack,
       isMonochrome = isMonochrome,
+      isNothingTheme = isNothingTheme,
       themeColor = themeColor,
     ) {
       val hapticHelper = rememberHapticHelper()
@@ -856,10 +854,17 @@ class MainActivity : ComponentActivity() {
           )
         }
       }
+      val nothingTokens = MaterialTheme.nothing
       BoxWithConstraints(
         modifier =
           Modifier.fillMaxSize()
-            .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
+            .background(
+              when {
+                isNothingTheme -> nothingTokens.canvas
+                pureBlack -> Color.Black
+                else -> MaterialTheme.colorScheme.surface
+              },
+            )
             .pointerInput(hapticHelper) {
               if (hapticHelper.masterEnabled && hapticHelper.clickEnabled) {
                 awaitPointerEventScope {
@@ -1004,10 +1009,13 @@ class MainActivity : ComponentActivity() {
           )
 
         val (useFloatingNavBar) = rememberPreference(UseFloatingNavBarKey, defaultValue = false)
+        val (collapseNavBarOnScroll) =
+          rememberPreference(CollapseNavBarOnScrollKey, defaultValue = true)
         val floatingNavBarScrollConnection =
-          rememberFloatingTabBarScrollConnection(scrollThreshold = 20.dp)
+          rememberFloatingTabBarScrollConnection(scrollThreshold = 40.dp)
         val isDefaultNavCollapsed =
-          !useFloatingNavBar &&
+          collapseNavBarOnScroll &&
+            !useFloatingNavBar &&
             !showRail &&
             shouldShowNavigationBar &&
             floatingNavBarScrollConnection.isInline
@@ -1029,10 +1037,9 @@ class MainActivity : ComponentActivity() {
             expandedBound = maxHeight,
             collapsedBoundAnimationSpec =
               if (!useFloatingNavBar && !showRail && shouldShowNavigationBar) {
-                androidx.compose.animation.core.tween(
-                  durationMillis = 220,
-                  delayMillis = if (isDefaultNavCollapsed) 25 else 0,
-                  easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                androidx.compose.animation.core.spring(
+                  stiffness = 500f,
+                  dampingRatio = 0.9f,
                 )
               } else {
                 NavigationBarAnimationSpec
@@ -1222,14 +1229,11 @@ class MainActivity : ComponentActivity() {
           if (activeIntent != null) {
             handleWidgetAction(activeIntent)
           }
-          if (activeIntent?.getBooleanExtra(echo.music.iad1tya.echomusic.UpdateNotificationHelper.EXTRA_OPEN_UPDATES, false) == true) {
-            navController.navigate("update") { launchSingleTop = true }
-            activeIntent.removeExtra(echo.music.iad1tya.echomusic.UpdateNotificationHelper.EXTRA_OPEN_UPDATES)
-          } else if (pendingIntent != null) {
+          if (pendingIntent != null) {
             handleDeepLinkIntent(pendingIntent!!, navController)
             handleRecognitionIntent(pendingIntent!!, navController)
-            handleAodModeIntent(pendingIntent!!, navController)
             handleAssistantSearchIntent(pendingIntent!!, navController)
+            handleAodModeIntent(pendingIntent!!, navController)
             pendingIntent = null
           } else if (
             intent != null &&
@@ -1252,10 +1256,7 @@ class MainActivity : ComponentActivity() {
           val listener =
             Consumer<Intent> { newIntent ->
               handleWidgetAction(newIntent)
-              if (newIntent.getBooleanExtra(echo.music.iad1tya.echomusic.UpdateNotificationHelper.EXTRA_OPEN_UPDATES, false)) {
-                navController.navigate("update") { launchSingleTop = true }
-                newIntent.removeExtra(echo.music.iad1tya.echomusic.UpdateNotificationHelper.EXTRA_OPEN_UPDATES)
-              } else if (
+              if (
                 newIntent.action == Intent.ACTION_VIEW || newIntent.action == Intent.ACTION_SEND
               ) {
                 handleDeepLinkIntent(newIntent, navController)
@@ -1289,7 +1290,12 @@ class MainActivity : ComponentActivity() {
         val showHistoryButton =
           remember(pauseListenHistory, eventCount) { !(pauseListenHistory && eventCount == 0) }
 
-        val baseBg = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+        val baseBg =
+          when {
+            isNothingTheme -> nothingTokens.canvas
+            pureBlack -> Color.Black
+            else -> MaterialTheme.colorScheme.surfaceContainer
+          }
 
         val (liquidGlassGlobalEnabled) =
           rememberPreference(LiquidGlassGlobalEnabledKey, defaultValue = false)
@@ -1319,6 +1325,7 @@ class MainActivity : ComponentActivity() {
 
         val glassEffectConfig =
           remember(
+            isNothingTheme,
             liquidGlassGlobalEnabled,
             useFloatingNavBar,
             liquidGlassVibrancy,
@@ -1334,25 +1341,34 @@ class MainActivity : ComponentActivity() {
             liquidGlassMiniPlayerEnabled,
             liquidGlassNavBarEnabled,
           ) {
-            GlassEffectConfig(
-              globalEnabled = liquidGlassGlobalEnabled,
-              vibrancy = liquidGlassVibrancy,
-              blurRadius = liquidGlassBlurRadius,
-              lensHeight = liquidGlassLensHeight,
-              lensAmount = liquidGlassLensAmount,
-              chromaticAberration = liquidGlassChromaticAberration,
-              depthEffect = liquidGlassDepthEffect,
-              surfaceTintColor =
-                if (liquidGlassSurfaceTintColorInt == 0) Color.Unspecified
-                else Color(liquidGlassSurfaceTintColorInt),
-              surfaceOpacity = liquidGlassSurfaceOpacity,
-              textColor =
-                if (liquidGlassTextColorInt == 0) Color.Unspecified
-                else Color(liquidGlassTextColorInt),
-              playerEnabled = liquidGlassPlayerEnabled,
-              miniPlayerEnabled = liquidGlassMiniPlayerEnabled,
-              navBarEnabled = liquidGlassNavBarEnabled,
-            )
+            if (isNothingTheme) {
+              GlassEffectConfig(
+                globalEnabled = false,
+                playerEnabled = false,
+                miniPlayerEnabled = false,
+                navBarEnabled = false,
+              )
+            } else {
+              GlassEffectConfig(
+                globalEnabled = liquidGlassGlobalEnabled,
+                vibrancy = liquidGlassVibrancy,
+                blurRadius = liquidGlassBlurRadius,
+                lensHeight = liquidGlassLensHeight,
+                lensAmount = liquidGlassLensAmount,
+                chromaticAberration = liquidGlassChromaticAberration,
+                depthEffect = liquidGlassDepthEffect,
+                surfaceTintColor =
+                  if (liquidGlassSurfaceTintColorInt == 0) Color.Unspecified
+                  else Color(liquidGlassSurfaceTintColorInt),
+                surfaceOpacity = liquidGlassSurfaceOpacity,
+                textColor =
+                  if (liquidGlassTextColorInt == 0) Color.Unspecified
+                  else Color(liquidGlassTextColorInt),
+                playerEnabled = liquidGlassPlayerEnabled,
+                miniPlayerEnabled = liquidGlassMiniPlayerEnabled,
+                navBarEnabled = liquidGlassNavBarEnabled,
+              )
+            }
           }
 
         val appBackdrop = rememberLayerBackdrop {
@@ -1401,7 +1417,11 @@ class MainActivity : ComponentActivity() {
           LocalRingtoneViewModel provides ringtoneViewModel,
           LocalDatabase provides database,
           LocalContentColor provides
-            if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface),
+            when {
+              isNothingTheme -> nothingTokens.textPrimary
+              pureBlack -> Color.White
+              else -> contentColorFor(MaterialTheme.colorScheme.surface)
+            },
           LocalPlayerConnection provides playerConnection,
           LocalPlayerAwareWindowInsets provides playerAwareWindowInsets,
           LocalDownloadUtil provides downloadUtil,
@@ -1427,25 +1447,42 @@ class MainActivity : ComponentActivity() {
                   val headerShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
                   TopAppBar(
                     title = {
-                      Text(
-                        text = currentTitle,
-                        style =
-                          MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 24.sp,
-                          ),
-                        // The title settles as the bar condenses: a touch smaller, a touch higher,
-                        // never enough to lose legibility on the fill.
-                        modifier =
-                          Modifier.graphicsLayer {
-                            val condensed = topAppBarScrollBehavior.state.collapsedFraction
-                            alpha = 1f - 0.12f * condensed
-                            translationY = -2.dp.toPx() * condensed
-                            val scale = 1f - 0.02f * condensed
-                            scaleX = scale
-                            scaleY = scale
-                          },
-                      )
+                      if (isNothingTheme) {
+                        Row(
+                          verticalAlignment = Alignment.CenterVertically,
+                          horizontalArrangement =
+                            androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        ) {
+                          Box(
+                            modifier = Modifier.size(7.dp).clip(CircleShape).background(NothingRed),
+                          )
+                          Text(
+                            text = currentTitle.uppercase(),
+                            style = NothingTextStyles.screenTitle,
+                            color = nothingTokens.textPrimary,
+                          )
+                        }
+                      } else {
+                        Text(
+                          text = currentTitle,
+                          style =
+                            MaterialTheme.typography.titleLarge.copy(
+                              fontWeight = FontWeight.Bold,
+                              fontSize = 24.sp,
+                            ),
+                          // The title settles as the bar condenses: a touch smaller, a touch higher,
+                          // never enough to lose legibility on the fill.
+                          modifier =
+                            Modifier.graphicsLayer {
+                              val condensed = topAppBarScrollBehavior.state.collapsedFraction
+                              alpha = 1f - 0.12f * condensed
+                              translationY = -2.dp.toPx() * condensed
+                              val scale = 1f - 0.02f * condensed
+                              scaleX = scale
+                              scaleY = scale
+                            },
+                        )
+                      }
                     },
                     actions = {
                       if (showHistoryButton) {
@@ -1501,26 +1538,38 @@ class MainActivity : ComponentActivity() {
                           modifier = Modifier.size(34.dp),
                           contentAlignment = Alignment.Center,
                         ) {
-                          // Light Red Story / Wrapped Ring with slight gentle animation
-                          Box(
-                            modifier =
-                              Modifier.fillMaxSize()
-                                .rotate(profileRingAngle)
-                                .border(
-                                  width = 2.dp,
-                                  brush =
-                                    Brush.sweepGradient(
-                                      listOf(
-                                        Color(0xFFFF5252).copy(alpha = profileRingAlpha),
-                                        Color(0xFFFF7A8A).copy(alpha = profileRingAlpha * 0.85f),
-                                        Color(0xFFFF8E9E).copy(alpha = profileRingAlpha),
-                                        Color(0xFFFF6B6B).copy(alpha = profileRingAlpha * 0.9f),
-                                        Color(0xFFFF5252).copy(alpha = profileRingAlpha),
+                          if (isNothingTheme) {
+                            Box(
+                              modifier =
+                                Modifier.fillMaxSize()
+                                  .border(
+                                    width = 1.dp,
+                                    color = nothingTokens.border,
+                                    shape = CircleShape,
+                                  ),
+                            )
+                          } else {
+                            // Light Red Story / Wrapped Ring with slight gentle animation
+                            Box(
+                              modifier =
+                                Modifier.fillMaxSize()
+                                  .rotate(profileRingAngle)
+                                  .border(
+                                    width = 2.dp,
+                                    brush =
+                                      Brush.sweepGradient(
+                                        listOf(
+                                          Color(0xFFFF5252).copy(alpha = profileRingAlpha),
+                                          Color(0xFFFF7A8A).copy(alpha = profileRingAlpha * 0.85f),
+                                          Color(0xFFFF8E9E).copy(alpha = profileRingAlpha),
+                                          Color(0xFFFF6B6B).copy(alpha = profileRingAlpha * 0.9f),
+                                          Color(0xFFFF5252).copy(alpha = profileRingAlpha),
+                                        ),
                                       ),
-                                    ),
-                                  shape = CircleShape,
-                                ),
-                          )
+                                    shape = CircleShape,
+                                  ),
+                            )
+                          }
                           if (accountImageUrl != null) {
                             AsyncImage(
                               model = accountImageUrl,
@@ -1541,8 +1590,12 @@ class MainActivity : ComponentActivity() {
                     scrollBehavior = topAppBarScrollBehavior,
                     colors =
                       TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent,
+                        containerColor =
+                          if (isNothingTheme) nothingTokens.canvas
+                          else Color.Transparent,
+                        scrolledContainerColor =
+                          if (isNothingTheme) nothingTokens.canvas
+                          else Color.Transparent,
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
                         actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1550,27 +1603,36 @@ class MainActivity : ComponentActivity() {
                     windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top),
                     modifier =
                       Modifier.windowInsetsPadding(
-                          if (showRail) {
-                            WindowInsets(left = NavigationBarHeight)
-                              .add(cutoutInsets.only(WindowInsetsSides.Start))
+                        if (showRail) {
+                          WindowInsets(left = NavigationBarHeight)
+                            .add(cutoutInsets.only(WindowInsetsSides.Start))
+                        } else {
+                          cutoutInsets.only(WindowInsetsSides.Start + WindowInsetsSides.End)
+                        },
+                      )
+                        .then(
+                          if (isNothingTheme) {
+                            Modifier
                           } else {
-                            cutoutInsets.only(WindowInsetsSides.Start + WindowInsetsSides.End)
+                            // The glass pane the header sits on; the Nothing theme keeps its flat
+                            // canvas instead, so the pane is only drawn off that theme.
+                            Modifier.glassSurface(
+                              level = GlassLevel.Card,
+                              shape = headerShape,
+                              carriesText = true,
+                              elevation = 10.dp,
+                            )
+                              // A sheen that tracks the scroll instead of looping: the highlight
+                              // crosses the pane as the feed moves under it, and holds still when
+                              // the feed does.
+                              .liquidSheen(
+                                color = headerGlass.borderLight,
+                                progress = { topAppBarScrollBehavior.state.collapsedFraction },
+                                alpha = 0.14f,
+                                bandFraction = 1.25f,
+                                shape = headerShape,
+                              )
                           },
-                        )
-                        .glassSurface(
-                          level = GlassLevel.Card,
-                          shape = headerShape,
-                          carriesText = true,
-                          elevation = 10.dp,
-                        )
-                        // A sheen that tracks the scroll instead of looping: the highlight crosses
-                        // the pane as the feed moves under it, and holds still when the feed does.
-                        .liquidSheen(
-                          color = headerGlass.borderLight,
-                          progress = { topAppBarScrollBehavior.state.collapsedFraction },
-                          alpha = 0.14f,
-                          bandFraction = 1.25f,
-                          shape = headerShape,
                         ),
                   )
                 }
@@ -1630,7 +1692,6 @@ class MainActivity : ComponentActivity() {
                     showLyricsRequested = showLyricsRequested,
                     onLyricsShown = { showLyricsRequested = false },
                     isInlineWithNav = isDefaultNavCollapsed,
-                    dockedInNavBar = hasDockedPlayerAccessory,
                   )
 
                   val navSlideDistance =
@@ -1697,7 +1758,20 @@ class MainActivity : ComponentActivity() {
                             },
                           )
                           .height(navSlideDistance)
-                          .offset(y = navOffsetY),
+                          .graphicsLayer {
+                            val slidePx = navSlideDistance.toPx()
+                            val navBarHeightPx = navigationBarHeight.toPx()
+                            translationY =
+                              if (navBarHeightPx == 0f) {
+                                slidePx
+                              } else {
+                                val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
+                                val slideOffset = slidePx * progress
+                                val hideOffset =
+                                  slidePx * (1f - navBarHeightPx / NavigationBarHeight.toPx())
+                                slideOffset + hideOffset
+                              }
+                          },
                     ) {
                       FloatingNavigationToolbar(
                         items = navigationItems,
@@ -1787,7 +1861,6 @@ class MainActivity : ComponentActivity() {
                     showLyricsRequested = showLyricsRequested,
                     onLyricsShown = { showLyricsRequested = false },
                     isInlineWithNav = isDefaultNavCollapsed,
-                    dockedInNavBar = hasDockedPlayerAccessory,
                   )
                 }
 
@@ -1891,8 +1964,8 @@ class MainActivity : ComponentActivity() {
                     if (onSettingsRoute) {
                       SettingsAmbientGlow(modifier = Modifier.fillMaxSize())
                     }
-                    NavHost(
-                      navController = navController,
+                NavHost(
+                  navController = navController,
                   startDestination =
                     when (tabOpenedFromShortcut ?: defaultOpenTab) {
                       NavigationTab.HOME -> Screens.Home
@@ -1968,7 +2041,23 @@ class MainActivity : ComponentActivity() {
                       } + fadeOut(tween(400, easing = EmphasizedEasing))
                   },
                   modifier =
-                    Modifier.layerBackdrop(appBackdrop)
+                    Modifier.then(
+                        if (
+                          glassEffectConfig.isEnabledFor(
+                            echo.music.iad1tya.ui.component.GlassComponent.NAV_BAR,
+                          ) ||
+                            glassEffectConfig.isEnabledFor(
+                              echo.music.iad1tya.ui.component.GlassComponent.MINI_PLAYER,
+                            ) ||
+                            glassEffectConfig.isEnabledFor(
+                              echo.music.iad1tya.ui.component.GlassComponent.PLAYER,
+                            )
+                        ) {
+                          Modifier.layerBackdrop(appBackdrop)
+                        } else {
+                          Modifier
+                        },
+                      )
                       .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
                 ) {
                   navigationBuilder(
@@ -2010,7 +2099,7 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                 ) {
                   Text(
-                    "Enter the 6-digit Himangshu Connect code shown on ${pairReq.peer.name} to bind devices and sync.",
+                    "Enter the 6-digit Echo Connect code shown on ${pairReq.peer.name} to bind devices and sync.",
                   )
                   androidx.compose.material3.OutlinedTextField(
                     value = codeInput,
@@ -2185,6 +2274,14 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  private fun handleAodModeIntent(
+    intent: Intent,
+    navController: NavHostController,
+  ) {
+    if (intent.action != ACTION_AOD_MODE) return
+    navController.navigate("aod_screen") { launchSingleTop = true }
+  }
+
   private fun handleDeepLinkIntent(intent: Intent, navController: NavHostController) {
     var uri = intent.data
     if (uri == null) {
@@ -2342,14 +2439,6 @@ class MainActivity : ComponentActivity() {
     navController.navigate(if (autoStart) "recognition?autoStart=true" else "recognition") {
       launchSingleTop = true
     }
-  }
-
-  private fun handleAodModeIntent(
-    intent: Intent,
-    navController: NavHostController,
-  ) {
-    if (intent.action != ACTION_AOD_MODE) return
-    navController.navigate("aod_screen") { launchSingleTop = true }
   }
 
   private fun handleAssistantSearchIntent(

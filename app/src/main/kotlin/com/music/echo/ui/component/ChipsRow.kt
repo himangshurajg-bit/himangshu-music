@@ -8,8 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Done
@@ -52,16 +52,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import echo.music.iad1tya.R
 import echo.music.iad1tya.ui.screens.OptionStats
-import echo.music.iad1tya.ui.component.glass.glassPressSheen
-import echo.music.iad1tya.ui.component.glass.glassRim
-import echo.music.iad1tya.ui.component.glass.edgeLight
-import echo.music.iad1tya.ui.component.glass.glassSelectionSheen
-import echo.music.iad1tya.ui.component.glass.liquidGlide
-import echo.music.iad1tya.ui.component.glass.rememberGlassMotion
-import echo.music.iad1tya.ui.component.glass.selectionPopScale
-import echo.music.iad1tya.ui.theme.rajGlass
+import echo.music.iad1tya.ui.theme.NothingRed
+import echo.music.iad1tya.ui.theme.NothingTextStyles
+import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.nothing
 
 @Composable
 fun <E> ChipsRow(
@@ -69,10 +66,11 @@ fun <E> ChipsRow(
   currentValue: E,
   onValueUpdate: (E) -> Unit,
   modifier: Modifier = Modifier,
-  containerColor: Color = rajGlass().fillTop.copy(alpha = rajGlass().pillAlpha),
+  containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
   leading: (@Composable () -> Unit)? = null,
 ) {
-  val glass = rajGlass()
+  val isNothing = MaterialTheme.isNothingTheme
+  val tokens = MaterialTheme.nothing
   Row(
     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     modifier =
@@ -94,7 +92,7 @@ fun <E> ChipsRow(
 
       val cornerRadius by
         animateDpAsState(
-          targetValue = 12.dp,
+          targetValue = if (isNothing) 999.dp else 12.dp,
           animationSpec =
             spring(
               dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -103,94 +101,66 @@ fun <E> ChipsRow(
           label = "corner_radius",
         )
 
-      val chipInteraction = remember(value) { MutableInteractionSource() }
-      val motion = rememberGlassMotion()
-      val pressed by chipInteraction.collectIsPressedAsState()
-      val pressScale by
-        animateFloatAsState(
-          targetValue = if (pressed && motion.enabled) 0.94f else 1f,
-          animationSpec = if (pressed) motion.press else motion.release,
-          label = "chipPressScale",
-        )
-      val popScale = selectionPopScale(selected = isSelected)
-      val chipShape = RoundedCornerShape(cornerRadius)
-
-      Box(
-        modifier =
-          Modifier.graphicsLayer {
-              scaleX = pressScale * popScale
-              scaleY = pressScale * popScale
-            }
-            // The sheen layer below is a plain rectangle drawn at the chip's full size, so the whole
-            // group is clipped to the chip shape: without this the band bleeds outside the rounded
-            // pill and, at rest, paints a hard-edged rectangle beside every chip.
-            .clip(chipShape)
-            .then(
-              if (pressed) Modifier.glassRim(color = glass.glowPrimary, shape = chipShape, alpha = 0.65f)
-              else Modifier
-            )
-            // The rim light travels along the chip's edge, so a selected or pressed chip reads as
-            // lit glass instead of a tinted rectangle.
-            .edgeLight(color = glass.borderLight, shape = chipShape, alpha = 0.34f)
-      ) {
       FilterChip(
-        label = { Text(label) },
+        label = {
+          Text(
+            text = if (isNothing) label.uppercase() else label,
+            style =
+              if (isNothing) NothingTextStyles.monoBadge.copy(fontSize = 11.sp)
+              else MaterialTheme.typography.labelLarge,
+          )
+        },
         selected = isSelected,
         colors =
-          FilterChipDefaults.filterChipColors(
-            containerColor = containerColor,
-            selectedContainerColor = MaterialTheme.colorScheme.onSurface,
-            selectedLabelColor = MaterialTheme.colorScheme.surface,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.surface,
-          ),
+          if (isNothing) {
+            FilterChipDefaults.filterChipColors(
+              containerColor = tokens.surface1,
+              labelColor = tokens.textSecondary,
+              selectedContainerColor = tokens.textPrimary,
+              selectedLabelColor = tokens.canvas,
+              selectedLeadingIconColor = NothingRed,
+            )
+          } else {
+            FilterChipDefaults.filterChipColors(
+              containerColor = containerColor,
+              selectedContainerColor = MaterialTheme.colorScheme.onSurface,
+              selectedLabelColor = MaterialTheme.colorScheme.surface,
+              selectedLeadingIconColor = MaterialTheme.colorScheme.surface,
+            )
+          },
         onClick = { onValueUpdate(value) },
         leadingIcon =
           if (isSelected) {
-            {
-              Icon(
-                imageVector = Icons.Filled.Done,
-                contentDescription = null,
-                modifier = Modifier.size(FilterChipDefaults.IconSize),
-              )
+            if (isNothing) {
+              {
+                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(NothingRed))
+              }
+            } else {
+              {
+                Icon(
+                  imageVector = Icons.Filled.Done,
+                  contentDescription = null,
+                  modifier = Modifier.size(FilterChipDefaults.IconSize),
+                )
+              }
             }
           } else {
             null
           },
-        shape = chipShape,
-        interactionSource = chipInteraction,
-        // Glass hairline on the unselected chips; the selected chip stays solid onSurface so it
-        // reads as chosen rather than merely lit.
+        shape = if (isNothing) CircleShape else RoundedCornerShape(cornerRadius),
         border =
-          if (isSelected) null
-          else BorderStroke(1.dp, glass.borderLight.copy(alpha = 0.30f)),
+          if (isNothing) {
+            BorderStroke(1.dp, if (isSelected) tokens.textPrimary else tokens.border)
+          } else null,
         modifier =
           Modifier.animateContentSize(
-              animationSpec =
-                spring(
-                  dampingRatio = Spring.DampingRatioMediumBouncy,
-                  stiffness = Spring.StiffnessMedium,
-                ),
-            ),
+            animationSpec =
+              spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium,
+              ),
+          ),
       )
-
-        // The liquid sheen rides above the chip, so it reads as light crossing the surface. It is
-        // clipped to the chip shape by both the box above and the sheen's own shape clip.
-        Box(
-          modifier =
-            Modifier.matchParentSize()
-              .liquidGlide(color = glass.borderLight, shape = chipShape, alpha = 0.10f)
-              .glassPressSheen(
-                interactionSource = chipInteraction,
-                color = glass.glowPrimary,
-                shape = chipShape,
-              )
-              .glassSelectionSheen(
-                selected = isSelected,
-                color = glass.glowPrimary,
-                shape = chipShape,
-              )
-        )
-      }
 
       Spacer(Modifier.width(8.dp))
     }
@@ -209,6 +179,8 @@ fun <Int> ChoiceChipsRow(
   modifier: Modifier = Modifier,
   containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
+  val isNothing = MaterialTheme.isNothingTheme
+  val tokens = MaterialTheme.nothing
   var menuExpanded by remember { mutableStateOf(false) }
 
   var expandIconDegree by remember { mutableFloatStateOf(0f) }
@@ -230,20 +202,23 @@ fun <Int> ChoiceChipsRow(
       Box(contentAlignment = Alignment.Center) {
         FilterChip(
           selected = false,
-          modifier = Modifier.padding(horizontal = 4.dp).liquidBounceFeedback(),
+          modifier = Modifier.padding(horizontal = 4.dp),
           onClick = {
             menuExpanded = !menuExpanded
             expandIconDegree -= 180
           },
           label = {
+            val selectedLabel =
+              when (selectedOption) {
+                OptionStats.WEEKS -> stringResource(id = R.string.weeks)
+                OptionStats.MONTHS -> stringResource(id = R.string.months)
+                OptionStats.YEARS -> stringResource(id = R.string.years)
+                OptionStats.CONTINUOUS -> stringResource(id = R.string.continuous)
+              }
             Text(
-              text =
-                when (selectedOption) {
-                  OptionStats.WEEKS -> stringResource(id = R.string.weeks)
-                  OptionStats.MONTHS -> stringResource(id = R.string.months)
-                  OptionStats.YEARS -> stringResource(id = R.string.years)
-                  OptionStats.CONTINUOUS -> stringResource(id = R.string.continuous)
-                },
+              text = if (isNothing) selectedLabel.uppercase() else selectedLabel,
+              style =
+                if (isNothing) NothingTextStyles.monoBadge else MaterialTheme.typography.labelLarge,
             )
           },
           leadingIcon = {
@@ -260,14 +235,19 @@ fun <Int> ChoiceChipsRow(
               modifier = Modifier.graphicsLayer(rotationZ = rotationAnimation),
             )
           },
-          shape = RoundedCornerShape(16.dp),
-          border = null,
+          shape = if (isNothing) CircleShape else RoundedCornerShape(16.dp),
+          border = if (isNothing) BorderStroke(1.dp, tokens.border) else null,
           colors =
             FilterChipDefaults.filterChipColors(
-              containerColor = containerColor,
-              selectedContainerColor = MaterialTheme.colorScheme.onSurface,
-              labelColor = MaterialTheme.colorScheme.onSurface,
-              selectedLabelColor = MaterialTheme.colorScheme.surface,
+              containerColor = if (isNothing) tokens.surface1 else containerColor,
+              selectedContainerColor =
+                if (isNothing) tokens.textPrimary else MaterialTheme.colorScheme.onSurface,
+              labelColor =
+                if (isNothing) tokens.textPrimary else MaterialTheme.colorScheme.onSurface,
+              selectedLabelColor =
+                if (isNothing) tokens.canvas else MaterialTheme.colorScheme.surface,
+              iconColor =
+                if (isNothing) tokens.textSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
             ),
         )
 
@@ -304,7 +284,7 @@ fun <Int> ChoiceChipsRow(
 
         val cornerRadius by
           animateDpAsState(
-            targetValue = 12.dp,
+            targetValue = if (isNothing) 999.dp else 12.dp,
             animationSpec =
               spring(
                 dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -314,30 +294,52 @@ fun <Int> ChoiceChipsRow(
           )
 
         FilterChip(
-          label = { Text(label) },
+          label = {
+            Text(
+              text = if (isNothing) label.uppercase() else label,
+              style =
+                if (isNothing) NothingTextStyles.monoBadge else MaterialTheme.typography.labelLarge,
+            )
+          },
           selected = isSelected,
           colors =
             FilterChipDefaults.filterChipColors(
-              containerColor = containerColor,
-              selectedContainerColor = MaterialTheme.colorScheme.onSurface,
-              selectedLabelColor = MaterialTheme.colorScheme.surface,
-              selectedLeadingIconColor = MaterialTheme.colorScheme.surface,
+              containerColor = if (isNothing) tokens.surface1 else containerColor,
+              selectedContainerColor =
+                if (isNothing) tokens.textPrimary else MaterialTheme.colorScheme.onSurface,
+              labelColor =
+                if (isNothing) tokens.textSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+              selectedLabelColor =
+                if (isNothing) tokens.canvas else MaterialTheme.colorScheme.surface,
+              selectedLeadingIconColor =
+                if (isNothing) tokens.canvas else MaterialTheme.colorScheme.surface,
             ),
           onClick = { onValueUpdate(value) },
           leadingIcon =
             if (isSelected) {
               {
-                Icon(
-                  imageVector = Icons.Filled.Done,
-                  contentDescription = null,
-                  modifier = Modifier.size(FilterChipDefaults.IconSize),
-                )
+                if (isNothing) {
+                  Box(
+                    modifier = Modifier.size(6.dp).clip(CircleShape).background(NothingRed),
+                  )
+                } else {
+                  Icon(
+                    imageVector = Icons.Filled.Done,
+                    contentDescription = null,
+                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                  )
+                }
               }
             } else {
               null
             },
           shape = RoundedCornerShape(cornerRadius),
-          border = null,
+          border =
+            if (isNothing) {
+              BorderStroke(1.dp, if (isSelected) tokens.textPrimary else tokens.border)
+            } else {
+              null
+            },
           modifier =
             Modifier.padding(horizontal = 4.dp)
               .animateContentSize(
@@ -346,8 +348,7 @@ fun <Int> ChoiceChipsRow(
                     dampingRatio = Spring.DampingRatioMediumBouncy,
                     stiffness = Spring.StiffnessMedium,
                   ),
-              )
-              .liquidBounceFeedback(),
+              ),
         )
       }
     }

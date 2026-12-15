@@ -185,11 +185,11 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
-## ONNX Runtime (RajTune stem splitter, offline KUIELab)
-# Official ONNX Runtime consumer rules: keep JNI entry points.
+# ONNX Runtime (Beat This! beat tracking): its JNI code finds these classes, fields and methods
+# by name; renamed or removed by R8 the native run() aborts the process.
 -keep class ai.onnxruntime.** { *; }
--keep class ai.onnxruntime.**$$* { *; }
--keepclasseswithmembers class ai.onnxruntime.** { *; }
+-keepclasseswithmembernames class ai.onnxruntime.** { native <methods>; }
+-dontwarn ai.onnxruntime.**
 # jlargearrays (transitive via ONNX) references sun.misc.Cleaner,
 # unavailable on Android; suppress its phantom missing-class error.
 -dontwarn sun.misc.Cleaner

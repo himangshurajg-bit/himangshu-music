@@ -1,6 +1,7 @@
 package echo.music.iad1tya.playback
 
 import android.content.Context
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -144,6 +145,38 @@ class PlayerConnection(
       )
 
   val mediaMetadata = MutableStateFlow(player.currentMetadata)
+
+  /**
+   * The song a mix shows before the player moves to it: only while it still is the song about to
+   * play. A show left over from a mix that is over (or one whose next item changed) must never
+   * replace what the player is doing: a stale item kept one length on screen for every song, and a
+   * position that ran past it.
+   */
+  private fun mixShownItem(): MediaItem? {
+    val shown = MixDisplay.item ?: return null
+    val currentId = runCatching { player.currentMediaItem?.mediaId }.getOrNull() ?: return null
+    if (shown.mediaId == currentId) return null
+    val nextIndex =
+      runCatching { player.nextMediaItemIndex }
+        .getOrDefault(androidx.media3.common.C.INDEX_UNSET)
+    if (nextIndex == androidx.media3.common.C.INDEX_UNSET) return null
+    val nextId = runCatching { player.getMediaItemAt(nextIndex).mediaId }.getOrNull()
+    return shown.takeIf { it.mediaId == nextId }
+  }
+
+  /** The position the screen shows: during a mix, the next song's once it is shown (see MixDisplay). */
+  val displayPosition: Long
+    get() = mixShownItem()?.let { MixDisplay.positionMs() } ?: player.currentPosition
+
+  /** The length the screen shows, likewise. */
+  val displayDuration: Long
+    get() {
+      mixShownItem()?.let { item ->
+        item.mediaMetadata.durationMs?.takeIf { it > 0 }?.let { return it }
+        item.metadata?.duration?.takeIf { it > 0 }?.let { return it * 1000L }
+      }
+      return player.duration
+    }
   val currentSong = mediaMetadata.flatMapLatest { database.song(it?.id) }
   val currentLyrics = mediaMetadata.flatMapLatest { mediaMetadata ->
     database.lyrics(mediaMetadata?.id)
@@ -167,7 +200,7 @@ class PlayerConnection(
           } catch (_: Exception) {
             null
           }
-        echo.music.iad1tya.playback.PlaybackCutoffGuard.computeEffectiveDuration(
+        echo.music.iad1tya.playback.PlaybackCutoffGuard.computeDisplayDuration(
           meta?.takeIf { it.id == currentId }?.duration,
           playerDur,
         )
@@ -184,6 +217,12 @@ class PlayerConnection(
 
   val canSkipPrevious = MutableStateFlow(true)
   val canSkipNext = MutableStateFlow(true)
+
+  /** Songs the Mix has analyzed out of those still to come, for the queue sheet. */
+  val analysisProgress: kotlinx.coroutines.flow.StateFlow<
+      echo.music.iad1tya.playback.mix.AnalysisQueue.Progress
+    >
+    get() = service.analysisProgress
 
   val error = MutableStateFlow<PlaybackException?>(null)
   val isMuted = service.isMuted
@@ -448,7 +487,7 @@ class PlayerConnection(
         lanSync.nextRemote()
         return
       }
-      player.seekToNext()
+      service.runWithSkipFade(towardNext = true) { player.seekToNext() }
       if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
         player.prepare()
       }
@@ -473,6 +512,8 @@ class PlayerConnection(
         lanSync.previousRemote()
         return
       }
+      // A Next still fading out happens first, so it can't run after this and undo it.
+      service.settlePendingSkip()
 
       if (player.currentPosition > 3000 || !player.hasPreviousMediaItem()) {
         player.seekTo(0)
@@ -484,8 +525,7 @@ class PlayerConnection(
         player.playWhenReady = true
         onRestartSong?.invoke()
       } else {
-
-        player.seekToPreviousMediaItem()
+        fadeToPreviousItem()
         if (
           player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED
         ) {
@@ -496,6 +536,27 @@ class PlayerConnection(
       }
     } catch (e: Exception) {
       Timber.tag(TAG).e(e, "Error in seekToPrevious")
+    }
+  }
+
+  /**
+   * Fades to the previous song, picked now: the song ending on its own or the queue being edited
+   * during the short fade-out must not change where Previous lands.
+   */
+  private fun fadeToPreviousItem() {
+    val target = player.previousMediaItemIndex
+    if (target == C.INDEX_UNSET || target == player.currentMediaItemIndex) {
+      service.runWithSkipFade(towardNext = false) { player.seekToPreviousMediaItem() }
+      return
+    }
+    val targetUid = player.windowUidAt(target)
+    service.runWithSkipFade(towardNext = false) {
+      val index = player.queueIndexOf(targetUid, target)
+      when {
+        index != C.INDEX_UNSET -> player.seekToDefaultPosition(index)
+        // That song was removed meanwhile: go to whatever is before the current song now.
+        player.hasPreviousMediaItem() -> player.seekToPreviousMediaItem()
+      }
     }
   }
 
@@ -510,8 +571,9 @@ class PlayerConnection(
         lanSync.previousRemote()
         return
       }
+      service.settlePendingSkip()
       if (!player.hasPreviousMediaItem()) return
-      player.seekToPreviousMediaItem()
+      fadeToPreviousItem()
       if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
         player.prepare()
       }
