@@ -373,7 +373,8 @@ fun CommunityPlaylistCard(
         IconButton(
           onClick = {
             scope.launch(Dispatchers.IO) {
-              if (dbPlaylist?.playlist == null) {
+              val currentDbPlaylist = dbPlaylist?.playlist
+              if (currentDbPlaylist == null) {
                 database.transaction {
                   val playlistEntity =
                     PlaylistEntity(
@@ -407,10 +408,7 @@ fun CommunityPlaylistCard(
                   }
                 }
               } else {
-                database.transaction {
-                  val currentPlaylist = dbPlaylist!!.playlist
-                  update(currentPlaylist.toggleLike())
-                }
+                database.transaction { update(currentDbPlaylist.toggleLike()) }
               }
             }
           },
@@ -1319,11 +1317,12 @@ fun HomeScreen(
                       ) { index, originalSong ->
                         val song by
                           database.song(originalSong.id).collectAsState(initial = originalSong)
+                        val currentSong = song ?: originalSong
 
                         SongListItem(
-                          song = song!!,
+                          song = currentSong,
                           showInLibraryIcon = true,
-                          isActive = song!!.id == mediaMetadata?.id,
+                          isActive = currentSong.id == mediaMetadata?.id,
                           isPlaying = isPlaying,
                           isSwipeable = false,
                           color = Color.Transparent,
@@ -1334,7 +1333,7 @@ fun HomeScreen(
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 menuState.show {
                                   SongMenu(
-                                    originalSong = song!!,
+                                    originalSong = currentSong,
                                     navController = navController,
                                     onDismiss = menuState::dismiss,
                                   )
@@ -1351,11 +1350,11 @@ fun HomeScreen(
                             Modifier.width(horizontalLazyGridItemWidth)
                               .combinedClickable(
                                 onClick = {
-                                  if (song!!.id == mediaMetadata?.id) {
+                                  if (currentSong.id == mediaMetadata?.id) {
                                     playerConnection.togglePlayPause()
                                   } else {
                                     playerConnection.playQueue(
-                                      YouTubeQueue.radio(song!!.toMediaMetadata()),
+                                      YouTubeQueue.radio(currentSong.toMediaMetadata()),
                                     )
                                   }
                                 },
@@ -1363,7 +1362,7 @@ fun HomeScreen(
                                   haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                   menuState.show {
                                     SongMenu(
-                                      originalSong = song!!,
+                                      originalSong = currentSong,
                                       navController = navController,
                                       onDismiss = menuState::dismiss,
                                     )
@@ -1397,7 +1396,10 @@ fun HomeScreen(
                     onClick = {
                       val recTitle = recommendation.title
                       when (recTitle) {
-                        is Song -> navController.navigate("album/${recTitle.album!!.id}")
+                        is Song ->
+                          recTitle.album?.let { album ->
+                            navController.navigate("album/${album.id}")
+                          }
                         is Album -> navController.navigate("album/${recTitle.id}")
                         is Artist -> navController.navigate("artist/${recTitle.id}")
                         is Playlist -> {}

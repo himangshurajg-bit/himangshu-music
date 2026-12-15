@@ -291,6 +291,9 @@ class MainActivity : ComponentActivity() {
 
   private var playerConnection by mutableStateOf<PlayerConnection?>(null)
 
+  /** True only between a successful [bindService] and its matching [unbindService]. */
+  private var isServiceBound = false
+
   /** Voice requests seen so far; only the latest one may start playback. */
   private var voiceRequestCount = 0
 
@@ -345,11 +348,15 @@ class MainActivity : ComponentActivity() {
       }
     }
 
-    bindService(Intent(this, MusicService::class.java), serviceConnection, BIND_AUTO_CREATE)
+    isServiceBound =
+      bindService(Intent(this, MusicService::class.java), serviceConnection, BIND_AUTO_CREATE)
   }
 
   override fun onStop() {
-    unbindService(serviceConnection)
+    if (isServiceBound) {
+      unbindService(serviceConnection)
+      isServiceBound = false
+    }
     super.onStop()
   }
 
