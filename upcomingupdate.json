@@ -1,15 +1,22 @@
 {
   "features": [
-    "AI/ML API: a ready-made provider preset in AI settings, alongside the existing providers",
-    "Share as Image: enhanced customizer, with the preview matching what actually gets exported",
-    "Ringtone trimmer: redesigned with a Material 3 Expressive layout",
-    "Himangshu Connect: announces the Wi-Fi address instead of the cellular one"
+    "Nothing UI theme: a full monochrome Nothing-style look in Appearance",
+    "Mix (Beta): songs mixed into each other like a DJ would, with Smart Crossmix and a Song Editor",
+    "Discover and Charts: mood/genre pages, country charts, and a YouTube Music-style Top 100",
+    "Wrapped: redesigned with 18 slides, animated stories, a new share-card editor, and Listening Age",
+    "Audio Lab: DSP and reverb presets on Rust kernels, a Rust USB audio driver, and a metadata cleaner",
+    "Appearance sub-pages with live player and Liquid Glass previews",
+    "Player: redesigned song selector, Best Part button, and free Kilo lyrics translation",
+    "Custom app icons from a gallery picture, plus a GTA 6 Vice City icon",
+    "Automatic downloads and screen-off track controls; bottom bar collapse can be turned off",
+    "AI/ML API preset, Share as Image customizer, Material 3 ringtone trimmer, and Himangshu Connect Wi-Fi pairing"
   ],
   "bug_fixes": [
-    "Playback: YouTube Music history sync restored via the playback-tracking fallback, and SponsorBlock/silence skips no longer carry over across queue changes",
-    "Media buttons and track length: system media buttons no longer risk an ANR, and the shown track length is correct",
-    "Player: artwork swipe keeps working when the queue changes; the bit-perfect badge is smaller so timers stay visible",
-    "Lyrics: YouLyPlus word-sync and BetterLyrics parsing fixes; USB DAC manager only registers when bit-perfect is enabled"
+    "Playback: history sync restored, SponsorBlock/silence skips no longer carry over, cached-song quality honoured, and music stops reliably when the app is closed",
+    "Media buttons and track length: no more media-button ANR risk, and the shown track length is correct",
+    "Player: artwork swipe and mini player survive queue changes and rotation; the bit-perfect badge is smaller",
+    "Lyrics: YouLyPlus word-sync, BetterLyrics and TTML parsing fixes; USB DAC manager only registers when bit-perfect is enabled",
+    "Dependencies updated: Kotlin 2.5.0, Firebase, serialization, and extractor libraries"
   ],
   "contributors": [
     "PurveshShinde"
