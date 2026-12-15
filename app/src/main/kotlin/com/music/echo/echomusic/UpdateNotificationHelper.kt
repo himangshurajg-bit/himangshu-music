@@ -27,6 +27,11 @@ object UpdateNotificationHelper {
     val offerKey = "$versionName:$versionCode"
     val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     if (prefs.getString(KEY_LAST_NOTIFIED_OFFER, null) == offerKey) return
+    val canNotify =
+      Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+          PackageManager.PERMISSION_GRANTED
+    if (!canNotify) return
     prefs.edit().putString(KEY_LAST_NOTIFIED_OFFER, offerKey).apply()
 
     val nm = context.getSystemService(NotificationManager::class.java)
@@ -57,12 +62,6 @@ object UpdateNotificationHelper {
         .setAutoCancel(true)
         .build()
 
-    if (
-      Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-          PackageManager.PERMISSION_GRANTED
-    ) {
-      NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notif)
-    }
+    NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notif)
   }
 }

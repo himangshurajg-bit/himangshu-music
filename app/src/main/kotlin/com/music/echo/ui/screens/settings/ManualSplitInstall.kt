@@ -129,6 +129,25 @@ fun ManualSplitInstallCard() {
   }
 }
 
+/**
+ * Returns [name] unless a file with that name already exists in the chosen set, in which case a
+ * numbered sibling is returned. Two picked documents can share a display name (for example the
+ * same split exported twice); staging them under one cache name would silently overwrite the
+ * first file before verification ever sees it.
+ */
+internal fun uniqueManualSplitCacheName(name: String, exists: (String) -> Boolean): String {
+  if (!exists(name)) return name
+  val dotIndex = name.lastIndexOf('.')
+  val stem = if (dotIndex > 0) name.substring(0, dotIndex) else name
+  val extension = if (dotIndex > 0) name.substring(dotIndex) else ""
+  var suffix = 1
+  while (true) {
+    val candidate = "$stem ($suffix)$extension"
+    if (!exists(candidate)) return candidate
+    suffix++
+  }
+}
+
 /** Version string used only for the session label; the manifest checks use the APK itself. */
 private fun versionLabel(context: Context): String =
   runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
@@ -142,7 +161,14 @@ private fun copyToCache(context: Context, uri: Uri, dir: File): File? =
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
           ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
           ?: "split_${System.currentTimeMillis()}.apk"
-      val target = File(dir, name.substringAfterLast('/'))
+      val rawName =
+        name.substringAfterLast('/').takeIf { it.isNotBlank() }
+          ?: "split_${System.currentTimeMillis()}.apk"
+      val target =
+        File(
+          dir,
+          uniqueManualSplitCacheName(rawName) { candidate -> File(dir, candidate).exists() },
+        )
       context.contentResolver.openInputStream(uri)?.use { input ->
         target.outputStream().use { output -> input.copyTo(output) }
       } ?: return null
