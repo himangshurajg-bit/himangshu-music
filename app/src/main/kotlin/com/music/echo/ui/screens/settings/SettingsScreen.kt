@@ -128,14 +128,14 @@ fun SettingsScreen(
         ),
       )
     }
-    if (matches("echo connect", "sync", "desktop", "pair")) {
+    if (matches("himangshu connect", "echo connect", "sync", "desktop", "pair")) {
       add(
         Material3SettingsItem(
-          isHighlighted = (highlightKey == "Echo Connect"),
-          icon = painterResource(R.drawable.ic_echo_connect),
-          title = { Text("Echo Connect") },
+          isHighlighted = (highlightKey == "Himangshu Connect"),
+          icon = painterResource(R.drawable.ic_himangshu_connect),
+          title = { Text("Himangshu Connect") },
           description = { Text("Pair with Desktop, sync account, playlists & playback") },
-          onClick = { navController.navigate("settings/echo_connect") },
+          onClick = { navController.navigate("settings/himangshu_connect") },
         ),
       )
     }
