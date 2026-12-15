@@ -1,12 +1,15 @@
 {
   "features": [
-    "Manual split install: choose a base APK and its config splits from one release in Settings, checked and handed to the same system installer session as in-app updates"
+    "AI/ML API: a ready-made provider preset in AI settings, alongside the existing providers",
+    "Share as Image: enhanced customizer, with the preview matching what actually gets exported",
+    "Ringtone trimmer: redesigned with a Material 3 Expressive layout",
+    "Himangshu Connect: announces the Wi-Fi address instead of the cellular one"
   ],
   "bug_fixes": [
-    "Updater: split installs resume after the permission return, duplicate staged names are refused, unreadable signers fail closed, and install failures explain what to do next",
-    "EQ: export/import preserves bands and disabled state, low/high-pass filters use the right coefficients, Axion survives custom band counts, and AutoEq fetches cannot hang forever",
-    "Home and service binding: missing songs or albums no longer crash Home, and the music service is only unbound after a successful bind",
-    "Notifications and playback: update offers are not consumed before permission is granted, and error skips no longer restart playback over a pause"
+    "Playback: YouTube Music history sync restored via the playback-tracking fallback, and SponsorBlock/silence skips no longer carry over across queue changes",
+    "Media buttons and track length: system media buttons no longer risk an ANR, and the shown track length is correct",
+    "Player: artwork swipe keeps working when the queue changes; the bit-perfect badge is smaller so timers stay visible",
+    "Lyrics: YouLyPlus word-sync and BetterLyrics parsing fixes; USB DAC manager only registers when bit-perfect is enabled"
   ],
   "contributors": [
     "PurveshShinde"
