@@ -188,6 +188,8 @@ import echo.music.iad1tya.R
 import echo.music.iad1tya.applecanvas.AppleMusicCanvasProvider
 import echo.music.iad1tya.canvas.CanvasArtwork
 import echo.music.iad1tya.canvas.TidalCanvasProvider
+import echo.music.iad1tya.LocalAnimationsDisabled
+import echo.music.iad1tya.effectivePlayerBackground
 import echo.music.iad1tya.constants.AudioQuality
 import echo.music.iad1tya.constants.AudioQualityKey
 import echo.music.iad1tya.constants.CanvasThumbnailAnimationKey
@@ -199,6 +201,7 @@ import echo.music.iad1tya.constants.HidePlayerThumbnailKey
 import echo.music.iad1tya.constants.HideStatusBarOnFullscreenKey
 import echo.music.iad1tya.constants.KeepScreenOn
 import echo.music.iad1tya.constants.MusicFlowEnabledKey
+import echo.music.iad1tya.constants.PlayerBackgroundColoringEnabledKey
 import echo.music.iad1tya.constants.PlayerBackgroundStyle
 import echo.music.iad1tya.constants.PlayerBackgroundStyleKey
 import echo.music.iad1tya.constants.PlayerButtonsStyle
@@ -242,6 +245,7 @@ import echo.music.iad1tya.ui.component.rememberBottomSheetState
 import echo.music.iad1tya.ui.menu.OldPlayerMenu
 import echo.music.iad1tya.ui.menu.PlayerMenu
 import echo.music.iad1tya.ui.screens.settings.DarkMode
+import echo.music.iad1tya.ui.theme.PlayerBackgroundColorUtils
 import echo.music.iad1tya.ui.theme.NothingFonts
 import echo.music.iad1tya.ui.theme.NothingRed
 import echo.music.iad1tya.ui.theme.NothingTextStyles
@@ -364,7 +368,18 @@ fun BottomSheetPlayer(
       key = PlayerBackgroundStyleKey,
       defaultValue = PlayerBackgroundStyle.GRADIENT,
     )
-  val playerBackground = if (isNothing) PlayerBackgroundStyle.DEFAULT else playerBackgroundPref
+  val playerBackgroundColoringEnabled by
+    rememberPreference(key = PlayerBackgroundColoringEnabledKey, defaultValue = true)
+  val playerBackground =
+    if (isNothing) PlayerBackgroundStyle.DEFAULT
+    else
+      effectivePlayerBackground(
+        PlayerBackgroundColorUtils.resolveEffectiveBackgroundStyle(
+          playerBackgroundPref,
+          playerBackgroundColoringEnabled,
+        ),
+        LocalAnimationsDisabled.current,
+      )
   val playerButtonsStyle by
     rememberEnumPreference(key = PlayerButtonsStyleKey, defaultValue = PlayerButtonsStyle.DEFAULT)
 

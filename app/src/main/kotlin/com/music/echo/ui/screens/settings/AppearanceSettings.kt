@@ -63,6 +63,7 @@ import androidx.navigation.NavController
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.AlbumArtThemeRecoloringKey
+import echo.music.iad1tya.constants.AnimationsEnabledKey
 import echo.music.iad1tya.constants.AppFont
 import echo.music.iad1tya.constants.AppIconTypeKey
 import echo.music.iad1tya.constants.AppleMusicLyricsBlurKey
@@ -87,11 +88,14 @@ import echo.music.iad1tya.constants.LyricsAnimationStyle
 import echo.music.iad1tya.constants.LyricsAnimationStyleKey
 import echo.music.iad1tya.constants.LyricsClickKey
 import echo.music.iad1tya.constants.LyricsGlowEffectKey
+import echo.music.iad1tya.constants.LyricsLineSpacingKey
+import echo.music.iad1tya.constants.LyricsTextSizeKey
 import echo.music.iad1tya.constants.LyricsScrollKey
 import echo.music.iad1tya.constants.LyricsStandardBlurKey
 import echo.music.iad1tya.constants.LyricsTextPositionKey
 import echo.music.iad1tya.constants.MiniPlayerBackgroundStyleKey
 import echo.music.iad1tya.constants.PlayerBackgroundStyle
+import echo.music.iad1tya.constants.PlayerBackgroundColoringEnabledKey
 import echo.music.iad1tya.constants.PlayerBackgroundStyleKey
 import echo.music.iad1tya.constants.PlayerButtonsStyle
 import echo.music.iad1tya.constants.PlayerButtonsStyleKey
@@ -291,8 +295,18 @@ fun AppearanceSettings(
 
   val (thumbnailCornerRadius, onThumbnailCornerRadiusChange) =
     rememberPreference(ThumbnailCornerRadiusKey, defaultValue = 3f)
+  val (animationsEnabled, onAnimationsEnabledChange) =
+    rememberPreference(AnimationsEnabledKey, defaultValue = true)
+  val (playerBackgroundColoringEnabled, onPlayerBackgroundColoringEnabledChange) =
+    rememberPreference(PlayerBackgroundColoringEnabledKey, defaultValue = true)
+  val (lyricsTextSize, onLyricsTextSizeChange) =
+    rememberPreference(LyricsTextSizeKey, defaultValue = 34f)
+  val (lyricsLineSpacing, onLyricsLineSpacingChange) =
+    rememberPreference(LyricsLineSpacingKey, defaultValue = 1.21f)
 
   var showSensitivityDialog by rememberSaveable { mutableStateOf(false) }
+  var showLyricsTextSizeDialog by rememberSaveable { mutableStateOf(false) }
+  var showLyricsLineSpacingDialog by rememberSaveable { mutableStateOf(false) }
   var showThumbnailCornerRadiusDialog by rememberSaveable { mutableStateOf(false) }
 
   val context = activity as Context
@@ -1493,6 +1507,122 @@ fun AppearanceSettings(
         ),
     )
 
+  if (showLyricsTextSizeDialog) {
+    var tempTextSize by remember { mutableFloatStateOf(lyricsTextSize) }
+
+    DefaultDialog(
+      onDismiss = {
+        tempTextSize = lyricsTextSize
+        showLyricsTextSizeDialog = false
+      },
+      buttons = {
+        TextButton(onClick = { tempTextSize = 24f }) { Text(stringResource(R.string.reset)) }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        TextButton(
+          onClick = {
+            tempTextSize = lyricsTextSize
+            showLyricsTextSizeDialog = false
+          },
+        ) {
+          Text(stringResource(android.R.string.cancel))
+        }
+        TextButton(
+          onClick = {
+            onLyricsTextSizeChange(tempTextSize)
+            showLyricsTextSizeDialog = false
+          },
+        ) {
+          Text(stringResource(android.R.string.ok))
+        }
+      },
+    ) {
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(16.dp),
+      ) {
+        Text(
+          text = stringResource(R.string.lyrics_text_size),
+          style = MaterialTheme.typography.headlineSmall,
+          modifier = Modifier.padding(bottom = 16.dp),
+        )
+
+        Text(
+          text = "${tempTextSize.roundToInt()} sp",
+          style = MaterialTheme.typography.bodyLarge,
+          modifier = Modifier.padding(bottom = 16.dp),
+        )
+
+        Slider(
+          value = tempTextSize,
+          onValueChange = { tempTextSize = it },
+          valueRange = 16f..36f,
+          steps = 19,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
+    }
+  }
+
+  if (showLyricsLineSpacingDialog) {
+    var tempLineSpacing by remember { mutableFloatStateOf(lyricsLineSpacing) }
+
+    DefaultDialog(
+      onDismiss = {
+        tempLineSpacing = lyricsLineSpacing
+        showLyricsLineSpacingDialog = false
+      },
+      buttons = {
+        TextButton(onClick = { tempLineSpacing = 1.3f }) { Text(stringResource(R.string.reset)) }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        TextButton(
+          onClick = {
+            tempLineSpacing = lyricsLineSpacing
+            showLyricsLineSpacingDialog = false
+          },
+        ) {
+          Text(stringResource(android.R.string.cancel))
+        }
+        TextButton(
+          onClick = {
+            onLyricsLineSpacingChange(tempLineSpacing)
+            showLyricsLineSpacingDialog = false
+          },
+        ) {
+          Text(stringResource(android.R.string.ok))
+        }
+      },
+    ) {
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(16.dp),
+      ) {
+        Text(
+          text = stringResource(R.string.lyrics_line_spacing),
+          style = MaterialTheme.typography.headlineSmall,
+          modifier = Modifier.padding(bottom = 16.dp),
+        )
+
+        Text(
+          text = "${String.format("%.1f", tempLineSpacing)}x",
+          style = MaterialTheme.typography.bodyLarge,
+          modifier = Modifier.padding(bottom = 16.dp),
+        )
+
+        Slider(
+          value = tempLineSpacing,
+          onValueChange = { tempLineSpacing = it },
+          valueRange = 1.0f..4.0f,
+          steps = 59,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
+    }
+  }
+
     if (showSensitivityDialog) {
       var tempSensitivity by remember { mutableFloatStateOf(swipeSensitivity) }
 
@@ -1561,6 +1691,70 @@ fun AppearanceSettings(
         },
       )
     }
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    Material3SettingsGroup(
+      scrollState = scrollState,
+      title = "ArchiveTune features",
+      items =
+        listOf(
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == "Animations"),
+            icon = painterResource(R.drawable.slow_motion_video),
+            title = { Text("Animations") },
+            description = {
+              Text("Master switch for player glow animation and other animated effects")
+            },
+            trailingContent = {
+              EchoSwitch(
+                checked = animationsEnabled,
+                onCheckedChange = onAnimationsEnabledChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id = if (animationsEnabled) R.drawable.check else R.drawable.close,
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                  )
+                },
+              )
+            },
+            onClick = { onAnimationsEnabledChange(!animationsEnabled) },
+          ),
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == "Player background coloring"),
+            icon = painterResource(R.drawable.gradient),
+            title = { Text("Player background coloring") },
+            description = {
+              Text("Turn off to always follow the theme instead of gradient or blur styles")
+            },
+            trailingContent = {
+              EchoSwitch(
+                checked = playerBackgroundColoringEnabled,
+                onCheckedChange = onPlayerBackgroundColoringEnabledChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id =
+                          if (playerBackgroundColoringEnabled) R.drawable.check
+                          else R.drawable.close,
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                  )
+                },
+              )
+            },
+            onClick = {
+              onPlayerBackgroundColoringEnabledChange(!playerBackgroundColoringEnabled)
+            },
+          ),
+        ),
+    )
 
     Spacer(modifier = Modifier.height(16.dp))
 
@@ -1654,6 +1848,20 @@ fun AppearanceSettings(
               )
             },
             onClick = { onLyricsStandardBlurChange(!lyricsStandardBlur) },
+          ),
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == stringResource(R.string.lyrics_text_size)),
+            icon = painterResource(R.drawable.lyrics),
+            title = { Text(stringResource(R.string.lyrics_text_size)) },
+            description = { Text("${lyricsTextSize.roundToInt()} sp") },
+            onClick = { showLyricsTextSizeDialog = true },
+          ),
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == stringResource(R.string.lyrics_line_spacing)),
+            icon = painterResource(R.drawable.lyrics),
+            title = { Text(stringResource(R.string.lyrics_line_spacing)) },
+            description = { Text("${String.format("%.1f", lyricsLineSpacing)}x") },
+            onClick = { showLyricsLineSpacingDialog = true },
           ),
           Material3SettingsItem(
             isHighlighted = (highlightKey == stringResource(R.string.lyrics_click_change)),

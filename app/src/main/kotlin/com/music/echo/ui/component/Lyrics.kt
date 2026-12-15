@@ -120,6 +120,7 @@ import echo.music.iad1tya.constants.LyricsAnimationStyle
 import echo.music.iad1tya.constants.LyricsAnimationStyleKey
 import echo.music.iad1tya.constants.LyricsClickKey
 import echo.music.iad1tya.constants.LyricsGlowEffectKey
+import echo.music.iad1tya.constants.LyricsLineSpacingKey
 import echo.music.iad1tya.constants.LyricsRomanizeAsMainKey
 import echo.music.iad1tya.constants.LyricsRomanizeBelarusianKey
 import echo.music.iad1tya.constants.LyricsRomanizeBulgarianKey
@@ -137,6 +138,7 @@ import echo.music.iad1tya.constants.LyricsRomanizeUkrainianKey
 import echo.music.iad1tya.constants.LyricsScrollKey
 import echo.music.iad1tya.constants.LyricsStandardBlurKey
 import echo.music.iad1tya.constants.LyricsTextPositionKey
+import echo.music.iad1tya.constants.LyricsTextSizeKey
 import echo.music.iad1tya.constants.OpenRouterApiKey
 import echo.music.iad1tya.constants.OpenRouterBaseUrlKey
 import echo.music.iad1tya.constants.OpenRouterModelKey
@@ -225,8 +227,8 @@ fun Lyrics(
   val lyricsGlowEffect by rememberPreference(LyricsGlowEffectKey, false)
   val lyricsAnimationStyle by
     rememberEnumPreference(LyricsAnimationStyleKey, LyricsAnimationStyle.echomusic_1)
-  val lyricsTextSize = 34f
-  val lyricsLineSpacing = 1.21f
+  val lyricsTextSize by rememberPreference(LyricsTextSizeKey, 34f)
+  val lyricsLineSpacing by rememberPreference(LyricsLineSpacingKey, 1.21f)
   val lyricsStandardBlur by rememberPreference(LyricsStandardBlurKey, false)
 
   val openRouterApiKey by rememberPreference(OpenRouterApiKey, "")

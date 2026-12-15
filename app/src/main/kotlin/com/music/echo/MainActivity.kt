@@ -140,6 +140,7 @@ import echo.music.iad1tya.ai.AiRecommendationHelper
 import echo.music.iad1tya.constants.*
 import echo.music.iad1tya.constants.AiRecommendationsKey
 import echo.music.iad1tya.constants.AlbumArtThemeRecoloringKey
+import echo.music.iad1tya.constants.AnimationsEnabledKey
 import echo.music.iad1tya.constants.AppBarHeight
 import echo.music.iad1tya.constants.AppLanguageKey
 import echo.music.iad1tya.constants.CollapseNavBarOnScrollKey
@@ -547,6 +548,7 @@ class MainActivity : ComponentActivity() {
       playerConnection?.isEffectivelyPlaying?.collectAsState(initial = false)
         ?: remember { mutableStateOf(false) }
     val enableHighRefreshRate by rememberPreference(EnableHighRefreshRateKey, defaultValue = true)
+    val animationsEnabled by rememberPreference(AnimationsEnabledKey, defaultValue = true)
     val context = LocalContext.current
     var showUpdateDialog by remember { androidx.compose.runtime.mutableStateOf(false) }
     var availableUpdateVersion by remember { androidx.compose.runtime.mutableStateOf("") }
@@ -1427,6 +1429,7 @@ class MainActivity : ComponentActivity() {
           LocalSyncUtils provides syncUtils,
           LocalListenTogetherManager provides listenTogetherManager,
           LocalExpandPlayer provides expandPlayer,
+          LocalAnimationsDisabled provides animationsDisabled(animationsEnabled),
         ) {
           Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
