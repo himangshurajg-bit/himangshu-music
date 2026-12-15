@@ -28,12 +28,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import echo.music.iad1tya.ui.theme.isNothingTheme
 import echo.music.iad1tya.ui.theme.nothing
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.LocalSettingsGlass
+import echo.music.iad1tya.ui.component.glass.glassSurface
 import echo.music.iad1tya.ui.utils.scrollToOnHighlight
 
 @Composable
@@ -120,14 +124,23 @@ fun Material3SettingsGroup(
             }
 
           Card(
-            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            modifier =
+              Modifier.fillMaxWidth()
+                .animateContentSize()
+                .glassSurface(
+                  level = GlassLevel.Card,
+                  shape = shape,
+                  carriesText = true,
+                  // Settings asks for a lit tile: a stronger liquid glide and a rim that reads as a
+                  // glowing border. Everywhere else the defaults keep the tile quiet.
+                  glideAlpha = if (LocalSettingsGlass.current) 0.20f else 0.09f,
+                  rimAlpha = if (LocalSettingsGlass.current) 0.80f else 0.40f,
+                  // A highlighted row keeps its tint, carried by the glass rather than a solid fill.
+                  tint = if (item.isHighlighted) MaterialTheme.colorScheme.surfaceVariant else null,
+                  elevation = 0.dp,
+                ),
             shape = shape,
-            colors =
-              CardDefaults.cardColors(
-                containerColor =
-                  if (item.isHighlighted) MaterialTheme.colorScheme.surfaceVariant
-                  else MaterialTheme.colorScheme.surfaceContainerHigh,
-              ),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
           ) {
             Material3SettingsItemRow(item = item, compact = compact, scrollState = scrollState)
@@ -147,6 +160,7 @@ private fun Material3SettingsItemRow(
   Row(
     modifier =
       Modifier.fillMaxWidth()
+        .liquidBounceFeedback(enabled = item.enabled && item.onClick != null)
         .clickable(
           enabled = item.enabled && item.onClick != null,
           onClick = { item.onClick?.invoke() },

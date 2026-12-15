@@ -197,6 +197,13 @@ import echo.music.iad1tya.playback.queues.ListQueue
 import echo.music.iad1tya.playback.queues.YouTubeQueue
 import echo.music.iad1tya.ui.component.*
 import echo.music.iad1tya.ui.component.AppFloatingNavBar
+import echo.music.iad1tya.ui.component.GlassIconAction
+import echo.music.iad1tya.ui.component.glass.GlassLevel
+import echo.music.iad1tya.ui.component.glass.glassSurface
+import echo.music.iad1tya.ui.component.glass.LocalSettingsGlass
+import echo.music.iad1tya.ui.component.glass.SettingsAmbientGlow
+import echo.music.iad1tya.ui.component.glass.liquidSheen
+import echo.music.iad1tya.ui.theme.rajGlass
 import echo.music.iad1tya.ui.component.GlassEffectConfig
 import echo.music.iad1tya.ui.component.LocalAppBackdrop
 import echo.music.iad1tya.ui.component.LocalGlassEffectConfig
@@ -1384,6 +1391,11 @@ class MainActivity : ComponentActivity() {
                 exit = fadeOut(animationSpec = tween(durationMillis = 200)),
               ) {
                 Row {
+                  val headerGlass = rajGlass()
+                  // The header pane: a soft glass surface the title and icons sit on, rounded only at
+                  // the bottom so it reads as a floating pane. Everything that moves here follows the
+                  // scroll behaviour, so the motion is driven by the gesture and stops when it stops.
+                  val headerShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
                   TopAppBar(
                     title = {
                       if (isNothingTheme) {
@@ -1409,26 +1421,37 @@ class MainActivity : ComponentActivity() {
                               fontWeight = FontWeight.Bold,
                               fontSize = 24.sp,
                             ),
+                          // The title settles as the bar condenses: a touch smaller, a touch higher,
+                          // never enough to lose legibility on the fill.
+                          modifier =
+                            Modifier.graphicsLayer {
+                              val condensed = topAppBarScrollBehavior.state.collapsedFraction
+                              alpha = 1f - 0.12f * condensed
+                              translationY = -2.dp.toPx() * condensed
+                              val scale = 1f - 0.02f * condensed
+                              scaleX = scale
+                              scaleY = scale
+                            },
                         )
                       }
                     },
                     actions = {
                       if (showHistoryButton) {
-                        IconButton(onClick = { navController.navigate("history") }) {
+                        GlassIconAction(onClick = { navController.navigate("history") }) {
                           Icon(
                             painter = painterResource(R.drawable.music_history),
                             contentDescription = stringResource(R.string.history),
                           )
                         }
                       }
-                      IconButton(onClick = { navController.navigate("stats") }) {
+                      GlassIconAction(onClick = { navController.navigate("stats") }) {
                         Icon(
                           painter = painterResource(R.drawable.stats),
                           contentDescription = stringResource(R.string.stats),
                         )
                       }
                       if (listenTogetherInTopBar) {
-                        IconButton(
+                        GlassIconAction(
                           onClick = { navController.navigate("listen_together_from_topbar") },
                         ) {
                           Icon(
@@ -1520,10 +1543,10 @@ class MainActivity : ComponentActivity() {
                       TopAppBarDefaults.topAppBarColors(
                         containerColor =
                           if (isNothingTheme) nothingTokens.canvas
-                          else MaterialTheme.colorScheme.surface,
+                          else Color.Transparent,
                         scrolledContainerColor =
                           if (isNothingTheme) nothingTokens.canvas
-                          else MaterialTheme.colorScheme.surfaceContainer,
+                          else Color.Transparent,
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
                         actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1537,7 +1560,31 @@ class MainActivity : ComponentActivity() {
                         } else {
                           cutoutInsets.only(WindowInsetsSides.Start + WindowInsetsSides.End)
                         },
-                      ),
+                      )
+                        .then(
+                          if (isNothingTheme) {
+                            Modifier
+                          } else {
+                            // The glass pane the header sits on; the Nothing theme keeps its flat
+                            // canvas instead, so the pane is only drawn off that theme.
+                            Modifier.glassSurface(
+                              level = GlassLevel.Card,
+                              shape = headerShape,
+                              carriesText = true,
+                              elevation = 10.dp,
+                            )
+                              // A sheen that tracks the scroll instead of looping: the highlight
+                              // crosses the pane as the feed moves under it, and holds still when
+                              // the feed does.
+                              .liquidSheen(
+                                color = headerGlass.borderLight,
+                                progress = { topAppBarScrollBehavior.state.collapsedFraction },
+                                alpha = 0.14f,
+                                bandFraction = 1.25f,
+                                shape = headerShape,
+                              )
+                          },
+                        ),
                   )
                 }
               }
@@ -1858,6 +1905,16 @@ class MainActivity : ComponentActivity() {
                 )
               }
               Box(Modifier.weight(1f)) {
+                // The whole settings section shares one live backdrop and one lit-tile setting: every
+                // route under "settings" gets the mixing wash behind it and the stronger rim on its
+                // tiles, and nothing outside settings does. The provider wraps the NavHost itself,
+                // because the NavHost's trailing lambda is a NavGraphBuilder scope, not a composable.
+                val onSettingsRoute = currentRoute?.startsWith("settings") == true
+                CompositionLocalProvider(LocalSettingsGlass provides onSettingsRoute) {
+                  Box(modifier = Modifier.fillMaxSize()) {
+                    if (onSettingsRoute) {
+                      SettingsAmbientGlow(modifier = Modifier.fillMaxSize())
+                    }
                 NavHost(
                   navController = navController,
                   startDestination =
@@ -1960,6 +2017,8 @@ class MainActivity : ComponentActivity() {
                     activity = this@MainActivity,
                     snackbarHostState = snackbarHostState,
                   )
+                }
+                  }
                 }
               }
             }
