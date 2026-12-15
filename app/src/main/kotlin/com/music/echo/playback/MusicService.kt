@@ -229,6 +229,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -798,6 +799,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   override fun onCreate() {
     super.onCreate()
     isRunning = true
+    instanceRef = java.lang.ref.WeakReference(this)
 
     // Workaround for ForegroundServiceStartNotAllowedException
     setListener(
@@ -939,7 +941,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     registerReceiver(screenStateReceiver, screenStateFilter)
 
     audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
-    usbDacManager.register()
 
     audioQuality = getEffectiveAudioQuality()
     ipVersion = dataStore.get(IpVersionKey).toEnum(IpVersion.AUTO)
@@ -965,19 +966,34 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     scope.launch {
-      usbDacManager.activeDacFlow.collect {
-        if (player.playbackState == Player.STATE_READY && player.isPlaying) {
-          player.seekTo(player.currentPosition)
+      usbDacManager.activeDacFlow
+        .map { it as? echo.music.usbaudio.DacDeviceState.Connected }
+        .distinctUntilChanged { old, new -> old === new }
+        .drop(1)
+        .collect {
+          // Seek on both connect and disconnect (even while paused) so RoutingAudioSink
+          // flushes/reselects between UsbDacAudioSink and DefaultAudioSink and resets stream
+          // timing while preserving paused state.
+          if (player.playbackState == Player.STATE_READY) {
+            player.seekTo(player.currentPosition)
+          }
         }
-      }
     }
 
     scope.launch {
       dataStore.data.map { it[EnableBitPerfectUsbDacKey] ?: false }
         .distinctUntilChanged()
         .collect { enabled ->
+          val wasEnabled = isBitPerfectEnabled
           isBitPerfectEnabled = enabled
-          if (player.playbackState == Player.STATE_READY && player.isPlaying) {
+          if (enabled) {
+            usbDacManager.register()
+          } else {
+            usbDacManager.unregister()
+          }
+          // Refresh the sink even when paused so RoutingAudioSink/UsbDacAudioSink rebases its
+          // stream timing on resume while preserving the paused state.
+          if (wasEnabled != enabled && player.playbackState == Player.STATE_READY) {
             player.seekTo(player.currentPosition)
           }
         }
@@ -3269,6 +3285,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     reason: Int,
   ) {
     cutoffGuard.onTrackChanged(mediaItem?.mediaId)
+    silenceSkipJob?.cancel()
+    silenceSkipJob = null
+    playerSilenceProcessors.values.forEach { it.resetTracking() }
     val prevItem = trackedMediaItem
     resumePodcastPosition(mediaItem, prevItem, reason)
     applyEpisodeSpeed()
@@ -4450,6 +4469,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   }
 
   private suspend fun performInstantSilenceSkip() {
+    val targetMediaId = player.currentMediaItem?.mediaId ?: return
     val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return
     if (duration <= INSTANT_SILENCE_SKIP_STEP_MS) return
 
@@ -4460,6 +4480,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       while (
         coroutineContext.isActive &&
           instantSilenceSkipEnabled.value &&
+          player.currentMediaItem?.mediaId == targetMediaId &&
           silenceProcessor.isCurrentlySilent()
       ) {
         val current = player.currentPosition
@@ -5126,7 +5147,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       }
     }
 
-    if (playbackStats.totalPlayTimeMs >= historyDurationMs) {
+    if (
+      playbackStats.totalPlayTimeMs >= historyDurationMs &&
+        !dataStore.get(PauseListenHistoryKey, false) &&
+        !YouTube.cookie.isNullOrEmpty()
+    ) {
       scope.launch(Dispatchers.IO) {
         val playbackUrl =
           database.format(mediaItem.mediaId).first()?.playbackUrl
@@ -5136,7 +5161,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
               ?.videostatsPlaybackUrl
               ?.baseUrl
         playbackUrl?.let {
-          YouTube.registerPlayback(null, playbackUrl).onFailure { reportException(it) }
+          YouTube.registerPlayback(null, it).onFailure { reportException(it) }
         }
       }
     }
@@ -5241,6 +5266,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
   override fun onDestroy() {
     isRunning = false
+    instanceRef = null
     savePodcastPosition()
     crossfadeTriggerJob?.cancel()
     crossfadeJob?.cancel()
@@ -6455,6 +6481,22 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     @Volatile
     var isRunning = false
       private set
+
+    /** The running service, held weakly so the companion can't leak it. */
+    @Volatile private var instanceRef: java.lang.ref.WeakReference<MusicService>? = null
+
+    /**
+     * True when a media button can actually start playback: the service is running and has a
+     * queue. Otherwise Media3 would start the service in the foreground and wait for playback
+     * resumption, which Echo deliberately never provides outside Android Auto, so no notification
+     * appears and Android raises an ANR ("did not then call Service.startForeground()").
+     * Must be called on the main thread (the player is main-looper bound).
+     */
+    fun canHandleMediaButton(): Boolean {
+      if (!isRunning) return false
+      val service = instanceRef?.get() ?: return false
+      return runCatching { service.player.mediaItemCount > 0 }.getOrDefault(false)
+    }
   }
 
   private var preloadJob: kotlinx.coroutines.Job? = null
