@@ -1,22 +1,13 @@
 {
   "features": [
-    "Nothing UI theme: a full monochrome Nothing-style look in Appearance",
-    "Mix (Beta): songs mixed into each other like a DJ would, with Smart Crossmix and a Song Editor",
-    "Discover and Charts: mood/genre pages, country charts, and a YouTube Music-style Top 100",
-    "Wrapped: redesigned with 18 slides, animated stories, a new share-card editor, and Listening Age",
-    "Audio Lab: DSP and reverb presets on Rust kernels, a Rust USB audio driver, and a metadata cleaner",
-    "Appearance sub-pages with live player and Liquid Glass previews",
-    "Player: redesigned song selector, Best Part button, and free Kilo lyrics translation",
-    "Custom app icons from a gallery picture, plus a GTA 6 Vice City icon",
-    "Automatic downloads and screen-off track controls; bottom bar collapse can be turned off",
-    "AI/ML API preset, Share as Image customizer, Material 3 ringtone trimmer, and Himangshu Connect Wi-Fi pairing"
+    "Your custom launcher icons are back: the full Clef series, ArchiveTune icons, and all ZG icons",
+    "Custom home-screen shortcut restored — your own name and picture, alongside gallery custom icons",
+    "GTA 6 Vice City icon stays from v1.4.41"
   ],
   "bug_fixes": [
-    "Playback: history sync restored, SponsorBlock/silence skips no longer carry over, cached-song quality honoured, and music stops reliably when the app is closed",
-    "Media buttons and track length: no more media-button ANR risk, and the shown track length is correct",
-    "Player: artwork swipe and mini player survive queue changes and rotation; the bit-perfect badge is smaller",
-    "Lyrics: YouLyPlus word-sync, BetterLyrics and TTML parsing fixes; USB DAC manager only registers when bit-perfect is enabled",
-    "Dependencies updated: Kotlin 2.5.0, Firebase, serialization, and extractor libraries"
+    "Settings crash fixed: opening Connect no longer crashes — it opens the registered Himangshu Connect screen",
+    "App Icon list fixed: custom icons dropped in v1.4.41 are selectable again",
+    "Celebrity icons you asked to remove (Sadie Sink, Billie Eilish, Sabrina Carpenter, Millie Bobby Brown) are removed from the icon list again"
   ],
   "contributors": [
     "PurveshShinde"
