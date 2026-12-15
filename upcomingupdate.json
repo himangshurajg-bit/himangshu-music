@@ -1,10 +1,13 @@
 {
   "features": [
-    "Header: glass top app bar with scroll-driven motion - a soft glass pane rounded only at the bottom carries the title and header actions, its sheen tracks the scroll position instead of looping, and the title settles as the bar condenses",
-    "Header actions: glass circular icon buttons on the new glass header",
-    "Settings: live colour-mixing glow - one shared wash behind Settings mixes in the current track's artwork colour and fades between tracks (with a palette fallback when there is no artwork), and Settings tiles are lit more strongly while screens elsewhere keep the quieter defaults"
+    "Manual split install: choose a base APK and its config splits from one release in Settings, checked and handed to the same system installer session as in-app updates"
   ],
-  "bug_fixes": [],
+  "bug_fixes": [
+    "Updater: split installs resume after the permission return, duplicate staged names are refused, unreadable signers fail closed, and install failures explain what to do next",
+    "EQ: export/import preserves bands and disabled state, low/high-pass filters use the right coefficients, Axion survives custom band counts, and AutoEq fetches cannot hang forever",
+    "Home and service binding: missing songs or albums no longer crash Home, and the music service is only unbound after a successful bind",
+    "Notifications and playback: update offers are not consumed before permission is granted, and error skips no longer restart playback over a pause"
+  ],
   "contributors": [
     "PurveshShinde"
   ]
