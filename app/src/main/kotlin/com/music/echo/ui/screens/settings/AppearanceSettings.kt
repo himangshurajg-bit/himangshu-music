@@ -155,6 +155,7 @@ fun AppearanceSettings(
   activity: Activity,
   snackbarHostState: SnackbarHostState,
   highlightKey: String? = null,
+  section: AppearanceSettingsSection = AppearanceSettingsSection.HUB,
 ) {
   val scrollState = androidx.compose.foundation.rememberScrollState()
 
@@ -2072,8 +2073,17 @@ fun AppearanceSettings(
       val isNothing = MaterialTheme.isNothingTheme
       Text(
         text =
-          if (isNothing) stringResource(R.string.appearance).uppercase()
-          else stringResource(R.string.appearance),
+          if (isNothing)
+            stringResource(
+                    if (section == AppearanceSettingsSection.HUB) R.string.appearance
+                    else section.titleRes
+                  )
+                .uppercase()
+          else
+            stringResource(
+              if (section == AppearanceSettingsSection.HUB) R.string.appearance
+              else section.titleRes
+            ),
         style =
           if (isNothing) NothingTextStyles.screenTitle else MaterialTheme.typography.titleLarge,
       )
@@ -2084,6 +2094,26 @@ fun AppearanceSettings(
       }
     },
   )
+}
+
+/** The pages that make up Appearance settings. [HUB] is the landing page listing the others. */
+enum class AppearanceSettingsSection(
+  val id: String,
+  @androidx.annotation.StringRes val titleRes: Int,
+) {
+  HUB("", R.string.appearance),
+  PLAYER("player", R.string.appearance_section_player),
+  LYRICS("lyrics", R.string.appearance_section_lyrics),
+  LIBRARY("library", R.string.appearance_section_library),
+  GESTURES("gestures", R.string.appearance_section_gestures);
+
+  val route: String
+    get() = if (id.isEmpty()) "settings/appearance" else "settings/appearance/section/$id"
+
+  companion object {
+    fun fromId(id: String?): AppearanceSettingsSection =
+      entries.firstOrNull { it.id.isNotEmpty() && it.id == id } ?: HUB
+  }
 }
 
 enum class DarkMode {

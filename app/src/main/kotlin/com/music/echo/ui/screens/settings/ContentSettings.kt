@@ -1168,7 +1168,7 @@ fun ContentSettings(
               Text("Master switch for Binimum, lrc.red, Megalobiz and BetterLyrics Portato")
             },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = archiveTuneLyricsEnabled,
                 onCheckedChange = onArchiveTuneLyricsEnabledChange,
                 thumbContent = {
@@ -1191,7 +1191,7 @@ fun ContentSettings(
             title = { Text("Binimum Lyrics") },
             description = { Text("Enable Binimum Lyrics provider") },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = enableBinimumLyrics,
                 onCheckedChange = onEnableBinimumLyricsChange,
                 thumbContent = {
@@ -1214,7 +1214,7 @@ fun ContentSettings(
             title = { Text("lrc.red") },
             description = { Text("Enable lrc.red provider") },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = enableLrcRedLyrics,
                 onCheckedChange = onEnableLrcRedLyricsChange,
                 thumbContent = {
@@ -1237,7 +1237,7 @@ fun ContentSettings(
             title = { Text("Megalobiz") },
             description = { Text("Enable Megalobiz provider") },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = enableMegalobizLyrics,
                 onCheckedChange = onEnableMegalobizLyricsChange,
                 thumbContent = {
@@ -1260,7 +1260,7 @@ fun ContentSettings(
             title = { Text("BetterLyrics Portato") },
             description = { Text("Enable BetterLyrics Portato provider") },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = enableBetterLyricsPortato,
                 onCheckedChange = onEnableBetterLyricsPortatoChange,
                 thumbContent = {
@@ -1295,7 +1295,7 @@ fun ContentSettings(
               Text("ArchiveTune :lastfm module (scrobbling, now playing, LibreFM/Last.fm auth)")
             },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = archiveTuneLastFmEnabled,
                 onCheckedChange = onArchiveTuneLastFmEnabledChange,
                 thumbContent = {
@@ -1320,7 +1320,7 @@ fun ContentSettings(
               Text("ArchiveTune :spotifycore module (Spotify search, library, playlists, recommendations)")
             },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = archiveTuneSpotifyCoreEnabled,
                 onCheckedChange = onArchiveTuneSpotifyCoreEnabledChange,
                 thumbContent = {
@@ -1434,7 +1434,7 @@ fun ContentSettings(
             title = { Text(stringResource(R.string.home_shortcuts)) },
             description = { Text(stringResource(R.string.home_shortcuts_desc)) },
             trailingContent = {
-              Switch(
+              EchoSwitch(
                 checked = showSpeedDial,
                 onCheckedChange = { onShowSpeedDialChange(it) },
                 colors =

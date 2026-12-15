@@ -279,6 +279,7 @@ class MainActivity : ComponentActivity() {
     const val ACTION_OUTPUT_SWITCHER = "echo.music.iad1tya.action.OUTPUT_SWITCHER"
     const val ACTION_SONG_OPTIONS = "echo.music.iad1tya.action.SONG_OPTIONS"
     const val ACTION_LYRICS = "echo.music.iad1tya.action.LYRICS"
+    const val ACTION_AOD_MODE = "echo.music.iad1tya.action.AOD_MODE"
     const val ACTION_MEDIA_OUTPUT = "com.android.settings.panel.action.MEDIA_OUTPUT"
     const val EXTRA_MEDIA_OUTPUT_PACKAGE_NAME = "com.android.settings.panel.extra.PACKAGE_NAME"
     const val EXTRA_AUTO_START_RECOGNITION = "auto_start_recognition"
@@ -294,6 +295,7 @@ class MainActivity : ComponentActivity() {
   @Inject
   lateinit var listenTogetherManager: echo.music.iad1tya.listentogether.ListenTogetherManager
   private lateinit var navController: NavHostController
+  private val activityNavController = ActivityNavControllerState()
   private var pendingIntent: Intent? = null
 
   private var playerConnection by mutableStateOf<PlayerConnection?>(null)
@@ -385,6 +387,7 @@ class MainActivity : ComponentActivity() {
       handleDeepLinkIntent(intent, navController)
       handleRecognitionIntent(intent, navController)
       handleAssistantSearchIntent(intent, navController)
+      handleAodModeIntent(intent, navController)
     } else {
       pendingIntent = intent
     }
@@ -557,6 +560,12 @@ class MainActivity : ComponentActivity() {
     var availableUpdateDescription by remember {
       androidx.compose.runtime.mutableStateOf<String?>(null)
     }
+    var availableUpdateVersionCode by remember {
+      androidx.compose.runtime.mutableStateOf(0L)
+    }
+    var availableUpdateForce by remember {
+      androidx.compose.runtime.mutableStateOf(false)
+    }
     var whatsNewInfo by remember {
       androidx.compose.runtime.mutableStateOf<echo.music.iad1tya.echomusic.updater.WhatsNewInfo?>(
         null,
@@ -584,7 +593,7 @@ class MainActivity : ComponentActivity() {
         // Only mark the version seen once its changelog is actually shown (see
         // onDismiss below) — if the fetch fails here, retry on the next launch
         // instead of losing that version's release notes forever.
-        whatsNewInfo = echo.music.iad1tya.echomusic.updater.fetchChangelogForVersion(currentVersion)
+        whatsNewInfo = echo.music.iad1tya.echomusic.updater.fetchChangelogForVersion(context, currentVersion)
       }
     }
 
@@ -592,11 +601,13 @@ class MainActivity : ComponentActivity() {
       val prefs = context.dataStore.data.first()
 
       if (getAutoUpdateCheckSetting(context)) {
+        echo.music.iad1tya.echomusic.updater.scheduleOtaChecks(context)
 
         delay(2000L)
         checkForUpdate(
           context = context,
-          onSuccess = { latestVersion, isAvailable, changelog, _, _, description, _, _ ->
+          manualCheck = false,
+          onSuccess = { latestVersion, isAvailable, changelog, _, _, description, _, _, _, _, _, versionCode, forceUpdate ->
             val currentVersion = BuildConfig.VERSION_NAME
             Log.d(
               "UpdateCheck",
@@ -608,16 +619,20 @@ class MainActivity : ComponentActivity() {
               availableUpdateVersion = latestVersion
               availableUpdateChangelog = changelog
               availableUpdateDescription = description
+              availableUpdateVersionCode = versionCode
+              availableUpdateForce = forceUpdate
               showUpdateDialog = true
             }
 
             if (isAvailable && getUpdateNotificationsSetting(context)) {
               Log.d("UpdateCheck", "Posting update notification for $latestVersion")
-              UpdateNotificationHelper.showUpdateNotification(context, latestVersion)
+              UpdateNotificationHelper.showUpdateNotification(context, latestVersion, versionCode)
             }
           },
-          onError = { Log.e("UpdateCheck", "Startup check failed") },
+          onError = { message -> Log.e("UpdateCheck", "Startup check failed: $message") },
         )
+      } else {
+        echo.music.iad1tya.echomusic.updater.cancelOtaChecks(context)
       }
     }
 
@@ -798,7 +813,29 @@ class MainActivity : ComponentActivity() {
           version = availableUpdateVersion,
           changelog = availableUpdateChangelog,
           description = availableUpdateDescription,
-          onDismiss = { showUpdateDialog = false },
+          forceUpdate = availableUpdateForce,
+          onSkip = {
+            echo.music.iad1tya.echomusic.updater.saveSkippedVersion(
+              context,
+              availableUpdateVersion,
+              availableUpdateVersionCode,
+            )
+            showUpdateDialog = false
+          },
+          onDismiss = {
+            showUpdateDialog = false
+            if (!availableUpdateForce) {
+              echo.music.iad1tya.echomusic.updater.saveSnoozedOffer(
+                context,
+                availableUpdateVersion,
+                availableUpdateVersionCode,
+              )
+            }
+          },
+          onUpdate = {
+            showUpdateDialog = false
+            activityNavController.navigateToUpdate()
+          },
         )
       } else {
         whatsNewInfo?.let { info ->
@@ -849,6 +886,10 @@ class MainActivity : ComponentActivity() {
         val bottomInsetDp = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
 
         val navController = rememberNavController()
+        DisposableEffect(navController) {
+          activityNavController.attach(navController)
+          onDispose { activityNavController.detach(navController) }
+        }
         val blockedArtists by
           dataStore.data
             .map { it[BlockedArtistsKey] ?: emptySet() }
@@ -1190,6 +1231,7 @@ class MainActivity : ComponentActivity() {
             handleDeepLinkIntent(pendingIntent!!, navController)
             handleRecognitionIntent(pendingIntent!!, navController)
             handleAssistantSearchIntent(pendingIntent!!, navController)
+            handleAodModeIntent(pendingIntent!!, navController)
             pendingIntent = null
           } else if (
             intent != null &&
@@ -1198,6 +1240,8 @@ class MainActivity : ComponentActivity() {
             handleDeepLinkIntent(intent, navController)
           } else if (intent != null && intent.action == ACTION_RECOGNITION) {
             handleRecognitionIntent(intent, navController)
+          } else if (intent != null && intent.action == ACTION_AOD_MODE) {
+            handleAodModeIntent(intent, navController)
           } else if (
             intent != null &&
               intent.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH
@@ -1216,6 +1260,8 @@ class MainActivity : ComponentActivity() {
                 handleDeepLinkIntent(newIntent, navController)
               } else if (newIntent.action == ACTION_RECOGNITION) {
                 handleRecognitionIntent(newIntent, navController)
+              } else if (newIntent.action == ACTION_AOD_MODE) {
+                handleAodModeIntent(newIntent, navController)
               } else if (
                 newIntent.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH
               ) {
@@ -1229,7 +1275,7 @@ class MainActivity : ComponentActivity() {
 
         val currentTitle =
           when (navBackStackEntry?.destination?.route) {
-            Screens.Home.route -> "Echo Music"
+            Screens.Home.route -> "RajTune"
             Screens.Search.route -> stringResource(R.string.search)
             Screens.Library.route -> stringResource(R.string.filter_library)
             Screens.ListenTogether.route -> stringResource(R.string.together)
@@ -2223,6 +2269,14 @@ class MainActivity : ComponentActivity() {
         }
       }
     }
+  }
+
+  private fun handleAodModeIntent(
+    intent: Intent,
+    navController: NavHostController,
+  ) {
+    if (intent.action != ACTION_AOD_MODE) return
+    navController.navigate("aod_screen") { launchSingleTop = true }
   }
 
   private fun handleDeepLinkIntent(intent: Intent, navController: NavHostController) {
