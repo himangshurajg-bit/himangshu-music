@@ -190,3 +190,8 @@
 -keep class ai.onnxruntime.** { *; }
 -keepclasseswithmembernames class ai.onnxruntime.** { native <methods>; }
 -dontwarn ai.onnxruntime.**
+# jlargearrays (transitive via ONNX) references sun.misc.Cleaner,
+# unavailable on Android; suppress its phantom missing-class error.
+-dontwarn sun.misc.Cleaner
+-dontwarn pl.edu.icm.jlargearrays.**
+-keep class pl.edu.icm.jlargearrays.** { *; }
