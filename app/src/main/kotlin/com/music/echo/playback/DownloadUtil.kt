@@ -24,6 +24,7 @@ import echo.music.iad1tya.constants.DownloadQuality
 import echo.music.iad1tya.constants.DownloadQualityKey
 import echo.music.iad1tya.constants.DownloadWithMetadataKey
 import echo.music.iad1tya.constants.IpVersionKey
+import echo.music.iad1tya.constants.LiveDownloadStatusChipKey
 import echo.music.iad1tya.db.MusicDatabase
 import echo.music.iad1tya.db.entities.FormatEntity
 import echo.music.iad1tya.db.entities.LyricsEntity
@@ -86,6 +87,10 @@ constructor(
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
   val downloads = MutableStateFlow<Map<String, Download>>(emptyMap())
+
+  /** Live-notification chip preference, kept current by the collector in [init]. */
+  @Volatile var liveDownloadStatusChipEnabled: Boolean = true
+    private set
 
   private val resolvingDataSourceFactory: androidx.media3.datasource.DataSource.Factory =
     ResolvingDataSource.Factory(
@@ -442,6 +447,15 @@ constructor(
           downloadManager.requirements =
             Requirements(if (wifiOnly) Requirements.NETWORK_UNMETERED else Requirements.NETWORK)
         }
+    }
+
+    // Android 16 live download status chip: ExoDownloadService reads this cached
+    // value synchronously when building the foreground notification.
+    scope.launch {
+      context.dataStore.data
+        .map { it[LiveDownloadStatusChipKey] ?: true }
+        .distinctUntilChanged()
+        .collectLatest { enabled -> liveDownloadStatusChipEnabled = enabled }
     }
   }
 

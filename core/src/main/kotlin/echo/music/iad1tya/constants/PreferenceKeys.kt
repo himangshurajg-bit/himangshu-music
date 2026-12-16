@@ -175,6 +175,17 @@ enum class DownloadQuality {
 
 val DownloadOnWifiOnlyKey = booleanPreferencesKey("downloadOnWifiOnly")
 val DownloadWithMetadataKey = booleanPreferencesKey("downloadWithMetadata")
+val LiveDownloadStatusChipKey = booleanPreferencesKey("liveDownloadStatusChip")
+
+/**
+ * Android 16 (API 36, `BAKLAVA`) is the first release with Live Updates: an ongoing progress
+ * notification can be promoted into the status chip when it requests promoted-ongoing and carries
+ * short critical text. Below API 36, and when the user turns the setting off, downloads keep the
+ * legacy notification behavior and nothing is promoted to the chip.
+ */
+fun shouldPromoteLiveDownloadStatusChip(enabled: Boolean, sdkInt: Int): Boolean =
+  enabled && sdkInt >= 36
+
 val ExternalDownloaderAppKey = stringPreferencesKey("externalDownloaderApp")
 const val DefaultExternalDownloaderPackage = "com.deniscerri.ytdl"
 

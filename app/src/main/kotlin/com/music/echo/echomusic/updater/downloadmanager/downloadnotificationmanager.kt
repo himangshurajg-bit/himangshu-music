@@ -11,6 +11,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.graphics.toColorInt
 import echo.music.iad1tya.R
+import echo.music.iad1tya.constants.shouldPromoteLiveDownloadStatusChip
 
 object DownloadNotificationManager {
   private lateinit var notificationManager: NotificationManager
@@ -43,17 +44,25 @@ object DownloadNotificationManager {
     }
   }
 
-  fun getDownloadStartingNotification(version: String, fileSize: String): Notification {
+  fun getDownloadStartingNotification(
+    version: String,
+    fileSize: String,
+    liveStatusChipEnabled: Boolean = true,
+  ): Notification {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-      buildDownloadStartingModern(version, fileSize)
+      buildDownloadStartingModern(version, fileSize, liveStatusChipEnabled)
     } else {
       buildDownloadStartingLegacy(version, fileSize)
     }
   }
 
-  fun getDownloadProgressNotification(progress: Int, version: String): Notification {
+  fun getDownloadProgressNotification(
+    progress: Int,
+    version: String,
+    liveStatusChipEnabled: Boolean = true,
+  ): Notification {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-      buildDownloadProgressModern(progress, version)
+      buildDownloadProgressModern(progress, version, liveStatusChipEnabled)
     } else {
       buildDownloadProgressLegacy(progress, version)
     }
@@ -96,7 +105,11 @@ object DownloadNotificationManager {
   }
 
   @RequiresApi(Build.VERSION_CODES.BAKLAVA)
-  private fun buildDownloadStartingModern(version: String, fileSize: String): Notification {
+  private fun buildDownloadStartingModern(
+    version: String,
+    fileSize: String,
+    liveStatusChipEnabled: Boolean,
+  ): Notification {
     val progressStyle =
       Notification.ProgressStyle()
         .also {
@@ -127,14 +140,21 @@ object DownloadNotificationManager {
         .setCategory(Notification.CATEGORY_PROGRESS)
         .setWhen(System.currentTimeMillis())
 
-    setRequestPromotedOngoingSafely(builder, true)
+    setRequestPromotedOngoingSafely(
+      builder,
+      shouldPromoteLiveDownloadStatusChip(liveStatusChipEnabled, Build.VERSION.SDK_INT),
+    )
     setShortCriticalTextSafely(builder, appContext.getString(R.string.starting))
 
     return builder.build()
   }
 
   @RequiresApi(Build.VERSION_CODES.BAKLAVA)
-  private fun buildDownloadProgressModern(progress: Int, version: String): Notification {
+  private fun buildDownloadProgressModern(
+    progress: Int,
+    version: String,
+    liveStatusChipEnabled: Boolean,
+  ): Notification {
     val progressStyle =
       Notification.ProgressStyle()
         .also {
@@ -165,7 +185,11 @@ object DownloadNotificationManager {
         .setCategory(Notification.CATEGORY_PROGRESS)
         .setWhen(System.currentTimeMillis())
 
-    setRequestPromotedOngoingSafely(builder, progress < 100)
+    setRequestPromotedOngoingSafely(
+      builder,
+      progress < 100 &&
+        shouldPromoteLiveDownloadStatusChip(liveStatusChipEnabled, Build.VERSION.SDK_INT),
+    )
     setShortCriticalTextSafely(builder, "$progress%")
 
     return builder.build()
@@ -225,6 +249,7 @@ object DownloadNotificationManager {
         .setCategory(Notification.CATEGORY_STATUS)
         .setWhen(System.currentTimeMillis())
 
+    // Completion stays unpromoted: the chip is for a download still in progress.
     setRequestPromotedOngoingSafely(builder, false)
     setShortCriticalTextSafely(builder, appContext.getString(R.string.done))
 

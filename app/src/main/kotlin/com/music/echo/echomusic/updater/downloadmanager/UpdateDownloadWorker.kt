@@ -9,9 +9,11 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import echo.music.iad1tya.R
+import echo.music.iad1tya.constants.LiveDownloadStatusChipKey
 import echo.music.iad1tya.echomusic.updater.isValidSha256
 import echo.music.iad1tya.echomusic.updater.sha256Hex
 import echo.music.iad1tya.echomusic.updater.verifyDownloadedApks
+import echo.music.iad1tya.utils.dataStore
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -19,7 +21,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
@@ -69,10 +73,25 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
         }
       }
 
+      // Android 16 status-chip promotion is opt-out (default on) and read once
+      // for this run; below API 36 the preference simply has no effect.
+      val liveStatusChipEnabled =
+        try {
+          context.dataStore.data.first()[LiveDownloadStatusChipKey] ?: true
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          true
+        }
+
       try {
         DownloadNotificationManager.initialize(context)
         val startingNotification =
-          DownloadNotificationManager.getDownloadStartingNotification(version, fileSize)
+          DownloadNotificationManager.getDownloadStartingNotification(
+            version,
+            fileSize,
+            liveStatusChipEnabled,
+          )
         val foregroundInfo =
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(
@@ -94,7 +113,8 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
           urls = splitUrls!!,
           names = inputData.getStringArray("split_names"),
           expectedSha256 = inputData.getStringArray("split_sha256"),
-          expectedSizes = inputData.getLongArray("split_sizes")
+          expectedSizes = inputData.getLongArray("split_sizes"),
+          liveStatusChipEnabled = liveStatusChipEnabled,
         )
       }
 
@@ -103,6 +123,7 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
           ?: return@withContext failure(context.getString(R.string.download_failed), version)
       downloadUniversal(
         version = version,
+        liveStatusChipEnabled = liveStatusChipEnabled,
         apkUrl = apkUrl,
         expectedSha256 =
           inputData.getString("expected_sha256")?.takeIf { it.isNotBlank() }
@@ -117,7 +138,8 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
     version: String,
     apkUrl: String,
     expectedSha256: String?,
-    expectedSize: Long
+    expectedSize: Long,
+    liveStatusChipEnabled: Boolean = true,
   ): Result {
     val externalDownloadsDir =
       context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
@@ -192,7 +214,11 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
                 lastProgress = progress
                 lastNotificationTime = currentTime
                 val progressNotification =
-                  DownloadNotificationManager.getDownloadProgressNotification(progress, version)
+                  DownloadNotificationManager.getDownloadProgressNotification(
+                    progress,
+                    version,
+                    liveStatusChipEnabled,
+                  )
                 val notificationManager =
                   context.getSystemService(Context.NOTIFICATION_SERVICE) as
                     android.app.NotificationManager
@@ -455,7 +481,8 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
     urls: Array<String>,
     names: Array<String>?,
     expectedSha256: Array<String>?,
-    expectedSizes: LongArray?
+    expectedSizes: LongArray?,
+    liveStatusChipEnabled: Boolean = true,
   ): Result {
     val externalDownloadsDir =
       context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
@@ -469,6 +496,8 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
     val totalPlanned =
       expectedSizes?.takeIf { it.size == urls.size }?.sum()?.takeIf { it > 0 } ?: 0L
     var cumulative = 0L
+    var lastSplitProgress = -1
+    var lastSplitNotificationTime = 0L
 
     try {
       val completed = mutableListOf<File>()
@@ -555,6 +584,29 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
                     "total_bytes" to totalPlanned
                   )
                 )
+                // Mirror the universal path: also refresh the notification itself
+                // (throttled to 1s) so its Android 16 chip text stays live instead
+                // of sitting on "Starting" for the whole split download.
+                val progressPercent = (progress * 100).toInt()
+                val now = System.currentTimeMillis()
+                if (
+                  progressPercent > lastSplitProgress &&
+                    now - lastSplitNotificationTime >= 1000
+                ) {
+                  lastSplitProgress = progressPercent
+                  lastSplitNotificationTime = now
+                  val notificationManager =
+                    context.getSystemService(Context.NOTIFICATION_SERVICE) as
+                      android.app.NotificationManager
+                  notificationManager.notify(
+                    DownloadNotificationManager.NOTIFICATION_ID,
+                    DownloadNotificationManager.getDownloadProgressNotification(
+                      progressPercent,
+                      version,
+                      liveStatusChipEnabled,
+                    ),
+                  )
+                }
               }
             }
             outputStream.flush()
