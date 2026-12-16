@@ -1,12 +1,9 @@
 {
   "features": [
-    "New Echo Appearance hub: Player style, Lyrics style, Home & library, and Gestures & haptics section pages",
-    "Live player preview in Player style — tap a part of the player to jump to its setting, or Enlarge it",
-    "Show live download status on the Android 16 status chip (Settings → Player, on by default) — live download progress in the chip instead of a second floating indicator"
+    "Full Echo Music Appearance section: hub, Customize rows, Player/Lyrics/Home & library/Gestures pages and live player preview exactly as upstream",
+    "Liquid Glass (Beta) restored in settings search, linking to the Appearance hub"
   ],
-  "bug_fixes": [
-    "Split app-update downloads now keep the download notification updated with live progress instead of staying on the starting message"
-  ],
+  "bug_fixes": [],
   "contributors": [
     "PurveshShinde"
   ]
