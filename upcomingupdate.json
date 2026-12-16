@@ -1,9 +1,9 @@
 {
-  "features": [
-    "Full Echo Music Appearance section: hub, Customize rows, Player/Lyrics/Home & library/Gestures pages and live player preview exactly as upstream",
-    "Liquid Glass (Beta) restored in settings search, linking to the Appearance hub"
+  "features": [],
+  "bug_fixes": [
+    "Android 16 live download status chip fixed: the missing POST_PROMOTED_NOTIFICATIONS permission is now declared, so download progress can appear in the status chip",
+    "Playback quality fixed: songs now resolve at your current Wi-Fi/Cellular/Data Saver quality after a network switch instead of staying at a stale cached tier (also fixed for Cast)"
   ],
-  "bug_fixes": [],
   "contributors": [
     "PurveshShinde"
   ]
