@@ -53,6 +53,7 @@ import echo.music.iad1tya.constants.EnableExportAsMp3Key
 import echo.music.iad1tya.constants.EnableGoogleCastKey
 import echo.music.iad1tya.constants.HistoryDuration
 import echo.music.iad1tya.constants.KeepScreenOn
+import echo.music.iad1tya.constants.LiveDownloadStatusChipKey
 import echo.music.iad1tya.constants.PauseOnMute
 import echo.music.iad1tya.constants.PersistentQueueKey
 import echo.music.iad1tya.constants.PersistentShuffleAcrossQueuesKey
@@ -180,6 +181,8 @@ fun PlayerSettings(
     rememberPreference(DownloadOnWifiOnlyKey, defaultValue = false)
   val (downloadWithMetadata, onDownloadWithMetadataChange) =
     rememberPreference(DownloadWithMetadataKey, defaultValue = true)
+  val (liveDownloadStatusChip, onLiveDownloadStatusChipChange) =
+    rememberPreference(LiveDownloadStatusChipKey, defaultValue = true)
   val (similarContentEnabled, similarContentEnabledChange) =
     rememberPreference(key = SimilarContent, defaultValue = true)
   val (autoSkipNextOnError, onAutoSkipNextOnErrorChange) =
@@ -544,6 +547,32 @@ fun PlayerSettings(
                 )
               },
               onClick = { onDownloadOnWifiOnlyChange(!downloadOnWifiOnly) },
+            ),
+          )
+
+          add(
+            Material3SettingsItem(
+              isHighlighted = (highlightKey == stringResource(R.string.live_download_status_chip)),
+              icon = painterResource(R.drawable.download),
+              title = { Text(stringResource(R.string.live_download_status_chip)) },
+              description = { Text(stringResource(R.string.live_download_status_chip_desc)) },
+              trailingContent = {
+                EchoSwitch(
+                  checked = liveDownloadStatusChip,
+                  onCheckedChange = onLiveDownloadStatusChipChange,
+                  thumbContent = {
+                    Icon(
+                      painter =
+                        painterResource(
+                          id = if (liveDownloadStatusChip) R.drawable.check else R.drawable.close,
+                        ),
+                      contentDescription = null,
+                      modifier = Modifier.size(SwitchDefaults.IconSize),
+                    )
+                  },
+                )
+              },
+              onClick = { onLiveDownloadStatusChipChange(!liveDownloadStatusChip) },
             ),
           )
 

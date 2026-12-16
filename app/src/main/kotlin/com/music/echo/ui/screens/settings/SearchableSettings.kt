@@ -1959,6 +1959,12 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/player",
     ),
     SearchableSetting(
+      stringResource(R.string.live_download_status_chip),
+      stringResource(R.string.live_download_status_chip_desc),
+      "Player and audio",
+      "settings/player",
+    ),
+    SearchableSetting(
       stringResource(R.string.audio_loudness_preset),
       null,
       "Player and audio",

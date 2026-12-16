@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.os.Build
 import androidx.media3.common.util.NotificationUtil
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.offline.Download
@@ -15,6 +16,7 @@ import androidx.media3.exoplayer.scheduler.PlatformScheduler
 import androidx.media3.exoplayer.scheduler.Scheduler
 import dagger.hilt.android.AndroidEntryPoint
 import echo.music.iad1tya.R
+import echo.music.iad1tya.constants.shouldPromoteLiveDownloadStatusChip
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -38,8 +40,9 @@ class ExoDownloadService :
   override fun getForegroundNotification(
     downloads: MutableList<Download>,
     notMetRequirements: Int,
-  ): Notification =
-    Notification.Builder.recoverBuilder(
+  ): Notification {
+    val builder =
+      Notification.Builder.recoverBuilder(
         this,
         downloadUtil.downloadNotificationHelper.buildProgressNotification(
           this,
@@ -51,6 +54,31 @@ class ExoDownloadService :
           notMetRequirements,
         ),
       )
+
+    // Android 16 Live Updates: Media3 owns the progress notification, so promotion
+    // is requested through the recovered builder's extras (the safe fallback where
+    // no accessible builder is handed to us). Below API 36, and when the user turns
+    // "Show live download status on the Android 16 status chip" off, nothing is
+    // added and the legacy Media3 notification stands as it always has.
+    if (
+      shouldPromoteLiveDownloadStatusChip(
+        downloadUtil.liveDownloadStatusChipEnabled,
+        Build.VERSION.SDK_INT,
+      )
+    ) {
+      try {
+        builder.getExtras().putBoolean("android.requestPromotedOngoing", true)
+        val percents = downloads.map { it.percentDownloaded }.filter { it >= 0 }
+        if (percents.isNotEmpty()) {
+          val percent = percents.average().toInt().coerceIn(0, 100)
+          builder.getExtras().putCharSequence("android.shortCriticalText", "$percent%")
+        }
+      } catch (e: Exception) {
+        // Promotion is best-effort: a rejected extra must never break a download.
+      }
+    }
+
+    return builder
       .addAction(
         Notification.Action.Builder(
             Icon.createWithResource(this, R.drawable.close),
@@ -65,6 +93,7 @@ class ExoDownloadService :
           .build(),
       )
       .build()
+  }
 
   class TerminalStateNotificationHelper(
     private val context: Context,

@@ -1166,6 +1166,8 @@
     <string name="download_quality_title">Download Quality</string>
     <string name="download_on_wifi_only">Download on Wi-Fi only</string>
     <string name="download_on_wifi_only_desc">Pause song downloads while on mobile data</string>
+    <string name="live_download_status_chip">Show live download status on the Android 16 status chip</string>
+    <string name="live_download_status_chip_desc">When on, this replaces the floating overlay so you don\'t see two status indicators at once.</string>
     <string name="whats_new_title">What\'s new in v%1$s</string>
     <string name="enable_lossless_audio">Enable Lossless Audio</string>
     <string name="lossless_audio_warning">Lossless audio requires a fast connection. It may consume more data and battery. Continue?</string>
