@@ -87,6 +87,7 @@ import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.AudioNormalizationKey
 import echo.music.iad1tya.constants.AudioOffload
 import echo.music.iad1tya.constants.AudioQuality
+import echo.music.iad1tya.constants.effectiveAudioQuality
 import echo.music.iad1tya.constants.AutoDownloadOnListenKey
 import echo.music.iad1tya.constants.AutoDownloadOnLikeKey
 import echo.music.iad1tya.constants.AutoDownloadLimitKey
@@ -630,8 +631,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       dataStore.get(echo.music.iad1tya.constants.DataSaverEnabledKey, false)
     }
       .getOrDefault(false)
-    if (dataSaver) return echo.music.iad1tya.constants.AudioQuality.LOW
-
     val isMetered = runCatching { connectivityManager.isActiveNetworkMetered }.getOrDefault(false)
     val wifiQuality =
       dataStore
@@ -642,7 +641,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         .get(echo.music.iad1tya.constants.AudioQualityCellularKey)
         .toEnum(echo.music.iad1tya.constants.AudioQuality.MEDIUM)
 
-    return if (isMetered) cellularQuality else wifiQuality
+    return effectiveAudioQuality(dataSaver, isMetered, wifiQuality, cellularQuality)
   }
 
   private val activeQueueState = MutableStateFlow<Queue>(EmptyQueue)
@@ -5450,14 +5449,12 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           (downloadCache.getCachedSpans(mediaId).isNotEmpty() &&
             (!isNetworkConnected.value || cachedLength <= 0))
 
-      val activeQualityInCache =
-        songUrlCache.keys
-          .find { it.startsWith("${mediaId}_") }
-          ?.substringAfterLast("_")
-          ?.let {
-            runCatching { AudioQuality.valueOf(it) }.getOrNull()
-          }
-      val lockedQuality = activeQualityInCache ?: getEffectiveAudioQuality()
+      // Play at the quality effective right now, read live (metered state included). A cached
+      // entry from another tier must not lock this song to that tier: the quality collector
+      // only runs on DataStore changes, so a Wi-Fi <-> cellular switch leaves stale-tier
+      // entries behind, and taking the first matching cache key made the tier depend on map
+      // iteration order. The lookup below then only reuses an entry cached at this tier.
+      val lockedQuality = getEffectiveAudioQuality()
 
       val preferExtensionAudio = runCatching {
         dataStore.get(PreferExtensionAudioKey, true)
@@ -6485,7 +6482,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           dataStore.get(echo.music.iad1tya.constants.DataSaverEnabledKey, false)
         }
           .getOrDefault(false)
-        val canUseAddon = !isDataSaver && (preferExtensionAudio || audioQuality.permitsAddons())
+        // Live effective quality, not the cached field: that field only follows DataStore
+        // changes, so it stays at the old network's tier after a Wi-Fi <-> cellular switch.
+        val effectiveQuality = getEffectiveAudioQuality()
+        val canUseAddon =
+          !isDataSaver && (preferExtensionAudio || effectiveQuality.permitsAddons())
 
         val monoEnabled = dataStore.get(MonochromeSourceEnabledKey, false)
         val saavnEnabled = dataStore.get(JioSaavnSourceEnabledKey, false)
@@ -6517,7 +6518,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
         YTPlayerUtils.playerResponseForPlayback(
             videoId = mediaId,
-            audioQuality = audioQuality,
+            audioQuality = effectiveQuality,
             connectivityManager = connectivityManager,
           )
           .getOrNull()
