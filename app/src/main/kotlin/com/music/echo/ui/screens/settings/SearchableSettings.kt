@@ -919,13 +919,13 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "Animations",
       "Master switch for player glow animation and other animated effects",
       "Appearance",
-      "settings/appearance",
+      "settings/appearance/section/player",
     ),
     SearchableSetting(
       "Player background coloring",
       "Turn off to always follow the theme instead of gradient or blur styles",
       "Appearance",
-      "settings/appearance",
+      "settings/appearance/section/player",
     ),
     SearchableSetting(
       stringResource(R.string.lyrics_romanization),
