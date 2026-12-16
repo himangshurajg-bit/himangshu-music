@@ -916,18 +916,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/content",
     ),
     SearchableSetting(
-      "Animations",
-      "Master switch for player glow animation and other animated effects",
-      "Appearance",
-      "settings/appearance/section/player",
-    ),
-    SearchableSetting(
-      "Player background coloring",
-      "Turn off to always follow the theme instead of gradient or blur styles",
-      "Appearance",
-      "settings/appearance/section/player",
-    ),
-    SearchableSetting(
       stringResource(R.string.lyrics_romanization),
       stringResource(R.string.lyrics_romanization_desc),
       "Content",
@@ -2293,6 +2281,12 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
           "Configure speed dial",
           "Content",
           "settings/content",
+        ),
+        SearchableSetting(
+          stringResource(R.string.liquid_glass),
+          stringResource(R.string.liquid_glass_desc),
+          "Appearance",
+          "settings/appearance",
         ),
         SearchableSetting(
           "Apple Music Inspired",
