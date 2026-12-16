@@ -1,13 +1,11 @@
 {
   "features": [
-    "Your custom launcher icons are back: the full Clef series, ArchiveTune icons, and all ZG icons",
-    "Custom home-screen shortcut restored — your own name and picture, alongside gallery custom icons",
-    "GTA 6 Vice City icon stays from v1.4.41"
+    "New Echo Appearance hub: Player style, Lyrics style, Home & library, and Gestures & haptics section pages",
+    "Live player preview in Player style — tap a part of the player to jump to its setting, or Enlarge it",
+    "Show live download status on the Android 16 status chip (Settings → Player, on by default) — live download progress in the chip instead of a second floating indicator"
   ],
   "bug_fixes": [
-    "Settings crash fixed: opening Connect no longer crashes — it opens the registered Himangshu Connect screen",
-    "App Icon list fixed: custom icons dropped in v1.4.41 are selectable again",
-    "Celebrity icons you asked to remove (Sadie Sink, Billie Eilish, Sabrina Carpenter, Millie Bobby Brown) are removed from the icon list again"
+    "Split app-update downloads now keep the download notification updated with live progress instead of staying on the starting message"
   ],
   "contributors": [
     "PurveshShinde"
