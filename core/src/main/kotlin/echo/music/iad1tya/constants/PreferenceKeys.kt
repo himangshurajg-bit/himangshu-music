@@ -167,6 +167,23 @@ enum class AudioQuality(
   fun permitsAddons(): Boolean = this == LOSSLESS || this == AUTO || this == HIGH
 }
 
+/**
+ * The quality a song plays at right now: Data Saver forces LOW, a metered connection uses the
+ * cellular row, and anything else uses the Wi-Fi row. These two rows are the only user-facing
+ * audio-quality choice; the legacy global [AudioQualityKey] is not consulted.
+ */
+fun effectiveAudioQuality(
+  dataSaver: Boolean,
+  isMetered: Boolean,
+  wifiQuality: AudioQuality,
+  cellularQuality: AudioQuality,
+): AudioQuality =
+  when {
+    dataSaver -> AudioQuality.LOW
+    isMetered -> cellularQuality
+    else -> wifiQuality
+  }
+
 val DownloadQualityKey = stringPreferencesKey("downloadQuality")
 
 enum class DownloadQuality {
