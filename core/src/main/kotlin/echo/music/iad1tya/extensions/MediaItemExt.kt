@@ -35,6 +35,17 @@ val MediaItem.metadata: MediaMetadata?
         } else null
       }
 
+/**
+ * Artwork to show for [id], or null when [thumbnailUrl] is not a picture: rows scanned
+ * before the scanner fix stored the audio content URI itself as the thumbnail, and
+ * loaders (notification, Android Auto, Coil) then try to decode song bytes as an image.
+ * Album-art URIs (content://media/external/audio/albumart/...) stay untouched.
+ */
+fun artworkUriOrNull(id: String, thumbnailUrl: String?): String? =
+  thumbnailUrl?.takeUnless {
+    it == id || it.startsWith("content://media/external/audio/media/")
+  }
+
 private fun playbackSeedUri(mediaId: String): String {
   val scheme = mediaId.toUri().scheme?.lowercase(Locale.US)
   return when (scheme) {
@@ -47,8 +58,9 @@ private fun playbackSeedUri(mediaId: String): String {
   }
 }
 
-fun Song.toMediaItem() =
-  MediaItem.Builder()
+fun Song.toMediaItem(): MediaItem {
+  val artworkUrl = artworkUriOrNull(song.id, song.thumbnailUrl)
+  return MediaItem.Builder()
     .setMediaId(song.id)
     .setUri(playbackSeedUri(song.id))
     .setCustomCacheKey(song.id)
@@ -58,7 +70,7 @@ fun Song.toMediaItem() =
         .setTitle(song.title)
         .setSubtitle(artists.joinToString { it.name })
         .setArtist(artists.joinToString { it.name })
-        .setArtworkUri(song.thumbnailUrl?.toUri())
+        .setArtworkUri(artworkUrl?.toUri())
         .setAlbumTitle(song.albumName)
         .setAlbumArtist(artists.firstOrNull()?.name)
         // The item's own length: Android Auto and the notification show it while the stream is
@@ -68,10 +80,11 @@ fun Song.toMediaItem() =
         .setMediaType(MEDIA_TYPE_MUSIC)
         .setIsBrowsable(false)
         .setIsPlayable(true)
-        .setExtras(Bundle().apply { putString("artwork_uri", song.thumbnailUrl) })
+        .setExtras(Bundle().apply { putString("artwork_uri", artworkUrl) })
         .build(),
     )
     .build()
+}
 
 fun SongItem.toMediaItem() =
   MediaItem.Builder()
@@ -108,7 +121,7 @@ fun MediaMetadata.toMediaItem() =
         .setTitle(title)
         .setSubtitle(artists.joinToString { it.name })
         .setArtist(artists.joinToString { it.name })
-        .setArtworkUri(thumbnailUrl?.toUri())
+        .setArtworkUri(artworkUriOrNull(id, thumbnailUrl)?.toUri())
         .setAlbumTitle(album?.title)
         .setAlbumArtist(artists.firstOrNull()?.name)
         .setDurationMs(duration.takeIf { it > 0 }?.toLong()?.times(1000L))
@@ -116,7 +129,9 @@ fun MediaMetadata.toMediaItem() =
         .setMediaType(MEDIA_TYPE_MUSIC)
         .setIsBrowsable(false)
         .setIsPlayable(true)
-        .setExtras(Bundle().apply { thumbnailUrl?.let { putString("artwork_uri", it) } })
+        .setExtras(
+          Bundle().apply { artworkUriOrNull(id, thumbnailUrl)?.let { putString("artwork_uri", it) } }
+        )
         .build(),
     )
     .build()
