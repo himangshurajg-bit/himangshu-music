@@ -1,8 +1,10 @@
 {
   "features": [],
   "bug_fixes": [
-    "Android 16 live download status chip fixed: the missing POST_PROMOTED_NOTIFICATIONS permission is now declared, so download progress can appear in the status chip",
-    "Playback quality fixed: songs now resolve at your current Wi-Fi/Cellular/Data Saver quality after a network switch instead of staying at a stale cached tier (also fixed for Cast)"
+    "Local files fixed: songs started from the media library/session now carry their real content URI and play as local files instead of falling into the online resolver",
+    "Local errors handled cleanly: missing files or lost storage permission now recover/skip/stop locally instead of running online recovery paths",
+    "Local artwork fixed: scanned songs without album art no longer use the audio file itself as artwork",
+    "Stream/volume control restored: the volume slider was inside the new player design only, so it was missing from the old (Apple Music) design \u2014 it's now shared by both designs"
   ],
   "contributors": [
     "PurveshShinde"
