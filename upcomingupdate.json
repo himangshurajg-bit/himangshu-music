@@ -1,11 +1,10 @@
 {
-  "features": [],
-  "bug_fixes": [
-    "Local files fixed: songs started from the media library/session now carry their real content URI and play as local files instead of falling into the online resolver",
-    "Local errors handled cleanly: missing files or lost storage permission now recover/skip/stop locally instead of running online recovery paths",
-    "Local artwork fixed: scanned songs without album art no longer use the audio file itself as artwork",
-    "Stream/volume control restored: the volume slider was inside the new player design only, so it was missing from the old (Apple Music) design \u2014 it's now shared by both designs"
+  "features": [
+    "Premium download progress bars: redesigned 8-segment RajTune gradient bar with milestone markers on app-update and song downloads (Android 16+), replacing the old sample-colour bar",
+    "Live download details: app updates now show downloaded / total, live speed and ETA at the existing 1-second throttle",
+    "Animated glowing in-app bars: pulsing halo, shimmer, head dot and spring-animated percentages in the updater and song rows, with a glowing indeterminate bar while starting"
   ],
+  "bug_fixes": [],
   "contributors": [
     "PurveshShinde"
   ]
