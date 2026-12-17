@@ -17,12 +17,19 @@ import androidx.media3.exoplayer.scheduler.Scheduler
 import dagger.hilt.android.AndroidEntryPoint
 import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.shouldPromoteLiveDownloadStatusChip
+import echo.music.iad1tya.echomusic.updater.downloadmanager.PremiumDownloadProgress
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class ExoDownloadService :
   DownloadService(NOTIFICATION_ID, 1000L, CHANNEL_ID, R.string.downloading, 0) {
   @Inject lateinit var downloadUtil: DownloadUtil
+
+  // Anchors for the smoothed song-download speed shown in the premium bar's
+  // live detail text. Guarded by the service's single-threaded callbacks.
+  private var lastKnownBytes = -1L
+  private var lastKnownTimeMs = 0L
+  private var smoothedSpeedBps = 0.0
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if (intent?.action == REMOVE_ALL_PENDING_DOWNLOADS) {
@@ -54,6 +61,66 @@ class ExoDownloadService :
           notMetRequirements,
         ),
       )
+
+    // Premium segmented bar on the expanded notification (API 36+): the same
+    // RajTune gradient language as the app-update bar, applied through the
+    // recovered builder. Title, ongoing flag and the Cancel action added below
+    // are untouched; any failure falls back to the stock Media3 notification.
+    // Real size/speed/ETA text is used only when every active download reports
+    // a positive content length, so the numbers are never guessed.
+    try {
+      val allKnown = downloads.isNotEmpty() && downloads.all { it.contentLength > 0 }
+      val totalBytes =
+        if (allKnown) downloads.sumOf { it.contentLength } else -1L
+      val downloadedBytes =
+        if (allKnown) downloads.sumOf { it.bytesDownloaded.coerceAtLeast(0L) } else -1L
+      val knownPercents = downloads.map { it.percentDownloaded }.filter { it >= 0 }
+      val premiumPercent: Int? =
+        when {
+          allKnown -> PremiumDownloadProgress.weightedPercent(downloadedBytes, totalBytes)
+          knownPercents.isNotEmpty() ->
+            knownPercents.average().toInt().coerceIn(0, 100)
+          else -> null
+        }
+      var premiumDetail: String? = null
+      if (allKnown && totalBytes > 0) {
+        val now = System.currentTimeMillis()
+        if (lastKnownBytes < 0 || downloadedBytes < lastKnownBytes) {
+          smoothedSpeedBps = 0.0
+          lastKnownBytes = downloadedBytes
+          lastKnownTimeMs = now
+        }
+        val speed =
+          PremiumDownloadProgress.estimateSpeed(
+            lastKnownBytes,
+            lastKnownTimeMs,
+            downloadedBytes,
+            now,
+            smoothedSpeedBps,
+          )
+        smoothedSpeedBps = speed
+        lastKnownBytes = downloadedBytes
+        lastKnownTimeMs = now
+        premiumDetail =
+          PremiumDownloadProgress.buildDetail(downloadedBytes, totalBytes, speed)
+      } else {
+        smoothedSpeedBps = 0.0
+        lastKnownBytes = -1L
+        lastKnownTimeMs = 0L
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+        builder.setStyle(
+          PremiumDownloadProgress.buildProgressStyle(
+            this,
+            premiumPercent,
+            R.drawable.download,
+          ),
+        )
+      }
+      premiumDetail?.let { builder.setContentText(it) }
+    } catch (e: Exception) {
+      // Promotion/progress cosmetics are best-effort: never break a download.
+    }
 
     // Android 16 Live Updates: Media3 owns the progress notification, so promotion
     // is requested through the recovered builder's extras (the safe fallback where

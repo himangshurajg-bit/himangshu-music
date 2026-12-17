@@ -2,7 +2,13 @@ package echo.music.iad1tya.ui.component
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandIn
 import androidx.compose.animation.fadeIn
@@ -52,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -437,7 +444,7 @@ fun SongListItem(
     }
     if (showDownloadIcon) {
       val download by LocalDownloadUtil.current.getDownload(song.id).collectAsState(initial = null)
-      Icon.Download(download?.state)
+      Icon.Download(download?.state, download?.percentDownloaded)
     }
   },
   isSelected: Boolean = false,
@@ -513,7 +520,7 @@ fun SongGridItem(
     }
     if (showDownloadIcon) {
       val download by LocalDownloadUtil.current.getDownload(song.id).collectAsState(initial = null)
-      Icon.Download(download?.state)
+      Icon.Download(download?.state, download?.percentDownloaded)
     }
   },
   isActive: Boolean = false,
@@ -1086,7 +1093,7 @@ fun YouTubeListItem(
 
     if (item is SongItem) {
       val download by LocalDownloadUtil.current.getDownload(item.id).collectAsState(null)
-      Icon.Download(download?.state)
+      Icon.Download(download?.state, download?.percentDownloaded)
     }
   },
   shape: Shape = RectangleShape,
@@ -1209,7 +1216,7 @@ fun YouTubeGridItem(
 
     if (item is SongItem) {
       val download by LocalDownloadUtil.current.getDownload(item.id).collectAsState(null)
-      Icon.Download(download?.state)
+      Icon.Download(download?.state, download?.percentDownloaded)
     }
   },
   thumbnailRatio: Float = if (item is SongItem) 16f / 9 else 1f,
@@ -1833,7 +1840,7 @@ object Icon {
   }
 
   @Composable
-  fun Download(state: Int?) {
+  fun Download(state: Int?, percentDownloaded: Float? = null) {
     when (state) {
       STATE_COMPLETED ->
         Icon(
@@ -1842,11 +1849,48 @@ object Icon {
           modifier = Modifier.size(18.dp).padding(end = 2.dp),
         )
       STATE_QUEUED,
-      STATE_DOWNLOADING ->
-        CircularProgressIndicator(
-          strokeWidth = 2.dp,
-          modifier = Modifier.size(16.dp).padding(end = 2.dp),
-        )
+      STATE_DOWNLOADING -> {
+        val primary = MaterialTheme.colorScheme.primary
+        val glowModifier =
+          Modifier.size(18.dp)
+            .padding(end = 2.dp)
+            .shadow(10.dp, CircleShape, ambientColor = primary, spotColor = primary)
+        if (percentDownloaded != null && percentDownloaded >= 0f) {
+          val animated by
+            animateFloatAsState(
+              targetValue = (percentDownloaded / 100f).coerceIn(0f, 1f),
+              animationSpec = spring(dampingRatio = 0.7f, stiffness = 300f),
+              label = "songDownloadProgress",
+            )
+          CircularProgressIndicator(
+            progress = animated,
+            strokeWidth = 2.5.dp,
+            color = primary,
+            trackColor = primary.copy(alpha = 0.18f),
+            modifier = glowModifier,
+          )
+        } else {
+          val infinite = rememberInfiniteTransition(label = "songDownloadGlow")
+          val pulse by
+            infinite.animateFloat(
+              initialValue = 0.82f,
+              targetValue = 1.12f,
+              animationSpec =
+                infiniteRepeatable(animation = tween(700), repeatMode = RepeatMode.Reverse),
+              label = "songDownloadPulse",
+            )
+          CircularProgressIndicator(
+            strokeWidth = 2.5.dp,
+            color = primary,
+            trackColor = primary.copy(alpha = 0.18f),
+            modifier =
+              glowModifier.graphicsLayer {
+                scaleX = pulse
+                scaleY = pulse
+              },
+          )
+        }
+      }
       else -> {}
     }
   }

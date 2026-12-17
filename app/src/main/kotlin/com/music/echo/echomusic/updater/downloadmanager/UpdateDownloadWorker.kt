@@ -194,6 +194,9 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
       var bytesReadTotal = existing
       var lastProgress = -1
       var lastNotificationTime = 0L
+      var smoothedSpeedBps = 0.0
+      var speedAnchorBytes = bytesReadTotal
+      var speedAnchorTimeMs = System.currentTimeMillis()
       val buffer = ByteArray(64 * 1024)
       connection.inputStream.use { inputStream ->
         FileOutputStream(partFile, append).use { outputStream ->
@@ -213,11 +216,25 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
               if (progress > lastProgress && currentTime - lastNotificationTime >= 1000) {
                 lastProgress = progress
                 lastNotificationTime = currentTime
+                val newSpeed =
+                  PremiumDownloadProgress.estimateSpeed(
+                    speedAnchorBytes,
+                    speedAnchorTimeMs,
+                    bytesReadTotal,
+                    currentTime,
+                    smoothedSpeedBps,
+                  )
+                smoothedSpeedBps = newSpeed
+                speedAnchorBytes = bytesReadTotal
+                speedAnchorTimeMs = currentTime
                 val progressNotification =
                   DownloadNotificationManager.getDownloadProgressNotification(
                     progress,
                     version,
                     liveStatusChipEnabled,
+                    downloadedBytes = bytesReadTotal,
+                    totalBytes = totalBytes,
+                    speedBps = smoothedSpeedBps,
                   )
                 val notificationManager =
                   context.getSystemService(Context.NOTIFICATION_SERVICE) as
@@ -498,6 +515,9 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
     var cumulative = 0L
     var lastSplitProgress = -1
     var lastSplitNotificationTime = 0L
+    var splitSmoothedSpeedBps = 0.0
+    var splitSpeedAnchorBytes = -1L
+    var splitSpeedAnchorTimeMs = 0L
 
     try {
       val completed = mutableListOf<File>()
@@ -595,6 +615,21 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
                 ) {
                   lastSplitProgress = progressPercent
                   lastSplitNotificationTime = now
+                  if (splitSpeedAnchorBytes < 0) {
+                    splitSpeedAnchorBytes = cumulative
+                    splitSpeedAnchorTimeMs = now
+                  }
+                  val splitSpeedBps =
+                    PremiumDownloadProgress.estimateSpeed(
+                      splitSpeedAnchorBytes,
+                      splitSpeedAnchorTimeMs,
+                      cumulative,
+                      now,
+                      splitSmoothedSpeedBps,
+                    )
+                  splitSmoothedSpeedBps = splitSpeedBps
+                  splitSpeedAnchorBytes = cumulative
+                  splitSpeedAnchorTimeMs = now
                   val notificationManager =
                     context.getSystemService(Context.NOTIFICATION_SERVICE) as
                       android.app.NotificationManager
@@ -604,6 +639,9 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
                       progressPercent,
                       version,
                       liveStatusChipEnabled,
+                      downloadedBytes = cumulative,
+                      totalBytes = totalPlanned,
+                      speedBps = splitSpeedBps,
                     ),
                   )
                 }

@@ -9,7 +9,6 @@ import android.content.Intent
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
-import androidx.core.graphics.toColorInt
 import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.shouldPromoteLiveDownloadStatusChip
 
@@ -60,11 +59,21 @@ object DownloadNotificationManager {
     progress: Int,
     version: String,
     liveStatusChipEnabled: Boolean = true,
+    downloadedBytes: Long = -1L,
+    totalBytes: Long = -1L,
+    speedBps: Double = 0.0,
   ): Notification {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-      buildDownloadProgressModern(progress, version, liveStatusChipEnabled)
+      buildDownloadProgressModern(
+        progress,
+        version,
+        liveStatusChipEnabled,
+        downloadedBytes,
+        totalBytes,
+        speedBps,
+      )
     } else {
-      buildDownloadProgressLegacy(progress, version)
+      buildDownloadProgressLegacy(progress, version, downloadedBytes, totalBytes, speedBps)
     }
   }
 
@@ -110,23 +119,14 @@ object DownloadNotificationManager {
     fileSize: String,
     liveStatusChipEnabled: Boolean,
   ): Notification {
+    // Premium indeterminate bar while the download starts: one glowing brand
+    // segment, animated by the system, instead of a frozen 0% sample bar.
     val progressStyle =
-      Notification.ProgressStyle()
-        .also {
-          for (i in 0 until 4) {
-            it.addProgressSegment(
-              Notification.ProgressStyle.Segment(25)
-                .setColor(
-                  if (i % 2 == 0) {
-                    "#4285F4".toColorInt()
-                  } else {
-                    "#8E24AA".toColorInt()
-                  },
-                ),
-            )
-          }
-        }
-        .setProgress(0)
+      PremiumDownloadProgress.buildProgressStyle(
+        appContext,
+        percent = null,
+        trackerIconRes = R.drawable.ic_launcher_foreground,
+      )
 
     val builder =
       Notification.Builder(appContext, CHANNEL_ID)
@@ -154,30 +154,27 @@ object DownloadNotificationManager {
     progress: Int,
     version: String,
     liveStatusChipEnabled: Boolean,
+    downloadedBytes: Long,
+    totalBytes: Long,
+    speedBps: Double,
   ): Notification {
+    val clampedProgress = PremiumDownloadProgress.clampPercent(progress)
     val progressStyle =
-      Notification.ProgressStyle()
-        .also {
-          for (i in 0 until 4) {
-            it.addProgressSegment(
-              Notification.ProgressStyle.Segment(25)
-                .setColor(
-                  if (i % 2 == 0) {
-                    "#4285F4".toColorInt()
-                  } else {
-                    "#8E24AA".toColorInt()
-                  },
-                ),
-            )
-          }
-        }
-        .setProgress(progress)
+      PremiumDownloadProgress.buildProgressStyle(
+        appContext,
+        percent = clampedProgress,
+        trackerIconRes = R.drawable.ic_launcher_foreground,
+      )
+    val detail = PremiumDownloadProgress.buildDetail(downloadedBytes, totalBytes, speedBps)
 
     val builder =
       Notification.Builder(appContext, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_launcher_foreground)
         .setContentTitle(appContext.getString(R.string.downloading_update))
-        .setContentText(appContext.getString(R.string.version_progress, version, progress))
+        .setContentText(
+          detail?.let { "$version \u2022 $it" }
+            ?: appContext.getString(R.string.version_progress, version, clampedProgress),
+        )
         .setOngoing(progress < 100)
         .setOnlyAlertOnce(true)
         .setStyle(progressStyle)
@@ -220,22 +217,11 @@ object DownloadNotificationManager {
       )
 
     val progressStyle =
-      Notification.ProgressStyle()
-        .also {
-          for (i in 0 until 4) {
-            it.addProgressSegment(
-              Notification.ProgressStyle.Segment(25)
-                .setColor(
-                  if (i % 2 == 0) {
-                    "#4285F4".toColorInt()
-                  } else {
-                    "#8E24AA".toColorInt()
-                  },
-                ),
-            )
-          }
-        }
-        .setProgress(100)
+      PremiumDownloadProgress.buildProgressStyle(
+        appContext,
+        percent = 100,
+        trackerIconRes = R.drawable.ic_launcher_foreground,
+      )
 
     val builder =
       Notification.Builder(appContext, CHANNEL_ID)
@@ -299,11 +285,21 @@ object DownloadNotificationManager {
       .build()
   }
 
-  private fun buildDownloadProgressLegacy(progress: Int, version: String): Notification {
+  private fun buildDownloadProgressLegacy(
+    progress: Int,
+    version: String,
+    downloadedBytes: Long = -1L,
+    totalBytes: Long = -1L,
+    speedBps: Double = 0.0,
+  ): Notification {
+    val detail = PremiumDownloadProgress.buildDetail(downloadedBytes, totalBytes, speedBps)
     return NotificationCompat.Builder(appContext, CHANNEL_ID)
       .setSmallIcon(R.drawable.ic_launcher)
       .setContentTitle(appContext.getString(R.string.downloading_update))
-      .setContentText(appContext.getString(R.string.version_progress, version, progress))
+      .setContentText(
+        detail?.let { "$version \u2022 $it" }
+          ?: appContext.getString(R.string.version_progress, version, progress),
+      )
       .setProgress(100, progress, false)
       .setOngoing(progress < 100)
       .setOnlyAlertOnce(true)

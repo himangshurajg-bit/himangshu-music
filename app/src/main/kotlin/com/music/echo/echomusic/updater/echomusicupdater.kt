@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import echo.music.iad1tya.echomusic.updater.downloadmanager.PremiumDownloadProgress
 import echo.music.iad1tya.ui.utils.safeOpenUri
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -625,8 +627,13 @@ fun UpdateScreen(navController: NavHostController) {
                   )
                 }
               } else if (isDownloading) {
+                val animatedPercent by
+                  animateIntAsState(
+                    targetValue = (downloadProgress * 100).toInt().coerceIn(0, 100),
+                    label = "downloadPercent",
+                  )
                 AnimatedActionButton(
-                  text = "${(downloadProgress * 100).toInt()}%",
+                  text = "$animatedPercent%",
                   onClick = {},
                   modifier = Modifier.fillMaxWidth(),
                   enabled = false
@@ -905,30 +912,41 @@ fun UpdateScreen(navController: NavHostController) {
                   }
 
                   if (isDownloading) {
-                    if (downloadProgress > 0f) {
-                      androidx.compose.material3.LinearProgressIndicator(
-                        progress = downloadProgress,
-                        modifier =
-                          Modifier.fillMaxWidth()
-                            .height(8.dp)
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                      )
-                    } else {
-                      androidx.compose.material3.LinearProgressIndicator(
-                        modifier =
-                          Modifier.fillMaxWidth()
-                            .height(8.dp)
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                      )
+                    PremiumAnimatedDownloadBar(
+                      progress = if (downloadProgress > 0f) downloadProgress else null,
+                      modifier = Modifier.fillMaxWidth(),
+                    )
+                    var uiSpeedAnchorBytes by remember { mutableStateOf(-1L) }
+                    var uiSpeedAnchorTimeMs by remember { mutableStateOf(0L) }
+                    var uiSpeedBps by remember { mutableStateOf(0.0) }
+                    LaunchedEffect(downloadBytes, downloadTotalBytes) {
+                      val now = System.currentTimeMillis()
+                      if (uiSpeedAnchorBytes < 0 || downloadBytes < uiSpeedAnchorBytes) {
+                        uiSpeedAnchorBytes = downloadBytes
+                        uiSpeedAnchorTimeMs = now
+                        uiSpeedBps = 0.0
+                      } else {
+                        uiSpeedBps =
+                          PremiumDownloadProgress.estimateSpeed(
+                            uiSpeedAnchorBytes,
+                            uiSpeedAnchorTimeMs,
+                            downloadBytes,
+                            now,
+                            uiSpeedBps,
+                          )
+                        uiSpeedAnchorBytes = downloadBytes
+                        uiSpeedAnchorTimeMs = now
+                      }
                     }
                     if (downloadTotalBytes > 0) {
                       Spacer(modifier = Modifier.height(8.dp))
                       Text(
-                        text = "${formatMiB(downloadBytes)} / ${formatMiB(downloadTotalBytes)}",
+                        text =
+                          PremiumDownloadProgress.buildDetail(
+                            downloadBytes,
+                            downloadTotalBytes,
+                            uiSpeedBps,
+                          ) ?: "${formatMiB(downloadBytes)} / ${formatMiB(downloadTotalBytes)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
