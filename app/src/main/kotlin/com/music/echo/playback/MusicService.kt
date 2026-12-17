@@ -101,6 +101,9 @@ import echo.music.iad1tya.constants.CrossfadeGaplessKey
 import echo.music.iad1tya.constants.CrossmixLengthKey
 import echo.music.iad1tya.constants.CrossmixStuntsKey
 import echo.music.iad1tya.constants.CrossmixStyleKey
+import echo.music.iad1tya.playback.LocalPlaybackErrorAction
+import echo.music.iad1tya.playback.localFilePlaybackException
+import echo.music.iad1tya.playback.localPlaybackErrorAction
 import echo.music.iad1tya.playback.smart.CrossmixLength
 import echo.music.iad1tya.playback.smart.CrossmixPlanner
 import echo.music.iad1tya.playback.smart.CrossmixSettings
@@ -4799,6 +4802,24 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       reportException(error)
     }
 
+    // A local file that fails is neither a stream nor a cache entry: keep the addon's
+    // YouTube fallback, the download repair, the rate-limit pause, the aggressive cache
+    // clear and the URL refreshes away from it (they would loop on, or discard, the same
+    // bytes). Only the audio-track recovery and the plain skip/stop ending apply.
+    if (mediaId != null && mediaId.isLocalMediaId()) {
+      when (
+        localPlaybackErrorAction(
+          isAudioRendererError(error),
+          dataStore.get(AutoSkipNextOnErrorKey, false),
+        )
+      ) {
+        LocalPlaybackErrorAction.AUDIO_RENDERER_RECOVERY -> handleAudioRendererError(mediaId)
+        LocalPlaybackErrorAction.SKIP_NEXT -> skipOnError()
+        LocalPlaybackErrorAction.STOP -> stopOnError()
+      }
+      return
+    }
+
     // An addon stream that fails plays from YouTube instead: retrying the addon kept failing on
     // a pacing host and left the car on a source error with nothing playing.
     if (
@@ -5420,12 +5441,12 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         val localUri = android.net.Uri.parse(mediaId)
         try {
           contentResolver.openFileDescriptor(localUri, "r")?.close()
-        } catch (e: java.io.FileNotFoundException) {
-          throw androidx.media3.common.PlaybackException(
-            "Local file deleted",
-            e,
-            androidx.media3.common.PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
-          )
+        } catch (e: SecurityException) {
+          // Lost media access (revoked READ_MEDIA_AUDIO, dropped URI grant): a clear,
+          // coded error the player can surface instead of a raw exception escaping here.
+          throw localFilePlaybackException(e)
+        } catch (e: java.io.IOException) {
+          throw localFilePlaybackException(e)
         }
         return@Factory dataSpec
       }

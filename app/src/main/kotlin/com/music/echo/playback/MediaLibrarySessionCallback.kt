@@ -52,6 +52,7 @@ import echo.music.iad1tya.constants.SongSortType
 import echo.music.iad1tya.db.MusicDatabase
 import echo.music.iad1tya.db.entities.PlaylistEntity
 import echo.music.iad1tya.db.entities.Song
+import echo.music.iad1tya.extensions.artworkUriOrNull
 import echo.music.iad1tya.extensions.toMediaItem
 import echo.music.iad1tya.extensions.toggleRepeatMode
 import echo.music.iad1tya.models.toMediaMetadata
@@ -64,6 +65,7 @@ import echo.music.iad1tya.utils.PodcastProgress
 import echo.music.iad1tya.utils.PodcastShowStore
 import echo.music.iad1tya.utils.dataStore
 import echo.music.iad1tya.utils.get
+import echo.music.iad1tya.utils.isLocalMediaId
 import echo.music.iad1tya.utils.reportException
 import java.io.IOException
 import java.security.MessageDigest
@@ -2605,12 +2607,23 @@ constructor(
   ): MediaItem {
     return MediaItem.Builder()
       .setMediaId("$path/$id")
+      .apply {
+        // A local file browsed through the library must carry its own content URI (and
+        // cache key): a controller that plays the browsed item directly would otherwise
+        // hand the resolver the "path/id" mediaId, which is not a local id, and the song
+        // would be resolved as a YouTube video. The mediaId keeps the path shape because
+        // this callback parses it back with substringAfterLast("/").
+        if (id.isLocalMediaId()) {
+          setUri(id.toUri())
+          setCustomCacheKey(id)
+        }
+      }
       .setMediaMetadata(
         MediaMetadata.Builder()
           .setTitle(song.title)
           .setSubtitle(artists.joinToString { it.name })
           .setArtist(artists.joinToString { it.name })
-          .setArtworkUri(song.thumbnailUrl?.toUri())
+          .setArtworkUri(artworkUriOrNull(id, song.thumbnailUrl)?.toUri())
           .setIsPlayable(isPlayable)
           .setIsBrowsable(isBrowsable)
           .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
@@ -2621,9 +2634,17 @@ constructor(
       .build()
   }
 
-  private fun SongItem.toMediaItem(path: String) =
-    MediaItem.Builder()
+  private fun SongItem.toMediaItem(path: String): MediaItem {
+    return MediaItem.Builder()
       .setMediaId("$path/$id")
+      .apply {
+        // Same local seed as Song.toMediaItem above: without it a browsed local file
+        // played directly never reaches the resolver as a content URI.
+        if (id.isLocalMediaId()) {
+          setUri(id.toUri())
+          setCustomCacheKey(id)
+        }
+      }
       .setMediaMetadata(
         MediaMetadata.Builder()
           .setTitle(title)
@@ -2631,7 +2652,7 @@ constructor(
           .setDisplayTitle(title)
           .setSubtitle(episodeSubtitle(id, artists.joinToString(", ") { it.name }))
           .setArtist(artists.joinToString(", ") { it.name })
-          .setArtworkUri(thumbnail.toUri())
+          .setArtworkUri(artworkUriOrNull(id, thumbnail)?.toUri())
           .setIsPlayable(true)
           .setIsBrowsable(false)
           .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
@@ -2640,6 +2661,7 @@ constructor(
           .build(),
       )
       .build()
+  }
 
   /**
    * The row's subtitle: the show, then the episode's progress once started. Auto's own completion

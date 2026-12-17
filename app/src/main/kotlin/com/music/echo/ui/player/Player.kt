@@ -3597,205 +3597,206 @@ fun BottomSheetPlayer(
               }
             }
 
-            if (!hidePlayerSlider) {
-              Spacer(modifier = Modifier.height(8.dp))
+          }
 
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerHorizontalPadding),
-              ) {
-                val volumeInteractionSource = remember { MutableInteractionSource() }
-                val isVolumeDragged by volumeInteractionSource.collectIsDraggedAsState()
-                val isVolumePressed by volumeInteractionSource.collectIsPressedAsState()
-                val isVolumeActive = isVolumeDragged || isVolumePressed
+          if (!hidePlayerSlider) {
+            Spacer(modifier = Modifier.height(8.dp))
 
-                var dragVolume by remember { mutableFloatStateOf(systemVolume) }
-
-                val scope = rememberCoroutineScope()
-
-                LaunchedEffect(systemVolume) { if (!isVolumeActive) dragVolume = systemVolume }
-
-                val animatedSystemVolume by
-                  animateFloatAsState(
-                    targetValue = systemVolume,
-                    animationSpec = tween(150, easing = LinearOutSlowInEasing),
-                    label = "animatedSystemVolume",
-                  )
-
-                val volume =
-                  if (isCasting) castVolume
-                  else {
-                    if (isVolumeActive) dragVolume else animatedSystemVolume
-                  }
-
-                val volumeTrackHeight by
-                  animateDpAsState(
-                    targetValue = if (isVolumeActive) 16.dp else 10.dp,
-                    animationSpec = spring(dampingRatio = 0.7f, stiffness = 600f),
-                    label = "volumeTrackHeight",
-                  )
-
-                val volumeIconScale by
-                  animateFloatAsState(
-                    targetValue = if (isVolumeActive) 1.15f else 1f,
-                    animationSpec = spring(dampingRatio = 0.7f, stiffness = 600f),
-                    label = "volumeIconScale",
-                  )
-
-                Icon(
-                  painter = painterResource(R.drawable.volume_mute),
-                  contentDescription = null,
-                  tint = textButtonColor,
-                  modifier =
-                    Modifier.size(20.dp)
-                      .graphicsLayer(scaleX = volumeIconScale, scaleY = volumeIconScale),
-                )
-
-                Spacer(Modifier.width(12.dp))
-
-                if (isNothing) {
-                  NothingDottedSeekbar(
-                    value = volume,
-                    valueRange = 0f..1f,
-                    onValueChange = { newVolume ->
-                      dragVolume = newVolume
-                      if (isCasting) {
-                        castHandler?.setVolume(newVolume)
-                      } else {
-                        scope.launch(Dispatchers.Default) {
-                          val newStep = (newVolume * maxSystemVolume).roundToInt()
-                          audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newStep, 0)
-                        }
-                      }
-                    },
-                    interactionSource = volumeInteractionSource,
-                    dotCount = 42,
-                    trackHeight = 24.dp,
-                    lineStrokeWidth = 2.2.dp,
-                    dotRadius = 1.25.dp,
-                    restThumbRadius = 4.5.dp,
-                    dragThumbRadius = 6.dp,
-                    activeColor = nothingTokens.textPrimary,
-                    inactiveColor = nothingTokens.textMuted,
-                    thumbColor = NothingRed,
-                    modifier = Modifier.weight(1f),
-                  )
-                } else {
-                  Slider(
-                    value = volume,
-                    onValueChange = { newVolume ->
-                      dragVolume = newVolume
-                      if (isCasting) {
-                        castHandler?.setVolume(newVolume)
-                      } else {
-                        scope.launch(Dispatchers.Default) {
-                          val newStep = (newVolume * maxSystemVolume).roundToInt()
-                          audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newStep, 0)
-                        }
-                      }
-                    },
-                    modifier = Modifier.weight(1f),
-                    interactionSource = volumeInteractionSource,
-                    thumb = {},
-                    track = { sliderState ->
-                      PlayerSliderTrack(
-                        sliderState = sliderState,
-                        colors =
-                          SliderDefaults.colors(
-                            activeTrackColor = textButtonColor.copy(alpha = 0.7f),
-                            inactiveTrackColor = textButtonColor.copy(alpha = 0.15f),
-                          ),
-                        trackHeight = volumeTrackHeight,
-                      )
-                    },
-                  )
-                }
-
-                Spacer(Modifier.width(12.dp))
-
-                Icon(
-                  painter = painterResource(R.drawable.volume_up),
-                  contentDescription = null,
-                  tint = textButtonColor,
-                  modifier =
-                    Modifier.size(20.dp)
-                      .graphicsLayer(scaleX = volumeIconScale, scaleY = volumeIconScale),
-                )
-              }
-            }
-
-            val displayBluetoothName =
-              remember(bluetoothDeviceName) {
-                if (bluetoothDeviceName != null) bluetoothDeviceName else bluetoothDeviceName
-              }
-
-            var lastNonNullName by remember { mutableStateOf<String?>(null) }
-            LaunchedEffect(bluetoothDeviceName) {
-              if (bluetoothDeviceName != null) lastNonNullName = bluetoothDeviceName
-            }
-
-            val hasBtConnection = bluetoothDeviceName != null || bluetoothTelemetry.isConnected
-            AnimatedVisibility(
-              visible = !useNewPlayerDesign && hasBtConnection,
-              enter = fadeIn(tween(400)) + expandVertically(tween(400)),
-              exit = fadeOut(tween(400)) + shrinkVertically(tween(400)),
-              label = "BluetoothInfoVisibility",
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerHorizontalPadding),
             ) {
-              val nameToShow =
-                when {
-                  bluetoothTelemetry.isConnected && bluetoothTelemetry.hasNamedCodec -> {
-                    val baseName =
-                      bluetoothTelemetry.deviceName
-                        ?: bluetoothDeviceName
-                        ?: lastNonNullName
-                        ?: "Bluetooth Device"
-                    val rateStr =
-                      bluetoothTelemetry.sampleRateHz?.let { " / ${it / 1000}kHz" } ?: ""
-                    val bitsStr = bluetoothTelemetry.bitDepth?.let { " $it-bit" } ?: ""
-                    "$baseName • ${bluetoothTelemetry.codecName}$bitsStr$rateStr"
-                  }
-                  else -> bluetoothDeviceName ?: lastNonNullName ?: "Bluetooth Device"
+              val volumeInteractionSource = remember { MutableInteractionSource() }
+              val isVolumeDragged by volumeInteractionSource.collectIsDraggedAsState()
+              val isVolumePressed by volumeInteractionSource.collectIsPressedAsState()
+              val isVolumeActive = isVolumeDragged || isVolumePressed
+
+              var dragVolume by remember { mutableFloatStateOf(systemVolume) }
+
+              val scope = rememberCoroutineScope()
+
+              LaunchedEffect(systemVolume) { if (!isVolumeActive) dragVolume = systemVolume }
+
+              val animatedSystemVolume by
+                animateFloatAsState(
+                  targetValue = systemVolume,
+                  animationSpec = tween(150, easing = LinearOutSlowInEasing),
+                  label = "animatedSystemVolume",
+                )
+
+              val volume =
+                if (isCasting) castVolume
+                else {
+                  if (isVolumeActive) dragVolume else animatedSystemVolume
                 }
-              Column {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                  horizontalArrangement = Arrangement.Center,
-                  verticalAlignment = Alignment.CenterVertically,
-                  modifier = Modifier.fillMaxWidth(),
-                ) {
-                  Icon(
-                    painter =
-                      painterResource(
-                        when {
-                          isSpeaker(nameToShow) -> R.drawable.speaker_applemusic
-                          isBuds(nameToShow) -> R.drawable.apple_airpods
-                          else -> R.drawable.apple_headset
-                        },
-                      ),
-                    contentDescription = null,
-                    tint =
-                      if (bluetoothTelemetry.isHighRes) MaterialTheme.colorScheme.primary
-                      else textButtonColor.copy(alpha = 0.7f),
-                    modifier =
-                      Modifier.size(
-                        when {
-                          isSpeaker(nameToShow) -> 18.dp
-                          isBuds(nameToShow) -> 20.dp
-                          else -> 16.dp
-                        },
-                      ),
-                  )
-                  Spacer(Modifier.width(6.dp))
-                  Text(
-                    text = nameToShow,
-                    style = MaterialTheme.typography.labelSmall,
-                    color =
-                      if (bluetoothTelemetry.isHighRes) MaterialTheme.colorScheme.primary
-                      else textButtonColor.copy(alpha = 0.7f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
+
+              val volumeTrackHeight by
+                animateDpAsState(
+                  targetValue = if (isVolumeActive) 16.dp else 10.dp,
+                  animationSpec = spring(dampingRatio = 0.7f, stiffness = 600f),
+                  label = "volumeTrackHeight",
+                )
+
+              val volumeIconScale by
+                animateFloatAsState(
+                  targetValue = if (isVolumeActive) 1.15f else 1f,
+                  animationSpec = spring(dampingRatio = 0.7f, stiffness = 600f),
+                  label = "volumeIconScale",
+                )
+
+              Icon(
+                painter = painterResource(R.drawable.volume_mute),
+                contentDescription = null,
+                tint = textButtonColor,
+                modifier =
+                  Modifier.size(20.dp)
+                    .graphicsLayer(scaleX = volumeIconScale, scaleY = volumeIconScale),
+              )
+
+              Spacer(Modifier.width(12.dp))
+
+              if (isNothing) {
+                NothingDottedSeekbar(
+                  value = volume,
+                  valueRange = 0f..1f,
+                  onValueChange = { newVolume ->
+                    dragVolume = newVolume
+                    if (isCasting) {
+                      castHandler?.setVolume(newVolume)
+                    } else {
+                      scope.launch(Dispatchers.Default) {
+                        val newStep = (newVolume * maxSystemVolume).roundToInt()
+                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newStep, 0)
+                      }
+                    }
+                  },
+                  interactionSource = volumeInteractionSource,
+                  dotCount = 42,
+                  trackHeight = 24.dp,
+                  lineStrokeWidth = 2.2.dp,
+                  dotRadius = 1.25.dp,
+                  restThumbRadius = 4.5.dp,
+                  dragThumbRadius = 6.dp,
+                  activeColor = nothingTokens.textPrimary,
+                  inactiveColor = nothingTokens.textMuted,
+                  thumbColor = NothingRed,
+                  modifier = Modifier.weight(1f),
+                )
+              } else {
+                Slider(
+                  value = volume,
+                  onValueChange = { newVolume ->
+                    dragVolume = newVolume
+                    if (isCasting) {
+                      castHandler?.setVolume(newVolume)
+                    } else {
+                      scope.launch(Dispatchers.Default) {
+                        val newStep = (newVolume * maxSystemVolume).roundToInt()
+                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newStep, 0)
+                      }
+                    }
+                  },
+                  modifier = Modifier.weight(1f),
+                  interactionSource = volumeInteractionSource,
+                  thumb = {},
+                  track = { sliderState ->
+                    PlayerSliderTrack(
+                      sliderState = sliderState,
+                      colors =
+                        SliderDefaults.colors(
+                          activeTrackColor = textButtonColor.copy(alpha = 0.7f),
+                          inactiveTrackColor = textButtonColor.copy(alpha = 0.15f),
+                        ),
+                      trackHeight = volumeTrackHeight,
+                    )
+                  },
+                )
+              }
+
+              Spacer(Modifier.width(12.dp))
+
+              Icon(
+                painter = painterResource(R.drawable.volume_up),
+                contentDescription = null,
+                tint = textButtonColor,
+                modifier =
+                  Modifier.size(20.dp)
+                    .graphicsLayer(scaleX = volumeIconScale, scaleY = volumeIconScale),
+              )
+            }
+          }
+
+          val displayBluetoothName =
+            remember(bluetoothDeviceName) {
+              if (bluetoothDeviceName != null) bluetoothDeviceName else bluetoothDeviceName
+            }
+
+          var lastNonNullName by remember { mutableStateOf<String?>(null) }
+          LaunchedEffect(bluetoothDeviceName) {
+            if (bluetoothDeviceName != null) lastNonNullName = bluetoothDeviceName
+          }
+
+          val hasBtConnection = bluetoothDeviceName != null || bluetoothTelemetry.isConnected
+          AnimatedVisibility(
+            visible = !useNewPlayerDesign && hasBtConnection,
+            enter = fadeIn(tween(400)) + expandVertically(tween(400)),
+            exit = fadeOut(tween(400)) + shrinkVertically(tween(400)),
+            label = "BluetoothInfoVisibility",
+          ) {
+            val nameToShow =
+              when {
+                bluetoothTelemetry.isConnected && bluetoothTelemetry.hasNamedCodec -> {
+                  val baseName =
+                    bluetoothTelemetry.deviceName
+                      ?: bluetoothDeviceName
+                      ?: lastNonNullName
+                      ?: "Bluetooth Device"
+                  val rateStr =
+                    bluetoothTelemetry.sampleRateHz?.let { " / ${it / 1000}kHz" } ?: ""
+                  val bitsStr = bluetoothTelemetry.bitDepth?.let { " $it-bit" } ?: ""
+                  "$baseName • ${bluetoothTelemetry.codecName}$bitsStr$rateStr"
                 }
+                else -> bluetoothDeviceName ?: lastNonNullName ?: "Bluetooth Device"
+              }
+            Column {
+              Spacer(Modifier.height(8.dp))
+              Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Icon(
+                  painter =
+                    painterResource(
+                      when {
+                        isSpeaker(nameToShow) -> R.drawable.speaker_applemusic
+                        isBuds(nameToShow) -> R.drawable.apple_airpods
+                        else -> R.drawable.apple_headset
+                      },
+                    ),
+                  contentDescription = null,
+                  tint =
+                    if (bluetoothTelemetry.isHighRes) MaterialTheme.colorScheme.primary
+                    else textButtonColor.copy(alpha = 0.7f),
+                  modifier =
+                    Modifier.size(
+                      when {
+                        isSpeaker(nameToShow) -> 18.dp
+                        isBuds(nameToShow) -> 20.dp
+                        else -> 16.dp
+                      },
+                    ),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                  text = nameToShow,
+                  style = MaterialTheme.typography.labelSmall,
+                  color =
+                    if (bluetoothTelemetry.isHighRes) MaterialTheme.colorScheme.primary
+                    else textButtonColor.copy(alpha = 0.7f),
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
               }
             }
           }

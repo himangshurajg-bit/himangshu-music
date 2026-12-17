@@ -421,11 +421,13 @@ constructor(
                   },
               sizeBytes = cursor.getLong(sizeIndex).coerceAtLeast(0L),
               mimeType = mimeType,
+              // No album art: leave the thumbnail empty. Storing the audio content URI
+              // itself made the player/notification artwork loaders try to decode the
+              // song bytes as a picture.
               thumbnailUrl =
                 mediaStoreAlbumId
                   ?.takeIf { it > 0 }
-                  ?.let { ContentUris.withAppendedId(AlbumArtUri, it).toString() }
-                  ?: contentUri.toString(),
+                  ?.let { ContentUris.withAppendedId(AlbumArtUri, it).toString() },
             )
         }
         queryCompleted = true
