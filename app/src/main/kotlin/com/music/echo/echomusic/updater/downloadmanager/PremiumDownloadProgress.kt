@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /**
  * Shared premium styling for every download progress bar RajTune renders itself:
