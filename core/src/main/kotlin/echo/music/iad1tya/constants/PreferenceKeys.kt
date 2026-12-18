@@ -122,6 +122,7 @@ val ArchiveTuneLyricsEnabledKey = booleanPreferencesKey("archiveTuneLyricsEnable
 val ArchiveTuneLastFmEnabledKey = booleanPreferencesKey("archiveTuneLastFmEnabled")
 val ArchiveTuneSpotifyCoreEnabledKey = booleanPreferencesKey("archiveTuneSpotifyCoreEnabled")
 val AnimationsEnabledKey = booleanPreferencesKey("animationsEnabled")
+val WinterSnowEnabledKey = booleanPreferencesKey("winterSnowEnabled")
 val PlayerBackgroundColoringEnabledKey =
     booleanPreferencesKey("playerBackgroundColoringEnabled")
 val HideExplicitKey = booleanPreferencesKey("hideExplicit")

@@ -136,6 +136,7 @@ import echo.music.iad1tya.constants.SwipeToSongKey
 import echo.music.iad1tya.constants.ThumbnailCornerRadiusKey
 import echo.music.iad1tya.constants.UseNewPlayerDesignKey
 import echo.music.iad1tya.constants.WavyPlayPauseKey
+import echo.music.iad1tya.constants.WinterSnowEnabledKey
 import echo.music.iad1tya.ui.component.DefaultDialog
 import echo.music.iad1tya.ui.component.EnumDialog
 import echo.music.iad1tya.ui.component.IconButton
@@ -214,6 +215,8 @@ fun AppearanceSettings(
   var showAppIconDialog by rememberSaveable { mutableStateOf(false) }
   val (enableHighRefreshRate, onEnableHighRefreshRateChange) =
     rememberPreference(echo.music.iad1tya.constants.EnableHighRefreshRateKey, defaultValue = true)
+  val (winterSnowEnabled, onWinterSnowEnabledChange) =
+    rememberPreference(WinterSnowEnabledKey, defaultValue = true)
   val (liveBlurDensity, onLiveBlurDensityChange) =
     rememberPreference(echo.music.iad1tya.constants.LiveBlurDensityKey, defaultValue = 50f)
   val (selectedThemeColorInt) =
@@ -1261,6 +1264,31 @@ fun AppearanceSettings(
                         )
                       },
                       onClick = { onEnableHighRefreshRateChange(!enableHighRefreshRate) },
+                    ),
+                  )
+                  add(
+                    Material3SettingsItem(
+                      isHighlighted = (activeHighlightKey == stringResource(R.string.winter_snowfall)),
+                      icon = painterResource(R.drawable.ic_winter_snowfall),
+                      title = { Text(stringResource(R.string.winter_snowfall)) },
+                      description = { Text(stringResource(R.string.winter_snowfall_desc)) },
+                      trailingContent = {
+                        Switch(
+                          checked = winterSnowEnabled,
+                          onCheckedChange = onWinterSnowEnabledChange,
+                          thumbContent = {
+                            Icon(
+                              painter =
+                                painterResource(
+                                  id = if (winterSnowEnabled) R.drawable.check else R.drawable.close,
+                                ),
+                              contentDescription = null,
+                              modifier = Modifier.size(SwitchDefaults.IconSize),
+                            )
+                          },
+                        )
+                      },
+                      onClick = { onWinterSnowEnabledChange(!winterSnowEnabled) },
                     ),
                   )
                 },

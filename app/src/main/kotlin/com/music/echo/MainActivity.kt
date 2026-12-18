@@ -549,6 +549,9 @@ class MainActivity : ComponentActivity() {
         ?: remember { mutableStateOf(false) }
     val enableHighRefreshRate by rememberPreference(EnableHighRefreshRateKey, defaultValue = true)
     val animationsEnabled by rememberPreference(AnimationsEnabledKey, defaultValue = true)
+    val winterSnowEnabled by rememberPreference(WinterSnowEnabledKey, defaultValue = true)
+    // The snow setting off always wins; the global animations toggle calms it when disabled.
+    val showWinterSnow = winterSnowEnabled && animationsEnabled
     val context = LocalContext.current
     var showUpdateDialog by remember { androidx.compose.runtime.mutableStateOf(false) }
     var availableUpdateVersion by remember { androidx.compose.runtime.mutableStateOf("") }
@@ -2267,6 +2270,13 @@ class MainActivity : ComponentActivity() {
                     if (activeSystems == 0) showPartyBomb = false
                   }
                 },
+            )
+          }
+
+          // Live winter snowfall over every screen: one root overlay, pointer-transparent.
+          if (showWinterSnow) {
+            echo.music.iad1tya.ui.component.WinterSnowfallOverlay(
+              modifier = Modifier.fillMaxSize(),
             )
           }
         }
