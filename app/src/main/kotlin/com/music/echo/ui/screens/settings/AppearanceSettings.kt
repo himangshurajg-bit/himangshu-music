@@ -23,6 +23,7 @@ import echo.music.iad1tya.ui.component.PlayerLivePreview
 import echo.music.iad1tya.ui.component.PlayerLivePreviewCard
 import echo.music.iad1tya.ui.component.PlayerPreviewPart
 import echo.music.iad1tya.ui.component.PlayerPreviewState
+import echo.music.iad1tya.ui.component.WinterSnowfallMath
 import echo.music.iad1tya.ui.component.playerLivePreviewHeight
 import echo.music.iad1tya.ui.component.previewPartTargetName
 import echo.music.iad1tya.ui.utils.LocalHighlightRequest
@@ -216,7 +217,7 @@ fun AppearanceSettings(
   val (enableHighRefreshRate, onEnableHighRefreshRateChange) =
     rememberPreference(echo.music.iad1tya.constants.EnableHighRefreshRateKey, defaultValue = true)
   val (winterSnowEnabled, onWinterSnowEnabledChange) =
-    rememberPreference(WinterSnowEnabledKey, defaultValue = true)
+    rememberPreference(WinterSnowEnabledKey, defaultValue = WinterSnowfallMath.DEFAULT_ENABLED)
   val (liveBlurDensity, onLiveBlurDensityChange) =
     rememberPreference(echo.music.iad1tya.constants.LiveBlurDensityKey, defaultValue = 50f)
   val (selectedThemeColorInt) =

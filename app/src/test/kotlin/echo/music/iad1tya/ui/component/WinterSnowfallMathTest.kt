@@ -1,6 +1,7 @@
 package echo.music.iad1tya.ui.component
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,6 +28,71 @@ class WinterSnowfallMathTest {
       WinterSnowfallMath.NEAR_COUNT,
       flakes.count { it.layer == WinterSnowfallMath.LAYER_NEAR },
     )
+  }
+
+  @Test
+  fun shouldShowStaysHiddenUntilSettingsLoad() {
+    // Cold start with saved-off settings: the defaults read as enabled, but nothing may
+    // show before the stored values arrive (that flash was the reported bug).
+    assertFalse(
+      WinterSnowfallMath.shouldShow(
+        snowLoaded = false,
+        snowEnabled = true,
+        animationsLoaded = false,
+        animationsEnabled = true,
+      ),
+    )
+    assertFalse(
+      WinterSnowfallMath.shouldShow(
+        snowLoaded = false,
+        snowEnabled = false,
+        animationsLoaded = true,
+        animationsEnabled = true,
+      ),
+    )
+    assertFalse(
+      WinterSnowfallMath.shouldShow(
+        snowLoaded = true,
+        snowEnabled = true,
+        animationsLoaded = false,
+        animationsEnabled = true,
+      ),
+    )
+  }
+
+  @Test
+  fun shouldShowFollowsSettingsOnceLoaded() {
+    assertTrue(
+      WinterSnowfallMath.shouldShow(
+        snowLoaded = true,
+        snowEnabled = true,
+        animationsLoaded = true,
+        animationsEnabled = true,
+      ),
+    )
+    assertFalse(
+      WinterSnowfallMath.shouldShow(
+        snowLoaded = true,
+        snowEnabled = false,
+        animationsLoaded = true,
+        animationsEnabled = true,
+      ),
+    )
+    assertFalse(
+      WinterSnowfallMath.shouldShow(
+        snowLoaded = true,
+        snowEnabled = true,
+        animationsLoaded = true,
+        animationsEnabled = false,
+      ),
+    )
+  }
+
+  @Test
+  fun snowDefaultsOffUntilUserTurnsItOn() {
+    // Fresh installs (no saved value) must start with snow off; a saved on/off choice
+    // still wins over this default (see shouldShowFollowsSettingsOnceLoaded).
+    assertFalse(WinterSnowfallMath.DEFAULT_ENABLED)
   }
 
   @Test
