@@ -8,7 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withInfiniteTransitionFrameMillis
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -37,7 +37,7 @@ fun WinterSnowfallOverlay(modifier: Modifier = Modifier, enabled: Boolean = true
     // instead of growing with device uptime.
     var startFrameMs = -1L
     while (true) {
-      withInfiniteTransitionFrameMillis {
+      withFrameMillis {
         if (startFrameMs < 0L) startFrameMs = it
         frameTimeMs = it - startFrameMs
       }
