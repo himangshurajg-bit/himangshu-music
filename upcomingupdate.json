@@ -1,8 +1,8 @@
 {
   "features": [
-    "Premium download progress bars: redesigned 8-segment RajTune gradient bar with milestone markers on app-update and song downloads (Android 16+), replacing the old sample-colour bar",
-    "Live download details: app updates now show downloaded / total, live speed and ETA at the existing 1-second throttle",
-    "Animated glowing in-app bars: pulsing halo, shimmer, head dot and spring-animated percentages in the updater and song rows, with a glowing indeterminate bar while starting"
+    "Live winter snowfall everywhere: heavy falling snow with far/mid/near depth layers, wind sway, gusts and twinkle over Home, Search, Library, the player and Settings",
+    "Winter snowfall on/off setting in Appearance (on by default): stops immediately everywhere when off and the choice is saved across restarts",
+    "Snow drawn on one efficient shared layer that never blocks taps, scrolling, sliders or player controls, visible on light and dark themes alike"
   ],
   "bug_fixes": [],
   "contributors": [
