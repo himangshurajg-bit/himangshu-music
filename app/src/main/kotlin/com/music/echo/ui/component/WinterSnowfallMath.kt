@@ -26,6 +26,12 @@ object WinterSnowfallMath {
 
   const val ROOT_SEED = 20261218
 
+  /**
+   * Snowfall is opt-in: with no saved setting, snow stays off until the user turns it on
+   * in Settings > Appearance. A saved value always wins over this default.
+   */
+  const val DEFAULT_ENABLED = false
+
   data class Flake(
     val index: Int,
     val layer: Int,
@@ -49,6 +55,19 @@ object WinterSnowfallMath {
   )
 
   fun flakes(): List<Flake> = List(TOTAL_COUNT) { flakeFor(it) }
+
+  /**
+   * Whether the snowfall overlay should be on screen right now. Both settings must have
+   * loaded from storage first: gating on the pre-load defaults made snow flash at cold
+   * start for anyone who had turned it (or animations) off. After loading, the snow
+   * setting off always wins and the global animations toggle calms snow when disabled.
+   */
+  fun shouldShow(
+    snowLoaded: Boolean,
+    snowEnabled: Boolean,
+    animationsLoaded: Boolean,
+    animationsEnabled: Boolean,
+  ): Boolean = snowLoaded && animationsLoaded && snowEnabled && animationsEnabled
 
   fun layerFor(index: Int): Int =
     when {

@@ -239,6 +239,7 @@ import echo.music.iad1tya.utils.get
 import echo.music.iad1tya.utils.onlinePlaylistRoute
 import echo.music.iad1tya.utils.rememberEnumPreference
 import echo.music.iad1tya.utils.rememberPreference
+import echo.music.iad1tya.utils.rememberPreferenceWithLoadedState
 import echo.music.iad1tya.utils.reportException
 import echo.music.iad1tya.utils.setAppLocale
 import echo.music.iad1tya.utils.validOnlinePlaylistId
@@ -548,10 +549,27 @@ class MainActivity : ComponentActivity() {
       playerConnection?.isEffectivelyPlaying?.collectAsState(initial = false)
         ?: remember { mutableStateOf(false) }
     val enableHighRefreshRate by rememberPreference(EnableHighRefreshRateKey, defaultValue = true)
-    val animationsEnabled by rememberPreference(AnimationsEnabledKey, defaultValue = true)
-    val winterSnowEnabled by rememberPreference(WinterSnowEnabledKey, defaultValue = true)
-    // The snow setting off always wins; the global animations toggle calms it when disabled.
-    val showWinterSnow = winterSnowEnabled && animationsEnabled
+    val (animationsEnabledState, animationsLoadedState) =
+      rememberPreferenceWithLoadedState(AnimationsEnabledKey, defaultValue = true)
+    val animationsEnabled by animationsEnabledState
+    val animationsLoaded by animationsLoadedState
+    val (winterSnowEnabledState, winterSnowLoadedState) =
+      rememberPreferenceWithLoadedState(
+        WinterSnowEnabledKey,
+        defaultValue = echo.music.iad1tya.ui.component.WinterSnowfallMath.DEFAULT_ENABLED,
+      )
+    val winterSnowEnabled by winterSnowEnabledState
+    val winterSnowLoaded by winterSnowLoadedState
+    // Snow stays hidden until both stored settings have loaded, so it cannot flash at cold
+    // start on the default values for anyone who turned it (or animations) off. After
+    // loading, the snow setting off always wins; animations off calms it.
+    val showWinterSnow =
+      echo.music.iad1tya.ui.component.WinterSnowfallMath.shouldShow(
+        snowLoaded = winterSnowLoaded,
+        snowEnabled = winterSnowEnabled,
+        animationsLoaded = animationsLoaded,
+        animationsEnabled = animationsEnabled,
+      )
     val context = LocalContext.current
     var showUpdateDialog by remember { androidx.compose.runtime.mutableStateOf(false) }
     var availableUpdateVersion by remember { androidx.compose.runtime.mutableStateOf("") }
