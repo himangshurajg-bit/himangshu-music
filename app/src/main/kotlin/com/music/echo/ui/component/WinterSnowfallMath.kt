@@ -1,5 +1,6 @@
 package echo.music.iad1tya.ui.component
 
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -9,7 +10,8 @@ import kotlin.random.Random
  * Flakes are generated once (deterministically from [ROOT_SEED]) and then positioned with plain
  * arithmetic from the frame time, so the draw loop needs no per-flake allocations. Three depth
  * layers give heavy parallax: far flakes are small, slow and faint; near flakes are large, fast
- * and bright. All positions wrap around the screen edges, so flakes never clump at a border.
+ * and bright. Vertical position wraps around the screen edges so flakes fall forever;
+ * horizontal sway is clamped at the edges so it never teleports across the screen.
  */
 object WinterSnowfallMath {
 
@@ -75,9 +77,9 @@ object WinterSnowfallMath {
       startYFrac = rnd.nextFloat(),
       speedFracPerSec =
         when (layer) {
-          LAYER_FAR -> range(0.030f, 0.048f)
-          LAYER_MID -> range(0.055f, 0.085f)
-          else -> range(0.095f, 0.145f)
+          LAYER_FAR -> range(0.045f, 0.065f)
+          LAYER_MID -> range(0.080f, 0.110f)
+          else -> range(0.130f, 0.190f)
         },
       swayAmpFrac =
         when (layer) {
@@ -115,6 +117,31 @@ object WinterSnowfallMath {
 
   fun speedModifier(gust: Float): Float = 1f + 0.18f * gust
 
+  /**
+   * Analytic integral of [gustAt] from 0 to [timeSec]:
+   * integral of 0.5 * (sin(0.23s) + sin(0.071s + 1.3)) ds
+   * = 0.5 * ((1 - cos(0.23t)) / 0.23 + (cos(1.3) - cos(0.071t + 1.3)) / 0.071).
+   * The coerceIn in [gustAt] never activates (the sine sum times 0.5 already lies in [-1, 1]),
+   * so this integral is exact for the gust the overlay actually applies.
+   */
+  fun gustIntegralAt(timeSec: Float): Float =
+    0.5f *
+      ((1f - cos(timeSec * 0.23f)) / 0.23f +
+        (cos(1.3f) - cos(timeSec * 0.071f + 1.3f)) / 0.071f)
+
+  /**
+   * Effective falling seconds: the integral of [speedModifier] over time,
+   * t + 0.18 * integral of gust. Its derivative is 1 + 0.18 * gust(t), which stays in
+   * [0.82, 1.18], so travelled distance is strictly increasing and continuous. Using the
+   * instantaneous gust times total elapsed time instead would lurch by whole screen
+   * heights once the gust swings after a minute or so of snowfall.
+   */
+  fun effectiveSecondsAt(timeSec: Float): Float = timeSec + 0.18f * gustIntegralAt(timeSec)
+
+  /** Unwrapped downward distance travelled by [flake] at [timeMs], in px. */
+  fun travelledPx(flake: Flake, heightPx: Float, timeMs: Long): Float =
+    flake.speedFracPerSec * heightPx * effectiveSecondsAt(timeMs / 1000f)
+
   /** Euclidean wrap into [0, range); handles negative drift from gusts and sway. */
   fun wrap(value: Float, range: Float): Float {
     if (range <= 0f) return 0f
@@ -135,18 +162,18 @@ object WinterSnowfallMath {
       sin(timeSec * flake.swayFreqRadPerSec + flake.phaseRad) * flake.swayAmpFrac * widthPx
     val gustDrift = gust * (0.015f + 0.045f * flake.depth01) * widthPx
     val raw = flake.baseXFrac * widthPx + sway + gustDrift
-    return wrap(raw, widthPx + margin * 2f) - margin
+    // Sway and gust drift are oscillatory (no net horizontal travel), so clamp at the edges
+    // instead of wrapping: wrapping would teleport a flake across the screen whenever its
+    // sway carried it past a boundary, and it could flicker back and forth there.
+    return raw.coerceIn(-margin, widthPx + margin)
   }
 
-  fun yAt(flake: Flake, widthPx: Float, heightPx: Float, timeMs: Long, gust: Float): Float {
+  fun yAt(flake: Flake, widthPx: Float, heightPx: Float, timeMs: Long): Float {
     if (widthPx <= 0f || heightPx <= 0f) return 0f
     val minDim = minOf(widthPx, heightPx)
     val margin = marginFor(flake, minDim)
     val range = heightPx + margin * 2f
-    val timeSec = timeMs / 1000f
-    val travelled =
-      flake.speedFracPerSec * heightPx * timeSec * speedModifier(gust)
-    val raw = flake.startYFrac * range + travelled
+    val raw = flake.startYFrac * range + travelledPx(flake, heightPx, timeMs)
     return wrap(raw, range) - margin
   }
 

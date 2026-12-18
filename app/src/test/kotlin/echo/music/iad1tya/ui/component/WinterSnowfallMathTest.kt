@@ -69,7 +69,7 @@ class WinterSnowfallMathTest {
       for (timeMs in times) {
         for (gust in listOf(-1f, 0f, 1f)) {
           val x = WinterSnowfallMath.xAt(flake, width, height, timeMs, gust)
-          val y = WinterSnowfallMath.yAt(flake, width, height, timeMs, gust)
+          val y = WinterSnowfallMath.yAt(flake, width, height, timeMs)
           assertTrue("x=$x flake=${flake.index} t=$timeMs gust=$gust", x >= -margin && x <= width + margin)
           assertTrue("y=$y flake=${flake.index} t=$timeMs gust=$gust", y >= -margin && y <= height + margin)
         }
@@ -80,8 +80,8 @@ class WinterSnowfallMathTest {
   @Test
   fun flakesActuallyFallAndSway() {
     val flake = flakes.first()
-    val y0 = WinterSnowfallMath.yAt(flake, 1080f, 2400f, 0L, 0f)
-    val y1 = WinterSnowfallMath.yAt(flake, 1080f, 2400f, 2_000L, 0f)
+    val y0 = WinterSnowfallMath.yAt(flake, 1080f, 2400f, 0L)
+    val y1 = WinterSnowfallMath.yAt(flake, 1080f, 2400f, 2_000L)
     assertTrue(y1 != y0)
     val x0 = WinterSnowfallMath.xAt(flake, 1080f, 2400f, 0L, 0f)
     val x1 = WinterSnowfallMath.xAt(flake, 1080f, 2400f, 1_500L, 0f)
@@ -101,6 +101,107 @@ class WinterSnowfallMathTest {
         WinterSnowfallMath.alphaAt(flake, 0L) != WinterSnowfallMath.alphaAt(flake, 2_500L)
       }
     assertTrue(twinkles)
+  }
+
+  @Test
+  fun travelledDistanceIsStrictlyIncreasingWithRealGust() {
+    // Simulate the overlay path the old code got wrong: fall speed modulated by the live
+    // gust. The unwrapped travelled distance must never decrease, at any layer, over
+    // several minutes of gust swings.
+    val height = 2400f
+    val stepMs = 50L
+    val steps = (300_000L / stepMs).toInt()
+    for (flake in flakes) {
+      var prev = WinterSnowfallMath.travelledPx(flake, height, 0L)
+      for (i in 1..steps) {
+        val cur = WinterSnowfallMath.travelledPx(flake, height, i * stepMs)
+        assertTrue(
+          "travelled went backwards: flake=${flake.index} t=${i * stepMs} prev=$prev cur=$cur",
+          cur > prev,
+        )
+        prev = cur
+      }
+    }
+    assertEquals(0f, WinterSnowfallMath.gustIntegralAt(0f), 0.0001f)
+    assertEquals(0f, WinterSnowfallMath.effectiveSecondsAt(0f), 0.0001f)
+  }
+
+  @Test
+  fun yPositionHasNoLurchWithRealGust() {
+    // Per-frame circular Y movement must stay within the fastest plausible fall distance
+    // for that flake. The old instantaneous-gust x elapsed-time formula violated this by
+    // whole screen heights once t grew large.
+    val width = 1080f
+    val height = 2400f
+    val stepMs = 50L
+    val stepSec = stepMs / 1000f
+    val steps = (300_000L / stepMs).toInt()
+    for (flake in flakes) {
+      val margin = WinterSnowfallMath.marginFor(flake, minOf(width, height))
+      val range = height + margin * 2f
+      val bound = flake.speedFracPerSec * height * stepSec * 1.18f + 1f
+      var prevY = WinterSnowfallMath.yAt(flake, width, height, 0L)
+      for (i in 1..steps) {
+        val y = WinterSnowfallMath.yAt(flake, width, height, i * stepMs)
+        var delta = (y - prevY) % range
+        if (delta > range / 2f) delta -= range
+        if (delta < -range / 2f) delta += range
+        assertTrue(
+          "y lurched: flake=${flake.index} layer=${flake.layer} t=${i * stepMs} delta=$delta bound=$bound",
+          kotlin.math.abs(delta) <= bound,
+        )
+        prevY = y
+      }
+    }
+  }
+
+  @Test
+  fun xPositionIsContinuousWithRealGust() {
+    // Horizontal sway/gust must move flakes smoothly: no teleport to the opposite edge
+    // when sway carries a flake past a boundary.
+    val width = 1080f
+    val height = 2400f
+    val stepMs = 50L
+    val stepSec = stepMs / 1000f
+    val steps = (300_000L / stepMs).toInt()
+    for (flake in flakes) {
+      // Max horizontal speed: sway derivative + gust-drift derivative (gust' <= 0.5*(0.23+0.071)).
+      val gustAmpFrac = 0.015f + 0.045f * flake.depth01
+      val maxSpeedPxPerSec =
+        flake.swayAmpFrac * flake.swayFreqRadPerSec * width + gustAmpFrac * width * 0.16f
+      val bound = maxSpeedPxPerSec * stepSec + 1f
+      var prevX =
+        WinterSnowfallMath.xAt(flake, width, height, 0L, WinterSnowfallMath.gustAt(0f))
+      for (i in 1..steps) {
+        val timeMs = i * stepMs
+        val x =
+          WinterSnowfallMath.xAt(
+            flake,
+            width,
+            height,
+            timeMs,
+            WinterSnowfallMath.gustAt(timeMs / 1000f),
+          )
+        assertTrue(
+          "x teleported: flake=${flake.index} layer=${flake.layer} t=$timeMs dx=${x - prevX} bound=$bound",
+          kotlin.math.abs(x - prevX) <= bound,
+        )
+        prevX = x
+      }
+    }
+  }
+
+  @Test
+  fun layerSpeedRangesStayDisjointAndReadAsFalling() {
+    val far = flakes.filter { it.layer == WinterSnowfallMath.LAYER_FAR }.map { it.speedFracPerSec }
+    val mid = flakes.filter { it.layer == WinterSnowfallMath.LAYER_MID }.map { it.speedFracPerSec }
+    val near =
+      flakes.filter { it.layer == WinterSnowfallMath.LAYER_NEAR }.map { it.speedFracPerSec }
+    assertTrue(far.max() < mid.min())
+    assertTrue(mid.max() < near.min())
+    // Every layer visibly falls within a few seconds instead of reading as frozen.
+    assertTrue(near.min() >= 0.13f)
+    assertTrue(far.min() >= 0.045f)
   }
 
   @Test
