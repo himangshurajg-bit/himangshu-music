@@ -1445,6 +1445,12 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/appearance/section/player",
     ),
     SearchableSetting(
+      stringResource(R.string.winter_snowfall),
+      stringResource(R.string.winter_snowfall_desc),
+      "Appearance",
+      "settings/appearance",
+    ),
+    SearchableSetting(
       stringResource(R.string.yt_sync),
       stringResource(R.string.yt_sync_desc),
       "Account",
