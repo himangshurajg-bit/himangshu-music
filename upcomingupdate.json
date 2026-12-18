@@ -1,11 +1,9 @@
 {
   "features": [
-    "Smoother, steadier snowfall: flakes now fall at a steady natural pace with no sudden jumps, and the falling layers feel a little livelier",
-    "Snow pauses quietly while the app is in the background and continues from exactly where it left off when you return"
+    "Snowfall is now off by default — fresh installs start with no snow. Turn it on any time in Settings > Appearance > Winter snowfall; your saved on/off choice is kept exactly as it was"
   ],
   "bug_fixes": [
-    "Fixed the snowfall lurching and teleporting after about a minute of viewing",
-    "Fixed flakes flickering at the screen edges and made flakes clearer on light backgrounds"
+    "Fixed snowfall flashing for a few seconds when first opening the app after it was disabled"
   ],
   "contributors": [
     "PurveshShinde"
