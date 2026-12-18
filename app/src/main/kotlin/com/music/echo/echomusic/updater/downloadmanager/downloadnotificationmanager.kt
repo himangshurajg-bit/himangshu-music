@@ -125,12 +125,12 @@ object DownloadNotificationManager {
       PremiumDownloadProgress.buildProgressStyle(
         appContext,
         percent = null,
-        trackerIconRes = R.drawable.ic_launcher_foreground,
+        trackerIconRes = R.drawable.download,
       )
 
     val builder =
       Notification.Builder(appContext, CHANNEL_ID)
-        .setSmallIcon(R.drawable.ic_launcher_foreground)
+        .setSmallIcon(R.drawable.download)
         .setContentTitle(appContext.getString(R.string.downloading_update))
         .setContentText(appContext.getString(R.string.version_file_size, version, fileSize))
         .setOngoing(true)
@@ -163,13 +163,13 @@ object DownloadNotificationManager {
       PremiumDownloadProgress.buildProgressStyle(
         appContext,
         percent = clampedProgress,
-        trackerIconRes = R.drawable.ic_launcher_foreground,
+        trackerIconRes = R.drawable.download,
       )
     val detail = PremiumDownloadProgress.buildDetail(downloadedBytes, totalBytes, speedBps)
 
     val builder =
       Notification.Builder(appContext, CHANNEL_ID)
-        .setSmallIcon(R.drawable.ic_launcher_foreground)
+        .setSmallIcon(R.drawable.download)
         .setContentTitle(appContext.getString(R.string.downloading_update))
         .setContentText(
           detail?.let { "$version \u2022 $it" }
@@ -220,7 +220,7 @@ object DownloadNotificationManager {
       PremiumDownloadProgress.buildProgressStyle(
         appContext,
         percent = 100,
-        trackerIconRes = R.drawable.ic_launcher_foreground,
+        trackerIconRes = R.drawable.download,
       )
 
     val builder =
@@ -273,7 +273,7 @@ object DownloadNotificationManager {
 
   private fun buildDownloadStartingLegacy(version: String, fileSize: String): Notification {
     return NotificationCompat.Builder(appContext, CHANNEL_ID)
-      .setSmallIcon(R.drawable.ic_launcher_foreground)
+      .setSmallIcon(R.drawable.download)
       .setContentTitle(appContext.getString(R.string.downloading_update))
       .setContentText(appContext.getString(R.string.version_file_size, version, fileSize))
       .setProgress(100, 0, false)
@@ -294,7 +294,7 @@ object DownloadNotificationManager {
   ): Notification {
     val detail = PremiumDownloadProgress.buildDetail(downloadedBytes, totalBytes, speedBps)
     return NotificationCompat.Builder(appContext, CHANNEL_ID)
-      .setSmallIcon(R.drawable.ic_launcher)
+      .setSmallIcon(R.drawable.download)
       .setContentTitle(appContext.getString(R.string.downloading_update))
       .setContentText(
         detail?.let { "$version \u2022 $it" }

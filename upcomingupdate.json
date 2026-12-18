@@ -1,6 +1,7 @@
 {
   "features": [
-    "Snowfall is now off by default — fresh installs start with no snow. Turn it on any time in Settings > Appearance > Winter snowfall; your saved on/off choice is kept exactly as it was"
+    "Download island/chip now shows a plain download arrow instead of the app icon (live percent and premium progress bar unchanged); song downloads already used the plain arrow",
+    "Snowfall is now off by default \u2014 fresh installs start with no snow. Turn it on any time in Settings > Appearance > Winter snowfall; your saved on/off choice is kept exactly as it was"
   ],
   "bug_fixes": [
     "Fixed snowfall flashing for a few seconds when first opening the app after it was disabled"
