@@ -1,10 +1,12 @@
 {
   "features": [
-    "Live winter snowfall everywhere: heavy falling snow with far/mid/near depth layers, wind sway, gusts and twinkle over Home, Search, Library, the player and Settings",
-    "Winter snowfall on/off setting in Appearance (on by default): stops immediately everywhere when off and the choice is saved across restarts",
-    "Snow drawn on one efficient shared layer that never blocks taps, scrolling, sliders or player controls, visible on light and dark themes alike"
+    "Smoother, steadier snowfall: flakes now fall at a steady natural pace with no sudden jumps, and the falling layers feel a little livelier",
+    "Snow pauses quietly while the app is in the background and continues from exactly where it left off when you return"
   ],
-  "bug_fixes": [],
+  "bug_fixes": [
+    "Fixed the snowfall lurching and teleporting after about a minute of viewing",
+    "Fixed flakes flickering at the screen edges and made flakes clearer on light backgrounds"
+  ],
   "contributors": [
     "PurveshShinde"
   ]
