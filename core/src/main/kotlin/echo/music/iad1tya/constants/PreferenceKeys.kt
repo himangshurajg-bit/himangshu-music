@@ -192,6 +192,7 @@ enum class DownloadQuality {
 }
 
 val DownloadOnWifiOnlyKey = booleanPreferencesKey("downloadOnWifiOnly")
+val CacheSongsOfflineKey = booleanPreferencesKey("cacheSongsOffline")
 val DownloadWithMetadataKey = booleanPreferencesKey("downloadWithMetadata")
 val LiveDownloadStatusChipKey = booleanPreferencesKey("liveDownloadStatusChip")
 

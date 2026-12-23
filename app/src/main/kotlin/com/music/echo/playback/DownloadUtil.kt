@@ -3,9 +3,12 @@ package echo.music.iad1tya.playback
 import android.content.Context
 import android.net.ConnectivityManager
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
+import androidx.media3.common.C
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.offline.Download
@@ -19,6 +22,7 @@ import com.music.innertube.YouTube
 import com.music.innertube.models.IpVersion
 import dagger.hilt.android.qualifiers.ApplicationContext
 import echo.music.iad1tya.constants.AudioQuality
+import echo.music.iad1tya.constants.CacheSongsOfflineKey
 import echo.music.iad1tya.constants.DownloadOnWifiOnlyKey
 import echo.music.iad1tya.constants.DownloadQuality
 import echo.music.iad1tya.constants.DownloadQualityKey
@@ -47,11 +51,14 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -68,7 +75,7 @@ import okhttp3.OkHttpClient
 class DownloadUtil
 @Inject
 constructor(
-  @ApplicationContext context: Context,
+  @ApplicationContext private val context: Context,
   val database: MusicDatabase,
   val databaseProvider: DatabaseProvider,
   @DownloadCache val downloadCache: SimpleCache,
@@ -83,6 +90,8 @@ constructor(
     )
   private val ipVersion by enumPreference(context, IpVersionKey, IpVersion.AUTO)
   private val songUrlCache = ConcurrentHashMap<String, ResolvedStream>()
+  private val cachePromotionQueuedIds = ConcurrentHashMap.newKeySet<String>()
+  private val cachePromotionRetryAfterMs = ConcurrentHashMap<String, Long>()
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -146,6 +155,22 @@ constructor(
       }
 
       val mediaId = dataSpec.key ?: error("No media id")
+
+      // A complete cached track can be copied by DownloadManager directly from playerCache.
+      // Do not resolve a fresh YouTube URL first: this path must also work offline.
+      val cachedLength =
+        playerCache
+          .getContentMetadata(mediaId)
+          .get(ContentMetadata.KEY_CONTENT_LENGTH, C.LENGTH_UNSET.toLong())
+      if (
+        cachedLength > 0 &&
+          canReadFullyCachedPlayerData(
+            cachedLength,
+            playerCache.isCached(mediaId, 0, cachedLength),
+          )
+      ) {
+        return@Factory dataSpec
+      }
 
       songUrlCache["${mediaId}_${downloadQuality.name}"]
         ?.takeIf { it.expiresAtMs > System.currentTimeMillis() }
@@ -354,8 +379,21 @@ constructor(
               download: Download,
               finalException: Exception?,
             ) {
+              val downloadId = download.request.id
+              when (download.state) {
+                Download.STATE_FAILED -> {
+                  cachePromotionQueuedIds.remove(downloadId)
+                  cachePromotionRetryAfterMs[downloadId] =
+                    System.currentTimeMillis() + CACHE_PROMOTION_FAILURE_COOLDOWN_MS
+                }
+                Download.STATE_COMPLETED -> {
+                  cachePromotionQueuedIds.remove(downloadId)
+                  cachePromotionRetryAfterMs.remove(downloadId)
+                }
+                else -> {}
+              }
               downloads.update { map ->
-                map.toMutableMap().apply { set(download.request.id, download) }
+                map.toMutableMap().apply { set(downloadId, download) }
               }
 
               scope.launch {
@@ -392,6 +430,8 @@ constructor(
               downloadManager: DownloadManager,
               download: Download,
             ) {
+              cachePromotionQueuedIds.remove(download.request.id)
+              cachePromotionRetryAfterMs.remove(download.request.id)
               downloads.update { map ->
                 map.toMutableMap().apply { remove(download.request.id) }
               }
@@ -436,6 +476,30 @@ constructor(
       }
     }
 
+    // Cached playback bytes normally live only in the evictable player cache. If the owner
+    // explicitly enables offline retention, promote fully cached songs to DownloadManager,
+    // which stores them in the separate non-evicting download cache. The default is OFF.
+    scope.launch {
+      context.dataStore.data
+        .map { it[CacheSongsOfflineKey] ?: false }
+        .distinctUntilChanged()
+        .collectLatest { enabled ->
+          if (enabled) {
+            while (true) {
+              try {
+                currentCoroutineContext().ensureActive()
+                promoteFullyCachedSongsToOffline()
+              } catch (cancelled: CancellationException) {
+                throw cancelled
+              } catch (error: Exception) {
+                timber.log.Timber.w(error, "Unable to promote cached songs to offline storage")
+              }
+              kotlinx.coroutines.delay(CACHE_PROMOTION_SCAN_INTERVAL_MS)
+            }
+          }
+        }
+    }
+
     // Wi-Fi-only downloads: DownloadManager pauses queued downloads whenever the
     // active requirements aren't met, so flipping this pref mid-download stops it
     // on mobile data without losing progress.
@@ -459,6 +523,61 @@ constructor(
     }
   }
 
+  private suspend fun promoteFullyCachedSongsToOffline() {
+    currentCoroutineContext().ensureActive()
+    val cachedIds = playerCache.keys.toSet() - downloadCache.keys.toSet()
+    if (cachedIds.isEmpty()) return
+
+    // A failed entry remains in DownloadManager's index; allow a later retry instead of
+    // treating it as a live download forever. A short cooldown avoids retrying every scan.
+    // Keep REMOVING entries managed until onDownloadRemoved confirms they're gone.
+    val managedIds = downloads.value.filterValues { it.state != Download.STATE_FAILED }.keys
+    val now = System.currentTimeMillis()
+    // Room's SQLite bind limit is lower than the potential number of cache entries.
+    val songs =
+      cachedIds.toList().chunked(CACHE_PROMOTION_QUERY_BATCH_SIZE).flatMap { ids ->
+        currentCoroutineContext().ensureActive()
+        database.getSongsByIds(ids)
+      }
+    for (song in songs) {
+      // collectLatest cancels this scanner when the user switches the feature off. Check
+      // between queue operations so an in-flight scan doesn't enqueue the remaining cache.
+      currentCoroutineContext().ensureActive()
+      val id = song.song.id
+      val totalBytes = song.format?.contentLength
+      val complete = totalBytes != null && totalBytes > 0 && playerCache.isCached(id, 0, totalBytes)
+      if (
+        !shouldPromoteCachedSongOffline(
+          enabled = true,
+          contentLength = totalBytes,
+          fullyCached = complete,
+          alreadyManaged = id in managedIds,
+          retryCooldownActive = (cachePromotionRetryAfterMs[id] ?: 0L) > now,
+        )
+      )
+        continue
+      currentCoroutineContext().ensureActive()
+      if (!cachePromotionQueuedIds.add(id)) continue
+
+      val request =
+        androidx.media3.exoplayer.offline.DownloadRequest.Builder(id, id.toUri())
+          .setCustomCacheKey(id)
+          .setData((CACHED_OFFLINE_DATA_PREFIX + song.song.title).toByteArray(Charsets.UTF_8))
+          .build()
+      try {
+        androidx.media3.exoplayer.offline.DownloadService.sendAddDownload(
+          context,
+          ExoDownloadService::class.java,
+          request,
+          false,
+        )
+      } catch (error: Exception) {
+        cachePromotionQueuedIds.remove(id)
+        throw error
+      }
+    }
+  }
+
   fun getDownload(songId: String): Flow<Download?> = downloads.map { it[songId] }
 
   fun release() {
@@ -468,6 +587,27 @@ constructor(
   companion object {
     /** Prefix stored in DownloadRequest.data to distinguish auto-downloads from manual ones. */
     const val AUTO_DOWNLOAD_DATA_PREFIX = "echomusic:auto-download:"
+    const val CACHED_OFFLINE_DATA_PREFIX = "echomusic:cached-offline:"
+    const val CACHE_PROMOTION_SCAN_INTERVAL_MS = 10_000L
+    const val CACHE_PROMOTION_QUERY_BATCH_SIZE = 500
+    const val CACHE_PROMOTION_FAILURE_COOLDOWN_MS = 5 * 60_000L
+
+    internal fun canReadFullyCachedPlayerData(contentLength: Long, fullyCached: Boolean): Boolean =
+      contentLength > 0 && fullyCached
+
+    internal fun shouldPromoteCachedSongOffline(
+      enabled: Boolean,
+      contentLength: Long?,
+      fullyCached: Boolean,
+      alreadyManaged: Boolean,
+      retryCooldownActive: Boolean = false,
+    ): Boolean =
+      enabled &&
+        contentLength != null &&
+        contentLength > 0 &&
+        fullyCached &&
+        !alreadyManaged &&
+        !retryCooldownActive
 
     fun autoDownloadData(title: String): ByteArray =
       (AUTO_DOWNLOAD_DATA_PREFIX + title).toByteArray(Charsets.UTF_8)
@@ -484,10 +624,13 @@ constructor(
     fun automaticDownloadCount(downloads: Map<String, Download>): Int =
       downloads.values.count { isAutomaticDownload(it) && it.state != Download.STATE_FAILED }
 
-    fun decodeDownloadTitle(data: ByteArray): String =
-      androidx.media3.common.util.Util.fromUtf8Bytes(data)
+    fun decodeDownloadTitle(data: ByteArray): String {
+      val encoded = androidx.media3.common.util.Util.fromUtf8Bytes(data)
+      return encoded
         .removePrefix(AUTO_DOWNLOAD_DATA_PREFIX)
+        .removePrefix(CACHED_OFFLINE_DATA_PREFIX)
         .takeIf { it.isNotBlank() } ?: "Unknown"
+    }
 
     /**
      * Computes the aggregated download state for a collection of song IDs.
