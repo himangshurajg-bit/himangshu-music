@@ -1947,6 +1947,12 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/player",
     ),
     SearchableSetting(
+      stringResource(R.string.cache_songs_offline),
+      stringResource(R.string.cache_songs_offline_desc),
+      "Player and audio",
+      "settings/player",
+    ),
+    SearchableSetting(
       stringResource(R.string.download_on_wifi_only),
       stringResource(R.string.download_on_wifi_only_desc),
       "Player and audio",
