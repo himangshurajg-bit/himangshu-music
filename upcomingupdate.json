@@ -1,10 +1,9 @@
 {
   "features": [
-    "Download island/chip now shows a plain download arrow instead of the app icon (live percent and premium progress bar unchanged); song downloads already used the plain arrow",
-    "Snowfall is now off by default \u2014 fresh installs start with no snow. Turn it on any time in Settings > Appearance > Winter snowfall; your saved on/off choice is kept exactly as it was"
+    "Keep cached songs offline: turn on the new Player settings switch and fully cached songs are saved to offline downloads so they stay available offline (off by default on fresh installs)"
   ],
   "bug_fixes": [
-    "Fixed snowfall flashing for a few seconds when first opening the app after it was disabled"
+    "Fixed cached songs not being stored for offline playback when the playback cache was cleared"
   ],
   "contributors": [
     "PurveshShinde"
