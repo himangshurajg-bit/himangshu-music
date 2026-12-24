@@ -5470,6 +5470,20 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           (downloadCache.getCachedSpans(mediaId).isNotEmpty() &&
             (!isNetworkConnected.value || cachedLength <= 0))
 
+      // A song fully present in the player cache must also play with no network. Without this,
+      // offline playback fell through to a fresh stream resolve (the in-memory URL is gone
+      // after a restart and expired after a few hours), so cached songs failed offline even
+      // though every byte was on disk. Length comes from the player-cache metadata recorded
+      // during playback, falling back to the saved format length.
+      val playerCachedLength =
+        androidx.media3.datasource.cache.ContentMetadata.getContentLength(
+            playerCache.getContentMetadata(mediaId),
+          )
+          .takeIf { it > 0 }
+          ?: dbFormat?.contentLength?.takeIf { it > 0 }
+      val isFullyCachedInPlayer =
+        playerCachedLength != null && playerCache.isCached(mediaId, 0, playerCachedLength)
+
       // Play at the quality effective right now, read live (metered state included). A cached
       // entry from another tier must not lock this song to that tier: the quality collector
       // only runs on DataStore changes, so a Wi-Fi <-> cellular switch leaves stale-tier
@@ -5529,6 +5543,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
               "Not using the addon for $mediaId: it is downloaded",
             )
           }
+          scope.launch(Dispatchers.IO) { recoverSong(mediaId, isOfflinePlayback = true) }
+          return@Factory dataSpec
+        }
+
+        if (isFullyCachedInPlayer && !isNetworkConnected.value) {
           scope.launch(Dispatchers.IO) { recoverSong(mediaId, isOfflinePlayback = true) }
           return@Factory dataSpec
         }
