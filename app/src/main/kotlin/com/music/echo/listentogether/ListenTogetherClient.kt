@@ -1152,9 +1152,13 @@ class ListenTogetherClient @Inject constructor(private val context: Context) {
                   "Attempting automatic rejoin to room: $storedRoomCode",
                 )
 
+                val roomCode = storedRoomCode
+                val username = storedUsername
                 scope.launch {
                   delay(500)
-                  joinRoom(storedRoomCode!!, storedUsername!!)
+                  if (roomCode != null && username != null) {
+                    joinRoom(roomCode, username)
+                  }
                 }
               } else if (storedRoomCode != null && storedUsername != null) {
 

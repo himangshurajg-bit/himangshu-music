@@ -3,6 +3,8 @@ package echo.music.iad1tya.viewmodels
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.C
+import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.SimpleCache
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -14,6 +16,7 @@ import echo.music.iad1tya.di.DownloadCache
 import echo.music.iad1tya.di.PlayerCache
 import echo.music.iad1tya.extensions.filterExplicit
 import echo.music.iad1tya.extensions.filterVideoSongs
+import echo.music.iad1tya.playback.DownloadUtil
 import echo.music.iad1tya.utils.dataStore
 import echo.music.iad1tya.utils.get
 import java.time.LocalDateTime
@@ -42,19 +45,26 @@ constructor(
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
         val cachedIds = playerCache.keys.toSet()
-        val downloadedIds = downloadCache.keys.toSet()
-        val pureCacheIds = cachedIds.subtract(downloadedIds)
 
+        // Chunked: Room/SQLite bind limits are lower than a large player cache can hold.
         val songs =
-          if (pureCacheIds.isNotEmpty()) {
-            database.getSongsByIds(pureCacheIds.toList())
-          } else {
-            emptyList()
-          }
+          cachedIds.chunked(500).flatMap { database.getSongsByIds(it) }
 
-        val completeSongs = songs.filter {
-          val contentLength = it.format?.contentLength
-          contentLength != null && playerCache.isCached(it.song.id, 0, contentLength)
+        // Pure cache = fully in the player cache but not fully in the download cache. The
+        // previous any-downloadCache-key subtraction also hid songs whose promotion was
+        // failed/partial: they vanished here without entering Downloaded. Completeness is
+        // judged against a known length: the saved format length, falling back to the
+        // player-cache metadata length recorded during playback.
+        val completeSongs = songs.filter { song ->
+          val metadataLength =
+            playerCache
+              .getContentMetadata(song.song.id)
+              .get(ContentMetadata.KEY_CONTENT_LENGTH, C.LENGTH_UNSET.toLong())
+          val contentLength =
+            DownloadUtil.knownContentLength(song.format?.contentLength, metadataLength)
+          contentLength != null &&
+            playerCache.isCached(song.song.id, 0, contentLength) &&
+            !downloadCache.isCached(song.song.id, 0, contentLength)
         }
 
         if (completeSongs.isNotEmpty()) {

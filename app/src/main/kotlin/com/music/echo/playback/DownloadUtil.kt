@@ -64,6 +64,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -162,11 +163,21 @@ constructor(
         playerCache
           .getContentMetadata(mediaId)
           .get(ContentMetadata.KEY_CONTENT_LENGTH, C.LENGTH_UNSET.toLong())
+      // The player-cache metadata length belongs to the bytes actually cached; the DB format
+      // length is the fallback for entries cached before that metadata was recorded (or by a
+      // source that never recorded it). Either proves completeness only together with isCached.
+      val dbCachedLength =
+        if (cachedLength > 0) {
+          null
+        } else {
+          runBlocking(Dispatchers.IO) { database.format(mediaId).firstOrNull()?.contentLength }
+        }
+      val knownCachedLength = knownContentLength(cachedLength, dbCachedLength)
       if (
-        cachedLength > 0 &&
+        knownCachedLength != null &&
           canReadFullyCachedPlayerData(
-            cachedLength,
-            playerCache.isCached(mediaId, 0, cachedLength),
+            knownCachedLength,
+            playerCache.isCached(mediaId, 0, knownCachedLength),
           )
       ) {
         return@Factory dataSpec
@@ -525,13 +536,16 @@ constructor(
 
   private suspend fun promoteFullyCachedSongsToOffline() {
     currentCoroutineContext().ensureActive()
-    val cachedIds = playerCache.keys.toSet() - downloadCache.keys.toSet()
-    if (cachedIds.isEmpty()) return
 
     // A failed entry remains in DownloadManager's index; allow a later retry instead of
     // treating it as a live download forever. A short cooldown avoids retrying every scan.
     // Keep REMOVING entries managed until onDownloadRemoved confirms they're gone.
+    // Candidates therefore exclude only managed (non-failed) downloads. The previous
+    // playerCache-minus-downloadCache subtraction also excluded failed/partial promotion
+    // entries forever, so their cooldown retry could never run.
     val managedIds = downloads.value.filterValues { it.state != Download.STATE_FAILED }.keys
+    val cachedIds = promotionCandidateIds(playerCache.keys.toSet(), managedIds)
+    if (cachedIds.isEmpty()) return
     val now = System.currentTimeMillis()
     // Room's SQLite bind limit is lower than the potential number of cache entries.
     val songs =
@@ -544,8 +558,16 @@ constructor(
       // between queue operations so an in-flight scan doesn't enqueue the remaining cache.
       currentCoroutineContext().ensureActive()
       val id = song.song.id
-      val totalBytes = song.format?.contentLength
-      val complete = totalBytes != null && totalBytes > 0 && playerCache.isCached(id, 0, totalBytes)
+      // The DB format length is 0 when the resolved stream reported no length (stored as
+      // `format.contentLength ?: 0L`). The player-cache metadata length recorded while the
+      // song played is the same file's length, so fall back to it instead of skipping a
+      // song that is in fact fully cached.
+      val metadataLength =
+        playerCache
+          .getContentMetadata(id)
+          .get(ContentMetadata.KEY_CONTENT_LENGTH, C.LENGTH_UNSET.toLong())
+      val totalBytes = knownContentLength(song.format?.contentLength, metadataLength)
+      val complete = totalBytes != null && playerCache.isCached(id, 0, totalBytes)
       if (
         !shouldPromoteCachedSongOffline(
           enabled = true,
@@ -594,6 +616,24 @@ constructor(
 
     internal fun canReadFullyCachedPlayerData(contentLength: Long, fullyCached: Boolean): Boolean =
       contentLength > 0 && fullyCached
+
+    /**
+     * First positive length among the candidates, or null. Cached-song completeness is only
+     * provable against a known length; 0, negative and [C.LENGTH_UNSET] never qualify.
+     */
+    internal fun knownContentLength(vararg lengths: Long?): Long? =
+      lengths.firstOrNull { it != null && it > 0 }
+
+    /**
+     * Player-cache ids eligible for offline promotion: everything cached that is not already
+     * managed by a non-failed download. FAILED downloads are deliberately not managed (see
+     * [promoteFullyCachedSongsToOffline]), so a failed promotion stays a candidate and can
+     * retry after its cooldown instead of being excluded by a partial download-cache entry.
+     */
+    internal fun promotionCandidateIds(
+      playerCacheKeys: Set<String>,
+      managedIds: Set<String>,
+    ): Set<String> = playerCacheKeys - managedIds
 
     internal fun shouldPromoteCachedSongOffline(
       enabled: Boolean,

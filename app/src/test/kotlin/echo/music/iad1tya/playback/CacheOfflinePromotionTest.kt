@@ -97,6 +97,46 @@ class CacheOfflinePromotionTest {
   }
 
   @Test
+  fun knownLengthFallsBackWhenFormatLengthMissingOrZero() {
+    assertEquals(1_000L, DownloadUtil.knownContentLength(1_000L, 2_000L))
+    assertEquals(2_000L, DownloadUtil.knownContentLength(0L, 2_000L))
+    assertEquals(2_000L, DownloadUtil.knownContentLength(null, 2_000L))
+    assertEquals(2_000L, DownloadUtil.knownContentLength(-1L, 2_000L))
+    assertEquals(null, DownloadUtil.knownContentLength(null, 0L))
+    assertEquals(null, DownloadUtil.knownContentLength(-1L, null))
+  }
+
+  @Test
+  fun metadataLengthFallbackMakesPromotionEligible() {
+    val effectiveLength = DownloadUtil.knownContentLength(0L, 5_000L)
+    assertTrue(
+      DownloadUtil.shouldPromoteCachedSongOffline(
+        enabled = true,
+        contentLength = effectiveLength,
+        fullyCached = true,
+        alreadyManaged = false,
+      ),
+    )
+  }
+
+  @Test
+  fun failedPromotionStaysACandidateForRetry() {
+    // Managed = non-failed downloads. A failed download is not managed, so its id remains a
+    // promotion candidate (subject to the retry cooldown gate), unlike completed/queued ones.
+    assertEquals(
+      setOf("plain", "failed"),
+      DownloadUtil.promotionCandidateIds(
+        playerCacheKeys = setOf("plain", "failed", "downloading", "completed"),
+        managedIds = setOf("downloading", "completed"),
+      ),
+    )
+    assertEquals(
+      emptySet<String>(),
+      DownloadUtil.promotionCandidateIds(emptySet(), setOf("completed")),
+    )
+  }
+
+  @Test
   fun cachedOfflineMarkerDoesNotLeakIntoDisplayedTitle() {
     assertEquals(
       "A song",

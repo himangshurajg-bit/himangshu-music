@@ -117,6 +117,7 @@ class PoTokenGenerator {
         val shouldRecreate =
           forceRecreate ||
             webPoTokenGenerator == null ||
+            webPoTokenStreamingPot == null ||
             webPoTokenGenerator!!.isExpired ||
             webPoTokenSessionId != sessionId
 
