@@ -1,9 +1,13 @@
 {
   "features": [
-    "Keep cached songs offline: turn on the new Player settings switch and fully cached songs are saved to offline downloads so they stay available offline (off by default on fresh installs)"
+    "Fully cached songs now play offline reliably \u2014 player-cache-only songs no longer need a network resolve when offline (Keep cached songs offline still off by default on fresh installs)"
   ],
   "bug_fixes": [
-    "Fixed cached songs not being stored for offline playback when the playback cache was cleared"
+    "Fixed cached songs with a missing saved length not being kept or played offline",
+    "Fixed failed offline saves never being retried",
+    "Fixed the Cached list hiding songs whose offline save had failed",
+    "Fixed a crash in playback token handling after a failed token generation",
+    "Fixed a crash when Listen Together reconnects after a session expires"
   ],
   "contributors": [
     "PurveshShinde"
