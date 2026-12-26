@@ -25,6 +25,27 @@ val CustomShortcutIconPathKey = stringPreferencesKey("custom_shortcut_icon_path"
 
 val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
 val LaunchIntroKey = booleanPreferencesKey("launch_intro")
+val LaunchIntroStyleKey = stringPreferencesKey("launch_intro_style")
+
+enum class LaunchIntroStyle {
+  OFF,
+  CODED,
+  VIDEO;
+
+  companion object {
+    fun fromName(name: String?): LaunchIntroStyle =
+      entries.find { it.name.equals(name, ignoreCase = true) } ?: CODED
+  }
+}
+
+/**
+ * The intro to play at launch. The legacy [LaunchIntroKey] boolean stays the master switch so
+ * existing installs keep working unchanged: turning it on with no saved style keeps the coded
+ * RajTune intro, and choosing Off in the picker turns it back off. Fresh installs default to
+ * OFF because the boolean defaults to false.
+ */
+fun resolveLaunchIntroStyle(enabled: Boolean, savedStyle: String?): LaunchIntroStyle =
+  if (!enabled) LaunchIntroStyle.OFF else LaunchIntroStyle.fromName(savedStyle)
 val EnableHapticsKey = booleanPreferencesKey("enableHaptics")
 val HapticIntensityKey = stringPreferencesKey("haptic_intensity")
 val EnableClickHapticsKey = booleanPreferencesKey("enable_click_haptics")

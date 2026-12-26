@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import echo.music.iad1tya.ui.component.PlayerLivePreview
 import echo.music.iad1tya.ui.component.PlayerLivePreviewCard
@@ -47,6 +49,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHostState
@@ -71,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -101,6 +105,9 @@ import echo.music.iad1tya.constants.GridItemsSizeKey
 import echo.music.iad1tya.constants.HidePlayerThumbnailKey
 import echo.music.iad1tya.constants.HideStatusBarOnFullscreenKey
 import echo.music.iad1tya.constants.LaunchIntroKey
+import echo.music.iad1tya.constants.LaunchIntroStyle
+import echo.music.iad1tya.constants.LaunchIntroStyleKey
+import echo.music.iad1tya.constants.resolveLaunchIntroStyle
 import echo.music.iad1tya.constants.LibraryFilter
 import echo.music.iad1tya.constants.ListenTogetherInTopBarKey
 import echo.music.iad1tya.constants.LyricsAnimationStyle
@@ -142,6 +149,7 @@ import echo.music.iad1tya.constants.WinterSnowEnabledKey
 import echo.music.iad1tya.ui.component.DefaultDialog
 import echo.music.iad1tya.ui.component.EnumDialog
 import echo.music.iad1tya.ui.component.IconButton
+import echo.music.iad1tya.ui.component.LaunchIntro
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
 import echo.music.iad1tya.ui.component.MiniPlayerBackgroundStyleModal
@@ -220,6 +228,24 @@ fun AppearanceSettings(
   val (winterSnowEnabled, onWinterSnowEnabledChange) =
     rememberPreference(WinterSnowEnabledKey, defaultValue = WinterSnowfallMath.DEFAULT_ENABLED)
   val (launchIntro, onLaunchIntroChange) = rememberPreference(LaunchIntroKey, defaultValue = false)
+  val (launchIntroStyleSaved, onLaunchIntroStyleChange) =
+    rememberEnumPreference(LaunchIntroStyleKey, defaultValue = LaunchIntroStyle.CODED)
+  // The picker choice with the legacy on/off switch applied: Off whenever the switch is off.
+  val launchIntroStyle = resolveLaunchIntroStyle(launchIntro, launchIntroStyleSaved.name)
+  var showLaunchIntroDialog by rememberSaveable { mutableStateOf(false) }
+  var launchIntroPreviewStyle by remember { mutableStateOf<LaunchIntroStyle?>(null) }
+
+  fun selectLaunchIntro(style: LaunchIntroStyle) {
+    when (style) {
+      LaunchIntroStyle.OFF -> onLaunchIntroChange(false)
+      LaunchIntroStyle.CODED,
+      LaunchIntroStyle.VIDEO -> {
+        onLaunchIntroStyleChange(style)
+        onLaunchIntroChange(true)
+      }
+    }
+    showLaunchIntroDialog = false
+  }
   val (liveBlurDensity, onLiveBlurDensityChange) =
     rememberPreference(echo.music.iad1tya.constants.LiveBlurDensityKey, defaultValue = 50f)
   val (selectedThemeColorInt) =
@@ -374,6 +400,83 @@ fun AppearanceSettings(
   var showPlayerButtonsStyleDialog by rememberSaveable { mutableStateOf(false) }
 
   var showLyricsPositionDialog by rememberSaveable { mutableStateOf(false) }
+
+  if (showLaunchIntroDialog) {
+    DefaultDialog(
+      onDismiss = { showLaunchIntroDialog = false },
+      title = { Text(stringResource(R.string.launch_intro)) },
+    ) {
+      LaunchIntroPickerRow(
+        title = stringResource(R.string.launch_intro_off),
+        description = stringResource(R.string.launch_intro_off_desc),
+        selected = launchIntroStyle == LaunchIntroStyle.OFF,
+        onSelect = { selectLaunchIntro(LaunchIntroStyle.OFF) },
+        thumbnail = {
+          Box(
+            modifier =
+              Modifier.size(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(painterResource(R.drawable.close), contentDescription = null)
+          }
+        },
+      )
+      LaunchIntroPickerRow(
+        title = stringResource(R.string.launch_intro_style_coded),
+        description = stringResource(R.string.launch_intro_style_coded_desc),
+        selected = launchIntroStyle == LaunchIntroStyle.CODED,
+        onSelect = { selectLaunchIntro(LaunchIntroStyle.CODED) },
+        onPreview = { launchIntroPreviewStyle = LaunchIntroStyle.CODED },
+        thumbnail = {
+          Image(
+            painter = painterResource(R.drawable.rajtune_intro_coded_thumb),
+            contentDescription = null,
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)),
+            contentScale = ContentScale.Crop,
+          )
+        },
+      )
+      LaunchIntroPickerRow(
+        title = stringResource(R.string.launch_intro_style_video),
+        description = stringResource(R.string.launch_intro_style_video_desc),
+        selected = launchIntroStyle == LaunchIntroStyle.VIDEO,
+        onSelect = { selectLaunchIntro(LaunchIntroStyle.VIDEO) },
+        onPreview = { launchIntroPreviewStyle = LaunchIntroStyle.VIDEO },
+        thumbnail = {
+          Image(
+            painter = painterResource(R.drawable.rajtune_intro_video_thumb),
+            contentDescription = null,
+            modifier =
+              Modifier.size(width = 48.dp, height = 64.dp).clip(RoundedCornerShape(12.dp)),
+            contentScale = ContentScale.Crop,
+          )
+        },
+      )
+    }
+  }
+
+  val previewStyle = launchIntroPreviewStyle
+  if (previewStyle != null) {
+    Dialog(
+      onDismissRequest = { launchIntroPreviewStyle = null },
+      properties =
+        DialogProperties(
+          usePlatformDefaultWidth = false,
+          dismissOnBackPress = false,
+          dismissOnClickOutside = false,
+        ),
+    ) {
+      val screenHeightDp = LocalConfiguration.current.screenHeightDp
+      Box(modifier = Modifier.fillMaxWidth().height(screenHeightDp.dp)) {
+        LaunchIntro(
+          onFinished = { launchIntroPreviewStyle = null },
+          style = previewStyle,
+        )
+      }
+    }
+  }
 
   var showLyricsAnimationStyleDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -1301,22 +1404,21 @@ fun AppearanceSettings(
                       title = { Text(stringResource(R.string.launch_intro)) },
                       description = { Text(stringResource(R.string.launch_intro_desc)) },
                       trailingContent = {
-                        Switch(
-                          checked = launchIntro,
-                          onCheckedChange = onLaunchIntroChange,
-                          thumbContent = {
-                            Icon(
-                              painter =
-                                painterResource(
-                                  id = if (launchIntro) R.drawable.check else R.drawable.close,
-                                ),
-                              contentDescription = null,
-                              modifier = Modifier.size(SwitchDefaults.IconSize),
-                            )
-                          },
+                        Text(
+                          text =
+                            when (launchIntroStyle) {
+                              LaunchIntroStyle.OFF ->
+                                stringResource(R.string.launch_intro_off)
+                              LaunchIntroStyle.CODED ->
+                                stringResource(R.string.launch_intro_style_coded)
+                              LaunchIntroStyle.VIDEO ->
+                                stringResource(R.string.launch_intro_style_video)
+                            },
+                          style = MaterialTheme.typography.labelLarge,
+                          color = MaterialTheme.colorScheme.primary,
                         )
                       },
-                      onClick = { onLaunchIntroChange(!launchIntro) },
+                      onClick = { showLaunchIntroDialog = true },
                     ),
                   )
                 },
@@ -2366,4 +2468,49 @@ enum class LyricsPosition {
 enum class PlayerTextAlignment {
   SIDED,
   CENTER,
+}
+
+/**
+ * One row in the launch-intro picker: a thumbnail showing that intro (tappable via [onSelect]
+ * through the row, or played full-screen with the play button when [onPreview] is given), its
+ * title and description, and a radio button marking the current choice.
+ */
+@Composable
+private fun LaunchIntroPickerRow(
+  title: String,
+  description: String,
+  selected: Boolean,
+  onSelect: () -> Unit,
+  thumbnail: @Composable () -> Unit,
+  onPreview: (() -> Unit)? = null,
+) {
+  Row(
+    modifier =
+      Modifier.fillMaxWidth()
+        .clip(RoundedCornerShape(16.dp))
+        .clickable(onClick = onSelect)
+        .padding(vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    thumbnail()
+    Spacer(modifier = Modifier.width(12.dp))
+    Column(modifier = Modifier.weight(1f)) {
+      Text(title, style = MaterialTheme.typography.titleMedium)
+      Text(
+        description,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    if (onPreview != null) {
+      IconButton(onClick = onPreview, onLongClick = onPreview) {
+        Icon(
+          painter = painterResource(R.drawable.play),
+          contentDescription = stringResource(R.string.launch_intro_preview),
+        )
+      }
+      Spacer(modifier = Modifier.width(4.dp))
+    }
+    RadioButton(selected = selected, onClick = onSelect)
+  }
 }
