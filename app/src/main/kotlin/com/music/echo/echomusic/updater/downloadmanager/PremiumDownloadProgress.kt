@@ -20,7 +20,11 @@ import kotlin.math.roundToLong
  * electric indigo, replacing the old sample segments (#4285F4 / #8E24AA). The
  * system still renders the status chip itself (small icon + short critical
  * text) and owns the expanded notification's motion; the app supplies the
- * segments, milestone points, tracker icon, colours and progress values.
+ * segments, tracker icon, colours and progress values. The bar stays simple -
+ * one clean gradient fill with a single travelling glow highlight and no
+ * milestone points or start/end icons - and the glow advances on every
+ * notification rebuild (the download paths already rebuild about once a
+ * second), so the highlight visibly travels the bar while it downloads.
  */
 object PremiumDownloadProgress {
 
@@ -40,10 +44,47 @@ object PremiumDownloadProgress {
 
   const val TOTAL_UNITS: Int = 100
 
-  /** Milestone points at the quartiles of the bar. */
-  val MILESTONE_POSITIONS: IntArray = intArrayOf(25, 50, 75)
+  /** Length of one full travel of the glow highlight along the bar. */
+  const val GLOW_CYCLE_MS: Long = 2_400L
 
-  val MILESTONE_COLOR: Int = 0xFFFFFFFF.toInt()
+  val GLOW_COLOR: Int = 0xFFFFFFFF.toInt()
+
+  /** Position of the glow highlight inside its cycle, in `[0, 1)`. */
+  fun glowPhase(timeMs: Long): Float {
+    val cycle = ((timeMs % GLOW_CYCLE_MS) + GLOW_CYCLE_MS) % GLOW_CYCLE_MS
+    return cycle / GLOW_CYCLE_MS.toFloat()
+  }
+
+  /** Index of the segment the glow highlight is sitting on, or -1 when there are none. */
+  fun glowHighlightIndex(segmentCount: Int, timeMs: Long): Int {
+    if (segmentCount <= 0) return -1
+    return (glowPhase(timeMs) * segmentCount).toInt().coerceIn(0, segmentCount - 1)
+  }
+
+  /**
+   * Triangle pulse in `[0.7, 1.0]` used to breathe the indeterminate bar's glow.
+   */
+  fun glowPulse(timeMs: Long): Float {
+    val phase = glowPhase(timeMs)
+    return if (phase < 0.5f) 0.7f + 0.6f * phase else 1.3f - 0.6f * phase
+  }
+
+  /**
+   * One gradient colour per segment with the travelling highlight blended in:
+   * the segment under the highlight brightens most, its neighbours a little,
+   * and every other segment keeps its plain gradient colour.
+   */
+  fun glowingSegmentColors(timeMs: Long): List<Int> {
+    val base = segmentColors()
+    val highlight = glowHighlightIndex(base.size, timeMs)
+    return base.mapIndexed { index, color ->
+      when {
+        index == highlight -> lerpColor(color, GLOW_COLOR, 0.55f)
+        kotlin.math.abs(index - highlight) == 1 -> lerpColor(color, GLOW_COLOR, 0.22f)
+        else -> color
+      }
+    }
+  }
 
   fun clampPercent(percent: Int): Int = percent.coerceIn(0, TOTAL_UNITS)
 
@@ -157,48 +198,44 @@ object PremiumDownloadProgress {
   }
 
   /**
-   * Builds the premium segmented bar. A null [percent] renders the glowing
-   * indeterminate bar (exactly one segment colour, per the platform contract);
-   * otherwise the finished portion is fully coloured, milestone points sit at
-   * the quartiles and the tracker icon rides the progress head.
+   * Builds the simple glowing bar: one clean gradient fill, a single travelling
+   * glow highlight, and only the tracker icon riding the progress head - no
+   * milestone points and no start/end icons. A null [percent] renders the
+   * glowing indeterminate bar (exactly one segment colour, per the platform
+   * contract) with the glow breathing on [glowPulse]. Callers rebuild the
+   * notification about once a second while downloading, so passing the current
+   * time moves the highlight along the bar on each rebuild.
    */
   @RequiresApi(Build.VERSION_CODES.BAKLAVA)
   fun buildProgressStyle(
     context: Context,
     percent: Int?,
     trackerIconRes: Int,
+    glowTimeMs: Long = System.currentTimeMillis(),
   ): Notification.ProgressStyle {
     val style = Notification.ProgressStyle()
     if (percent == null) {
+      val glowBlend = ((glowPulse(glowTimeMs) - 0.7f) / 0.3f).coerceIn(0f, 1f) * 0.4f
       style.addProgressSegment(
-        Notification.ProgressStyle.Segment(TOTAL_UNITS).setColor(BRAND_COLOR),
+        Notification.ProgressStyle.Segment(TOTAL_UNITS)
+          .setColor(lerpColor(BRAND_COLOR, GLOW_COLOR, glowBlend)),
       )
       style.setProgressIndeterminate(true)
       return style
     }
-    val colors = segmentColors()
+    val colors = glowingSegmentColors(glowTimeMs)
     SEGMENT_LENGTHS.forEachIndexed { index, length ->
       val color = colors.getOrElse(index) { BRAND_COLOR }
       style.addProgressSegment(Notification.ProgressStyle.Segment(length).setColor(color))
-    }
-    for (position in MILESTONE_POSITIONS) {
-      if (position in 1 until TOTAL_UNITS) {
-        style.addProgressPoint(
-          Notification.ProgressStyle.Point(position).setColor(MILESTONE_COLOR),
-        )
-      }
     }
     style.setStyledByProgress(true)
     style.setProgress(clampPercent(percent))
     if (trackerIconRes != 0) {
       try {
-        // Tracker rides the progress head; start/end icons cap the bar. Each
-        // gets its own Icon instance (the platform expects distinct draws).
+        // Only the tracker rides the progress head; the bar itself stays clean.
         style.setProgressTrackerIcon(Icon.createWithResource(context, trackerIconRes))
-        style.setProgressStartIcon(Icon.createWithResource(context, trackerIconRes))
-        style.setProgressEndIcon(Icon.createWithResource(context, trackerIconRes))
       } catch (e: Exception) {
-        // The icons are decoration: a rejected icon must never break a download.
+        // The icon is decoration: a rejected icon must never break a download.
       }
     }
     return style

@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -30,10 +28,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
 /**
- * Heavy premium download bar for app-controlled surfaces: a glowing animated
- * gradient fill (RajTune brand coral -> magenta -> violet -> indigo) with a
- * pulsing halo, a running shimmer stripe and a glowing head dot, all springing
- * smoothly to the real progress fraction. A sweep segment with the same glow
+ * Simple glowing download bar for app-controlled surfaces: one clean gradient
+ * fill (RajTune brand coral -> magenta -> violet -> indigo) with a soft pulsing
+ * glow shadow, springing smoothly to the real progress fraction - no shimmer
+ * stripe, no head dot, nothing extra. A sweep segment with the same glow
  * language covers the not-yet-known (starting) state. Redraws are cheap
  * offsets/layers over static gradients - no per-frame allocation beyond the
  * Compose animation state.
@@ -102,39 +100,8 @@ fun PremiumAnimatedDownloadBar(progress: Float?, modifier: Modifier = Modifier) 
             .height(16.dp)
             .shadow(14.dp, shape, ambientColor = brand, spotColor = brand)
             .clip(shape)
-            .background(Brush.horizontalGradient(gradient)),
-      )
-      if (filled > 24.dp) {
-        val stripeWidth = barWidth * 0.22f
-        val stripeX = (filled - stripeWidth) * sweep
-        Box(
-          modifier =
-            Modifier.offset(x = stripeX)
-              .width(stripeWidth)
-              .height(16.dp)
-              .clip(shape)
-              .background(
-                Brush.horizontalGradient(
-                  listOf(
-                    Color.Transparent,
-                    Color.White.copy(alpha = 0.38f * pulse),
-                    Color.Transparent,
-                  ),
-                ),
-              ),
-        )
-      }
-      Box(
-        modifier =
-          Modifier.offset(x = maxOf(0.dp, filled - 7.dp))
-            .size(14.dp)
-            .shadow(12.dp, CircleShape, ambientColor = brand, spotColor = brand)
-            .clip(CircleShape)
-            .background(Brush.radialGradient(listOf(Color.White, brand)))
-            .graphicsLayer {
-              scaleX = pulse
-              scaleY = pulse
-            },
+            .background(Brush.horizontalGradient(gradient))
+            .graphicsLayer { alpha = 0.82f + 0.18f * pulse },
       )
     }
   }

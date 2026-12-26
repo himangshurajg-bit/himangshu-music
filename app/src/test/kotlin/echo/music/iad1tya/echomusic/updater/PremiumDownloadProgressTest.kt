@@ -16,14 +16,46 @@ class PremiumDownloadProgressTest {
   }
 
   @Test
-  fun milestonePositionsAreInsideTheBar() {
-    assertTrue(
-      PremiumDownloadProgress.MILESTONE_POSITIONS.all { it in 1 until 100 },
-    )
-    assertEquals(
-      listOf(25, 50, 75),
-      PremiumDownloadProgress.MILESTONE_POSITIONS.toList(),
-    )
+  fun glowPhaseWrapsInsideOneCycle() {
+    assertEquals(0f, PremiumDownloadProgress.glowPhase(0), 0.0001f)
+    assertEquals(0.5f, PremiumDownloadProgress.glowPhase(1_200), 0.0001f)
+    assertEquals(0f, PremiumDownloadProgress.glowPhase(2_400), 0.0001f)
+    assertEquals(0.25f, PremiumDownloadProgress.glowPhase(3_000), 0.0001f)
+    assertEquals(0.5f, PremiumDownloadProgress.glowPhase(-1_200), 0.0001f)
+  }
+
+  @Test
+  fun glowHighlightTravelsAcrossSegments() {
+    val count = PremiumDownloadProgress.SEGMENT_LENGTHS.size
+    assertEquals(0, PremiumDownloadProgress.glowHighlightIndex(count, 0))
+    assertEquals(count - 1, PremiumDownloadProgress.glowHighlightIndex(count, 2_399))
+    assertEquals(0, PremiumDownloadProgress.glowHighlightIndex(count, 2_400))
+    assertEquals(-1, PremiumDownloadProgress.glowHighlightIndex(0, 100))
+    // The highlight advances as time passes within the cycle.
+    val early = PremiumDownloadProgress.glowHighlightIndex(count, 100)
+    val late = PremiumDownloadProgress.glowHighlightIndex(count, 2_000)
+    assertTrue(late > early)
+  }
+
+  @Test
+  fun glowPulseBreathesBetweenBounds() {
+    assertEquals(0.7f, PremiumDownloadProgress.glowPulse(0), 0.0001f)
+    assertEquals(1f, PremiumDownloadProgress.glowPulse(1_200), 0.0001f)
+    assertEquals(0.7f, PremiumDownloadProgress.glowPulse(2_400), 0.0001f)
+  }
+
+  @Test
+  fun glowingSegmentColoursBrightenOnlyTheHighlight() {
+    val base = PremiumDownloadProgress.segmentColors()
+    // t=0 puts the highlight on the first segment, brightened towards white.
+    val glowing = PremiumDownloadProgress.glowingSegmentColors(0)
+    assertEquals(base.size, glowing.size)
+    assertTrue(glowing.first() != base.first())
+    val firstGreen = (glowing.first() shr 8) and 0xFF
+    val baseGreen = (base.first() shr 8) and 0xFF
+    assertTrue(firstGreen >= baseGreen)
+    // Segments far from the highlight keep their plain gradient colour.
+    assertEquals(base.last(), glowing.last())
   }
 
   @Test
