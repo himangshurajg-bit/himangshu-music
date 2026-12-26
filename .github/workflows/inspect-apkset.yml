@@ -97,7 +97,7 @@ jobs:
             done
           } 2>&1 | tee -a inspect.txt
       - name: Upload inspection artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: apkset-inspect
           path: |
