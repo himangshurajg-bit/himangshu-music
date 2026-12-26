@@ -728,8 +728,10 @@ private const val OriginalLaunchIntroCoverFadeMs = 250
 
 /**
  * Plays the original Echo Music launch intro video (`@raw/launch_intro`, restored
- * byte-identical from git history) over the app as it opens, exactly as the original
- * player behaved: no RajTune icon, text or other overlay is added on top of it. Tapping it, pressing back or leaving the app
+ * from git history) over the app as it opens, exactly as the original
+ * player behaved: the animation, timing and sound are the original's, with only the
+ * centre icon replaced by the RajTune default app icon and the RajTune name and
+ * credit typing below it baked into the edited video. No overlay is added on top of it. Tapping it, pressing back or leaving the app
  * skips it. The sound is off when other audio plays as it starts, and turns off when the phone
  * leaves ring mode. [onFinished] is called once, when the video ends, is skipped or cannot play.
  *
