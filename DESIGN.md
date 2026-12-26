@@ -148,3 +148,11 @@ The in-app AOD screen uses a near-black canvas and deliberately subdued grey art
 ## Android System Music Screensaver
 
 Keep the system DreamService independent from the in-app dimmed player. It should use the existing Media3 session, prefer embedded artwork but fall back to the session's artwork URI, keep album text/progress/controls readable on dark screens, and surface synced lyrics when metadata provides them. Explain that activation is managed in Android's Screen saver settings.
+
+## Cyberpunk Theme
+
+Selectable app-wide visual theme (Settings → Appearance), ported from Echo Music: neon-bordered components (`CyberpunkComponents`, e.g. `cyberpunkNeonBorder`, theme button/card shapes) and its token set (`CyberpunkTokens`). It is one theme option among the existing themes — it must not replace RajTune's glass/glow defaults or remove existing effects. When a component supports both, modifiers compose (e.g. Cyberpunk border shapes plus `liquidBounceFeedback`) rather than replacing each other.
+
+## Launch Intro
+
+Optional full-screen intro video over the app on fresh start (`LaunchIntro`, `res/raw/launch_intro.mp4`), **off by default**. Tapping, back, leaving the app, a playback error, or an 8s timeout ends it; startup dialogs wait until it finishes. The bundled clip is currently the upstream Echo Music intro — before enabling by default, replace it with a RajTune-branded clip whose edges fade into the intro background (`0xFF050407` in `LaunchIntro.kt`).

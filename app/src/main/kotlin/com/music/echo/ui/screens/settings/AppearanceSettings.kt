@@ -100,6 +100,7 @@ import echo.music.iad1tya.constants.GridItemSize
 import echo.music.iad1tya.constants.GridItemsSizeKey
 import echo.music.iad1tya.constants.HidePlayerThumbnailKey
 import echo.music.iad1tya.constants.HideStatusBarOnFullscreenKey
+import echo.music.iad1tya.constants.LaunchIntroKey
 import echo.music.iad1tya.constants.LibraryFilter
 import echo.music.iad1tya.constants.ListenTogetherInTopBarKey
 import echo.music.iad1tya.constants.LyricsAnimationStyle
@@ -218,6 +219,7 @@ fun AppearanceSettings(
     rememberPreference(echo.music.iad1tya.constants.EnableHighRefreshRateKey, defaultValue = true)
   val (winterSnowEnabled, onWinterSnowEnabledChange) =
     rememberPreference(WinterSnowEnabledKey, defaultValue = WinterSnowfallMath.DEFAULT_ENABLED)
+  val (launchIntro, onLaunchIntroChange) = rememberPreference(LaunchIntroKey, defaultValue = false)
   val (liveBlurDensity, onLiveBlurDensityChange) =
     rememberPreference(echo.music.iad1tya.constants.LiveBlurDensityKey, defaultValue = 50f)
   val (selectedThemeColorInt) =
@@ -1290,6 +1292,31 @@ fun AppearanceSettings(
                         )
                       },
                       onClick = { onWinterSnowEnabledChange(!winterSnowEnabled) },
+                    ),
+                  )
+                  add(
+                    Material3SettingsItem(
+                      isHighlighted = (activeHighlightKey == stringResource(R.string.launch_intro)),
+                      icon = painterResource(R.drawable.ic_smart_display),
+                      title = { Text(stringResource(R.string.launch_intro)) },
+                      description = { Text(stringResource(R.string.launch_intro_desc)) },
+                      trailingContent = {
+                        Switch(
+                          checked = launchIntro,
+                          onCheckedChange = onLaunchIntroChange,
+                          thumbContent = {
+                            Icon(
+                              painter =
+                                painterResource(
+                                  id = if (launchIntro) R.drawable.check else R.drawable.close,
+                                ),
+                              contentDescription = null,
+                              modifier = Modifier.size(SwitchDefaults.IconSize),
+                            )
+                          },
+                        )
+                      },
+                      onClick = { onLaunchIntroChange(!launchIntro) },
                     ),
                   )
                 },

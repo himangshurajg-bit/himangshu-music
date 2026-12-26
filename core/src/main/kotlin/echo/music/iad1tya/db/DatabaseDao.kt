@@ -1547,7 +1547,11 @@ interface DatabaseDao {
       .onEach {
         val existingSong = getSongByIdBlocking(it.id)
         if (existingSong != null) {
-          update(existingSong, it)
+          // Refreshing an album must not undo a cover the user picked for one of its songs.
+          update(
+            existingSong,
+            it.copy(thumbnailUrl = existingSong.song.customCoverUrl ?: it.thumbnailUrl),
+          )
         }
       }
       .mapIndexed { index, song ->
@@ -1662,7 +1666,11 @@ interface DatabaseDao {
       .onEach {
         val existingSong = getSongByIdBlocking(it.id)
         if (existingSong != null) {
-          update(existingSong, it)
+          // Refreshing an album must not undo a cover the user picked for one of its songs.
+          update(
+            existingSong,
+            it.copy(thumbnailUrl = existingSong.song.customCoverUrl ?: it.thumbnailUrl),
+          )
         }
       }
       .mapIndexed { index, song ->
@@ -1741,8 +1749,8 @@ interface DatabaseDao {
    * Drops the grids measured by an older analysis (the onset statistics, before Beat This! was
    * there): the mix must not work on two different grids, so those songs are measured again.
    */
-  @Query("DELETE FROM beat_info WHERE analysisVersion < :version")
-  fun deleteBeatInfoBelow(version: Int): Int
+  @Query("DELETE FROM beat_info WHERE analysisVersion < :version AND analysisVersion != :kept")
+  fun deleteBeatInfoBelow(version: Int, kept: Int): Int
 
   @Upsert fun upsert(song: SongEntity)
 

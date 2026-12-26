@@ -1,8 +1,27 @@
 {
   "features": [
-    "Fully cached songs now play offline reliably \u2014 player-cache-only songs no longer need a network resolve when offline (Keep cached songs offline still off by default on fresh installs)"
+    "Share songs as a designed card image or looping GIF from the share menu",
+    "New Cyberpunk app theme in Appearance",
+    "Optional launch intro animation in Appearance (off by default)",
+    "Troubleshoot screen in Settings",
+    "Annual Christmas Day greeting notification (Dec 25, 9 AM)",
+    "Improved song search ranking and suggestion preloading, including exact-match results first",
+    "Fully cached songs now play offline reliably — player-cache-only songs no longer need a network resolve when offline (Keep cached songs offline still off by default on fresh installs)"
   ],
   "bug_fixes": [
+    "Fixed Mix/Automix hand-over glitches, volume jumps and crashes, and reduced its memory use",
+    "Fixed playback falling back through every client and failing on the last one",
+    "Fixed response leaks in several network calls",
+    "Fixed PO-token generation deadlocks and leaked scopes",
+    "Fixed Account settings showing the previous account's name after switching accounts",
+    "Fixed the mini-player staying hidden after playback resumes",
+    "Fixed Charts loading again after a failed load and artist radio links",
+    "Fixed Android Auto showing Lossless and Mix results",
+    "Fixed custom song covers being replaced when an album is refreshed",
+    "Fixed sync merges scrambling playlist order",
+    "Fixed display density resetting after appearance changes",
+    "Fixed USB DAC volume not following the device volume",
+    "Fixed Spotify imports matching songs by a different artist with a similar title",
     "Fixed cached songs with a missing saved length not being kept or played offline",
     "Fixed failed offline saves never being retried",
     "Fixed the Cached list hiding songs whose offline save had failed",
