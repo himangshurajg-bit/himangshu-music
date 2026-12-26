@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -454,6 +455,9 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
           },
           modifier =
             Modifier.size(92.dp).graphicsLayer {
+              // Slightly rounded corners on the icon throughout burst, settle and hold.
+              shape = RoundedCornerShape(16.dp)
+              clip = true
               val elapsedMs = centerTimeline.value * LaunchIntroDurationMs
               val burstIn =
                 introStage(elapsedMs, LaunchIntroIconStartMs, LaunchIntroIconPeakMs)
