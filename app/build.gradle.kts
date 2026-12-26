@@ -48,7 +48,7 @@ if (hasGoogleServicesConfig) {
 
 android {
   namespace = "echo.music.iad1tya"
-  compileSdk = 37
+  compileSdk = 36
   ndkVersion = "28.2.13676358"
 
   defaultConfig {
@@ -101,22 +101,15 @@ android {
     buildConfigField("String", "DISCORD_APPLICATION_ID", "\"$discordApplicationId\"")
     buildConfigField("long", "DISCORD_APPLICATION_ID_LONG", "${discordApplicationIdLong}L")
     buildConfigField("String", "DISCORD_REDIRECT_SCHEME", "\"$discordRedirectScheme\"")
+    buildConfigField("Boolean", "CAST_AVAILABLE", "true")
     manifestPlaceholders["discordRedirectScheme"] = discordRedirectScheme
   }
 
   flavorDimensions += listOf("abi", "variant")
   productFlavors {
-    // FOSS variant (default) - F-Droid compatible, no Google Play Services
-    create("foss") {
-      dimension = "variant"
-      isDefault = true
-      buildConfigField("Boolean", "CAST_AVAILABLE", "false")
-    }
-
-    // GMS variant - with Google Cast support (requires Google Play Services)
+    // GMS build - Google Cast, Firebase and Play Services integrations are always available.
     create("gms") {
       dimension = "variant"
-      buildConfigField("Boolean", "CAST_AVAILABLE", "true")
     }
 
     create("universal") {

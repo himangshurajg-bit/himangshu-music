@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Allow cleartext traffic for Listen Together local servers -->
-    <!-- We're already using WSS for the prod server -->
+    <!--
+      Cleartext is required for user-configured private LAN servers and local
+      Listen Together peers. It is not used for the production internet endpoints.
+      External cleartext endpoints should not be accepted without user configuration.
+    -->
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />

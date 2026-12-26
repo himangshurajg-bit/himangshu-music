@@ -36,7 +36,7 @@ data class UpdateManifest(
   val versionCode: Long? = null,
   /** applicationId the artifacts were built for; null on older manifests. */
   val packageName: String? = null,
-  /** Published build flavor, "gms" or "foss"; null on older manifests. */
+  /** Published build flavor, currently "gms"; null on older manifests. */
   val variant: String? = null,
   val channel: String = "stable",
   val rolloutPercent: Int = 100,

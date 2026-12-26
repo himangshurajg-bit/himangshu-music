@@ -1039,9 +1039,8 @@ private fun formatGitHubDate(githubDate: String): String =
     githubDate
   }
 
-/** Build flavor of this binary ("gms" or "foss"); release assets are matched against it. */
-private fun flavorToken(): String =
-  if (BuildConfig.FLAVOR.contains("gms", ignoreCase = true)) "gms" else "foss"
+/** Build flavor of this binary (GMS-only); release assets are matched against it. */
+private fun flavorToken(): String = "gms"
 
 /** True when [name] is the universal single-APK artifact for this build flavor. */
 private fun isCompatibleUniversalApk(name: String): Boolean {
