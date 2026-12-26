@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
-import android.view.SurfaceView
 import android.widget.ImageView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -25,13 +24,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -41,8 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -71,38 +67,46 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** The intro video's own background, so its faded edges blend into the screen around it. */
+/** The intro screen background, also used for the fade-out cover at the end. */
 private val LaunchIntroBackground = Color(0xFF050407)
 
-/** The intro is skipped when its first frame is not on screen by then, as on a busy phone. */
-private const val LaunchIntroFirstFrameTimeoutMs = 3_000L
-
-/** Ends the intro even if the video never reports that it ended. */
+/** Ends the intro even if its animation sequence never reports that it is done. */
 private const val LaunchIntroTimeoutMs = 8_000L
 
-/** How long the video takes to fade into the background before the intro fades out. */
+/** How long the intro takes to fade out before it finishes. */
 private const val LaunchIntroCoverFadeMs = 250
 
-/** How long the RajTune credit at the bottom takes to fade in after the first frame. */
-private const val LaunchIntroCreditFadeMs = 600
+/** Delay between letters while the app name types in. */
+private const val LaunchIntroNameTypeMs = 95L
+
+/** Delay between letters while the powered-by credit types in. */
+private const val LaunchIntroPoweredTypeMs = 48L
+
+/** How long the heavily animated icon holds on screen after the text has typed in. */
+private const val LaunchIntroHoldMs = 1_600L
 
 /**
- * Plays the launch intro video over the app as it opens. Tapping it, pressing back or leaving the app
- * skips it. The sound is off when other audio plays as it starts, and turns off when the phone
- * leaves ring mode. [onFinished] is called once, when the video ends, is skipped or cannot play.
- * RajTune's default launcher icon and a "Powered by Himangshu Raj" credit animate in at the
- * bottom once the first frame is on screen; the animation and flow above are unchanged.
+ * Plays the RajTune launch intro over the app as it opens. Tapping it, pressing back or leaving
+ * the app skips it. [onFinished] is called once, when the intro finishes or is skipped.
  *
- * The video plays on a [SurfaceView], which keeps drawing frames while the app loads underneath,
- * and starts only once its first frame is on screen, so its start is never skipped. A SurfaceView
- * cannot fade, so the background covers it until that first frame and fades over it at the end.
+ * The Echo Music icon/video is gone: in its place, RajTune's default launcher icon
+ * (`@mipmap/ic_launcher`, the same resource AndroidManifest declares as the app icon) springs in
+ * at the centre, heavily animated with a pulsing glow halo, travelling arcs and a breathing
+ * scale. Below it, the app name and the "Powered by Himangshu Raj" credit type in letter by
+ * letter. The extracted intro music plays as audio only, honouring the same silence rules as
+ * the old intro (silent when the phone is not in ring mode or other music is already playing,
+ * and muted if it leaves ring mode). Whether this intro plays at all is the caller's
+ * launch-intro setting, which stays OFF by default and is unchanged here.
  */
 @Composable
 fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
   val context = LocalContext.current
+  val appName = stringResource(R.string.app_name)
+  val poweredByText = "Powered by Himangshu Raj"
   val currentOnFinished by rememberUpdatedState(onFinished)
   val audioManager = remember { context.getSystemService(AudioManager::class.java) }
-  // Other audio is checked only before the intro plays: once it does, its own sound is active too.
+  // Other audio is checked only before the intro music plays: once it does, its own sound is
+  // active too, so the music-active check must not run again afterwards.
   val mustBeSilent = { beforePlaying: Boolean ->
     audioManager == null ||
       audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL ||
@@ -112,20 +116,20 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
     ExoPlayer.Builder(context).build().apply {
       volume = if (mustBeSilent(true)) 0f else 1f
       setMediaItem(
-        MediaItem.fromUri("android.resource://${context.packageName}/${R.raw.launch_intro}")
+        MediaItem.fromUri("android.resource://${context.packageName}/${R.raw.rajtune_intro_sound}")
       )
       prepare()
     }
   }
-  var started by remember { mutableStateOf(false) }
   var finishing by remember { mutableStateOf(false) }
-  var showVideo by remember { mutableStateOf(true) }
-  val cover = remember { Animatable(1f) }
+  var sequenceDone by remember { mutableStateOf(false) }
+  var showIntro by remember { mutableStateOf(true) }
+  val cover = remember { Animatable(0f) }
   val iconProgress = remember { Animatable(0f) }
-  val nameProgress = remember { Animatable(0f) }
-  val poweredProgress = remember { Animatable(0f) }
+  var typedName by remember { mutableStateOf("") }
+  var typedPoweredBy by remember { mutableStateOf("") }
   val glowColor = MaterialTheme.colorScheme.primary
-  // Cheap graphics-layer pulses that keep the credit alive while the intro plays.
+  // Cheap graphics-layer pulses that keep the icon heavily animated while the intro plays.
   val pulse = rememberInfiniteTransition(label = "RajTuneIntroPulse")
   val glowPulse by pulse.animateFloat(
     initialValue = 0.78f,
@@ -167,21 +171,16 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
   DisposableEffect(player) {
     val listener =
       object : Player.Listener {
-        override fun onRenderedFirstFrame() {
-          if (!started && !finishing) {
-            started = true
-            // Music may have started while the first frame was on its way.
-            if (mustBeSilent(true)) player.volume = 0f
-            player.play()
+        override fun onPlaybackStateChanged(playbackState: Int) {
+          // The music is accompaniment only: when it ends, the animated icon and typing
+          // continue to their own finish instead of being cut short.
+          if (playbackState == Player.STATE_ENDED) {
+            player.pause()
           }
         }
 
-        override fun onPlaybackStateChanged(playbackState: Int) {
-          if (playbackState == Player.STATE_ENDED) finish()
-        }
-
         override fun onPlayerError(error: PlaybackException) {
-          finish()
+          player.volume = 0f
         }
       }
     val ringerReceiver =
@@ -204,6 +203,14 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
     }
   }
 
+  LaunchedEffect(player) {
+    if (!finishing && !sequenceDone) {
+      // Other music may have started while the player was preparing.
+      if (mustBeSilent(true)) player.volume = 0f
+      player.play()
+    }
+  }
+
   val lifecycleOwner = LocalLifecycleOwner.current
   DisposableEffect(lifecycleOwner) {
     val observer = LifecycleEventObserver { _, event ->
@@ -213,69 +220,68 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
 
-  LaunchedEffect(started) {
-    if (started) {
-      iconProgress.animateTo(
-        1f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-      )
-      delay(120)
-      nameProgress.animateTo(1f, tween(durationMillis = LaunchIntroCreditFadeMs))
-      delay(120)
-      poweredProgress.animateTo(1f, tween(durationMillis = LaunchIntroCreditFadeMs))
+  // Heavily animated icon entrance, then the text types in letter by letter.
+  LaunchedEffect(Unit) {
+    iconProgress.animateTo(
+      1f,
+      spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+    )
+    for (index in 1..appName.length) {
+      if (finishing) break
+      typedName = appName.take(index)
+      delay(LaunchIntroNameTypeMs)
     }
+    if (!finishing) delay(180)
+    for (index in 1..poweredByText.length) {
+      if (finishing) break
+      typedPoweredBy = poweredByText.take(index)
+      delay(LaunchIntroPoweredTypeMs)
+    }
+    // Hold on the animated icon so the glow, arcs and breathing stay visible a while.
+    var heldMs = 0L
+    while (!finishing && heldMs < LaunchIntroHoldMs) {
+      delay(100)
+      heldMs += 100
+    }
+    if (!finishing) sequenceDone = true
   }
 
   LaunchedEffect(player) {
-    withTimeoutOrNull(LaunchIntroFirstFrameTimeoutMs) {
-      snapshotFlow { started || finishing }.first { it }
+    withTimeoutOrNull(LaunchIntroTimeoutMs) {
+      snapshotFlow { finishing || sequenceDone }.first { it }
     }
-    if (started && !finishing) {
-      cover.snapTo(0f)
-      withTimeoutOrNull(LaunchIntroTimeoutMs) { snapshotFlow { finishing }.first { it } }
-      finish()
-      cover.animateTo(1f, tween(durationMillis = LaunchIntroCoverFadeMs))
-    }
+    if (!finishing) finish()
+    cover.animateTo(1f, tween(durationMillis = LaunchIntroCoverFadeMs))
     finish()
-    showVideo = false
+    showIntro = false
     currentOnFinished()
   }
 
   BackHandler(enabled = !finishing) { finish() }
 
-  Box(
-    modifier =
-      modifier
-        .fillMaxSize()
-        .background(LaunchIntroBackground)
-        .drawWithContent {
-          drawContent()
-          drawRect(LaunchIntroBackground, alpha = cover.value)
-        }
-        .clickable(
-          interactionSource = remember { MutableInteractionSource() },
-          indication = null,
-          onClick = finish,
-        ),
-    contentAlignment = Alignment.Center,
-  ) {
-    if (showVideo) {
-      AndroidView(
-        factory = { viewContext -> SurfaceView(viewContext).also(player::setVideoSurfaceView) },
-        modifier = Modifier.sizeIn(maxWidth = 480.dp, maxHeight = 480.dp).aspectRatio(1f),
-      )
-    }
-    // RajTune identity woven into the kept intro: the default launcher icon (@mipmap/ic_launcher,
-    // the same resource AndroidManifest declares as the app icon) and the credit sit at the
-    // bottom of the screen, fading in once the first frame is on screen and fading out with
-    // the cover at the end. They take no taps, so tap-to-skip is unchanged.
-    Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp)) {
+  if (showIntro) {
+    Box(
+      modifier =
+        modifier
+          .fillMaxSize()
+          .background(LaunchIntroBackground)
+          .drawWithContent {
+            drawContent()
+            drawRect(LaunchIntroBackground, alpha = cover.value)
+          }
+          .clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = finish,
+          ),
+      contentAlignment = Alignment.Center,
+    ) {
       Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(contentAlignment = Alignment.Center) {
           // Pulsing glow halo behind the icon, breathing while the intro plays.
           Box(
             modifier =
-              Modifier.size(118.dp)
+              Modifier.size(190.dp)
                 .graphicsLayer {
                   scaleX = glowPulse
                   scaleY = glowPulse
@@ -289,13 +295,13 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
                 )
           )
           // Two arcs travelling around the icon.
-          Canvas(modifier = Modifier.size(86.dp).graphicsLayer(alpha = iconProgress.value)) {
+          Canvas(modifier = Modifier.size(132.dp).graphicsLayer(alpha = iconProgress.value)) {
             drawArc(
               color = glowColor.copy(alpha = 0.85f),
               startAngle = spin,
               sweepAngle = 80f,
               useCenter = false,
-              style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+              style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
               topLeft = Offset.Zero,
               size = Size(size.width, size.height),
             )
@@ -304,7 +310,7 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
               startAngle = spin + 180f,
               sweepAngle = 45f,
               useCenter = false,
-              style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+              style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
               topLeft = Offset.Zero,
               size = Size(size.width, size.height),
             )
@@ -317,7 +323,7 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
               }
             },
             modifier =
-              Modifier.size(56.dp).graphicsLayer {
+              Modifier.size(92.dp).graphicsLayer {
                 val iconScale = iconProgress.value * iconBreath
                 scaleX = iconScale
                 scaleY = iconScale
@@ -325,29 +331,24 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
               },
           )
         }
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-          text = stringResource(R.string.app_name),
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.SemiBold,
-          color = Color.White,
-          modifier =
-            Modifier.graphicsLayer {
-              alpha = nameProgress.value
-              translationY = (1f - nameProgress.value) * 16f
-            },
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-          text = "Powered by Himangshu Raj",
-          style = MaterialTheme.typography.bodySmall,
-          color = Color.White.copy(alpha = 0.75f),
-          modifier =
-            Modifier.graphicsLayer {
-              alpha = poweredProgress.value
-              translationY = (1f - poweredProgress.value) * 12f
-            },
-        )
+        Spacer(modifier = Modifier.height(24.dp))
+        // Fixed-height slots keep the layout still while the letters type in.
+        Box(modifier = Modifier.height(36.dp), contentAlignment = Alignment.Center) {
+          Text(
+            text = typedName,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+          )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Box(modifier = Modifier.height(26.dp), contentAlignment = Alignment.Center) {
+          Text(
+            text = typedPoweredBy,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White.copy(alpha = 0.78f),
+          )
+        }
       }
     }
   }
