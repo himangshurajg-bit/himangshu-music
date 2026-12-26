@@ -404,32 +404,72 @@ jobs:
           (dist / "update-manifest.json").write_text(json.dumps(manifest, indent=2))
           print(json.dumps(manifest, indent=2))
 
-          # The app reads changelog.json next to the APKs and shows it as structured
-          # sections. It was never published, so every release fell back to parsing the
-          # release notes as markdown.
+          # changelog.json is the updater's only descriptive source, so it
+          # contains ONLY this release's new features and bug fixes, derived
+          # from this tag's release-notes/<tag>.md. The cumulative
+          # upcomingupdate.json is intentionally not read here any more: it
+          # was never cleared between releases, so every release shipped the
+          # same stale feature/bug-fix list. Sections headed preserved /
+          # validation / still-yours-to-check-on-your-phone (and similar
+          # non-feature headings) are dropped; bug/fix sections go to
+          # "Bug fixes"; every other kept section goes to "New features".
+          # No description or image is emitted.
           notes = Path(f"release-notes/{tag}.md").read_text().splitlines()
-          description_lines = []
-          after_title = False
-          for line in notes:
-              stripped = line.strip()
-              if stripped.startswith("# "):
-                  after_title = True
+          drop_markers = (
+              "preserved", "validation", "still yours", "check on your phone",
+              "translation", "documentation", "other changes", "full changelog",
+              "known issue", "download", "install", "requirement",
+          )
+          buckets = {"New features": [], "Bug fixes": []}
+          current_bucket = None
+          current_items = None
+          had_blank_line = True
+
+          def flush_section():
+              if current_bucket is not None and current_items:
+                  for item in current_items:
+                      if item not in buckets[current_bucket]:
+                          buckets[current_bucket].append(item)
+
+          for raw_line in notes:
+              stripped = raw_line.strip()
+              if not stripped:
+                  had_blank_line = True
                   continue
-              if not after_title:
+              if stripped.startswith("!["):
+                  had_blank_line = False
                   continue
-              if stripped.startswith("#"):
-                  break
-              if stripped:
-                  description_lines.append(stripped)
-              elif description_lines:
-                  break
-          upcoming = json.loads(Path("upcomingupdate.json").read_text())
-          sections = []
-          if upcoming.get("features"):
-              sections.append({"title": "New features", "items": upcoming["features"]})
-          if upcoming.get("bug_fixes"):
-              sections.append({"title": "Bug fixes", "items": upcoming["bug_fixes"]})
-          changelog = {"description": " ".join(description_lines), "changelog": sections}
+              heading = re.match(r"^#{1,6}\s+(.+?)(?:\s+#+)?\s*$", stripped)
+              if heading:
+                  flush_section()
+                  current_items = []
+                  lowered = heading.group(1).strip().lower()
+                  level_one = stripped.startswith("# ") and not stripped.startswith("##")
+                  if level_one or any(marker in lowered for marker in drop_markers):
+                      current_bucket = None
+                  elif "bug" in lowered or "fix" in lowered:
+                      current_bucket = "Bug fixes"
+                  else:
+                      current_bucket = "New features"
+                  had_blank_line = False
+                  continue
+              if current_bucket is None:
+                  had_blank_line = False
+                  continue
+              bullet = re.match(r"^(?:[-*+•]|\d+\.)\s+(.*)$", stripped)
+              if bullet:
+                  current_items.append(bullet.group(1).strip())
+              elif current_items and (not had_blank_line or raw_line.startswith(("  ", "\t"))):
+                  current_items[-1] = f"{current_items[-1]} {stripped}"
+              else:
+                  current_items.append(stripped)
+              had_blank_line = False
+          flush_section()
+          sections = [
+              {"title": title, "items": items}
+              for title, items in buckets.items() if items
+          ]
+          changelog = {"changelog": sections}
           (dist / "changelog.json").write_text(json.dumps(changelog, indent=2))
           print(json.dumps(changelog, indent=2)[:2000])
           PYMANIFEST

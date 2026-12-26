@@ -56,7 +56,6 @@ import androidx.compose.ui.draw.clip
 import echo.music.iad1tya.echomusic.updater.downloadmanager.PremiumDownloadProgress
 import echo.music.iad1tya.ui.utils.safeOpenUri
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -82,7 +81,6 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
-import coil3.compose.AsyncImage
 import echo.music.iad1tya.BuildConfig
 import echo.music.iad1tya.R
 import echo.music.iad1tya.echomusic.updater.downloadmanager.DownloadNotificationManager
@@ -98,7 +96,6 @@ import echo.music.iad1tya.ui.component.leadingItemShape
 import echo.music.iad1tya.ui.component.middleItemShape
 import echo.music.iad1tya.ui.component.parseMarkdown
 import echo.music.iad1tya.ui.utils.parseMarkdownToSections
-import echo.music.iad1tya.ui.utils.parseSimpleMarkdown
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -811,79 +808,14 @@ fun UpdateScreen(navController: NavHostController) {
               is EchoUpdateStatus.Available -> {
                 Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                   Spacer(modifier = Modifier.height(12.dp))
-                  Text(
-                    text = stringResource(R.string.release_date_v, currentStatus.releaseDate),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                  )
                   if (currentStatus.forceUpdate) {
-                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                       text = stringResource(R.string.required_update_notice),
                       style = MaterialTheme.typography.bodyMedium,
                       color = MaterialTheme.colorScheme.error
                     )
+                    Spacer(modifier = Modifier.height(12.dp))
                   }
-                  if (!currentStatus.universalSize.isNullOrBlank()) {
-                    Text(
-                      text =
-                        stringResource(
-                          R.string.small_update_size_v,
-                          currentStatus.size
-                        ),
-                      style = MaterialTheme.typography.bodyMedium,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                      text =
-                        stringResource(
-                          R.string.full_download_size_v,
-                          currentStatus.universalSize
-                        ),
-                      style = MaterialTheme.typography.bodyMedium,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                  } else {
-                    Text(
-                      text =
-                        stringResource(R.string.update_size_v, currentStatus.size),
-                      style = MaterialTheme.typography.bodyMedium,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                  }
-                  Spacer(modifier = Modifier.height(24.dp))
-                  if (!currentStatus.imageUrl.isNullOrBlank()) {
-                    AsyncImage(
-                      model = currentStatus.imageUrl,
-                      contentDescription = null,
-                      modifier =
-                        Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(24.dp)),
-                      contentScale = ContentScale.Crop
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                  }
-                  if (!currentStatus.description.isNullOrBlank()) {
-                    val annotatedText = currentStatus.description.parseMarkdown()
-
-                    ClickableText(
-                      text = annotatedText,
-                      onClick = { offset ->
-                        annotatedText
-                          .getStringAnnotations("URL", offset, offset)
-                          .firstOrNull()
-                          ?.let {
-                            context.safeOpenUri(it.item)
-                          }
-                      },
-                      style =
-                        MaterialTheme.typography.bodyMedium.copy(
-                          color = MaterialTheme.colorScheme.onSurfaceVariant,
-                          lineHeight = 20.sp
-                        ),
-                      modifier = Modifier.padding(bottom = 24.dp)
-                    )
-                  }
-
                   currentStatus.changelog.forEach { section ->
                     Text(
                       text = section.title,
@@ -1180,8 +1112,8 @@ suspend fun checkForUpdate(
             ?: throw IOException("changelog.json unavailable")
         val changelogData = JSONObject(changelogJsonText)
 
-        description = changelogData.optString("description").takeIf { it.isNotEmpty() }
-        imageUrl = changelogData.optString("image").takeIf { it.isNotEmpty() }
+        // A changelog.json description/image is descriptive noise for the
+        // updater offer and is intentionally not read any more.
 
         val changelogArray = changelogData.getJSONArray("changelog")
         for (j in 0 until changelogArray.length()) {
@@ -1194,21 +1126,20 @@ suspend fun checkForUpdate(
           }
           changelogList.add(ChangelogSection(title, itemsList))
         }
+        // Updater descriptive content: only new features and bug fixes.
+        val filteredSections = changelogList.onlyNewFeaturesAndBugFixes()
+        changelogList.clear()
+        changelogList.addAll(filteredSections)
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        var body =
+        val body =
           targetRelease.optString("body", context.getString(R.string.no_changelog_available))
-
-        val imageRegex = Regex("!\\[(.*?)\\]\\((.*?)\\)")
-        val match = imageRegex.find(body)
-        if (match != null) {
-          imageUrl = match.groupValues[2]
-          body = body.replace(match.value, "").trim()
-        }
-        val (parsedDesc, parsedSections) = parseMarkdownToSections(body)
-        description = parsedDesc ?: body.takeIf { parsedSections.isEmpty() }
-        changelogList.addAll(parsedSections)
+        // Fallback release-notes markdown: only its new-feature and bug-fix
+        // sections are shown; the intro text and every other section
+        // (preserved/validation/check-on-phone/...) are dropped.
+        val parsedSections = parseMarkdownToSections(body).second
+        changelogList.addAll(parsedSections.onlyNewFeaturesAndBugFixes())
       }
 
       val publishedAt = targetRelease.optString("published_at", "")
@@ -1676,7 +1607,8 @@ suspend fun fetchChangelogForVersion(context: Context, currentVersion: String): 
           )
             ?: throw IOException("changelog.json unavailable")
         val changelogData = JSONObject(changelogJsonText)
-        description = changelogData.optString("description").takeIf { it.isNotEmpty() }
+        // Description intentionally not read: WhatsNew shows only new
+        // features and bug fixes (see onlyNewFeaturesAndBugFixes).
         val changelogArray = changelogData.getJSONArray("changelog")
         for (j in 0 until changelogArray.length()) {
           val sectionObj = changelogArray.getJSONObject(j)
@@ -1688,15 +1620,18 @@ suspend fun fetchChangelogForVersion(context: Context, currentVersion: String): 
           }
           changelogList.add(ChangelogSection(title, itemsList))
         }
+        // Updater descriptive content: only new features and bug fixes.
+        val filteredSections = changelogList.onlyNewFeaturesAndBugFixes()
+        changelogList.clear()
+        changelogList.addAll(filteredSections)
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        var body = release.optString("body", "")
-        val imageRegex = Regex("!\\[(.*?)\\]\\((.*?)\\)")
-        imageRegex.find(body)?.let { match -> body = body.replace(match.value, "").trim() }
-        val (parsedDesc, parsedSections) = parseMarkdownToSections(body)
-        description = parsedDesc ?: body.takeIf { parsedSections.isEmpty() }
-        changelogList.addAll(parsedSections)
+        val body = release.optString("body", "")
+        // Fallback release-notes markdown: only new-feature and bug-fix
+        // sections are shown in What's New; everything else is dropped.
+        val parsedSections = parseMarkdownToSections(body).second
+        changelogList.addAll(parsedSections.onlyNewFeaturesAndBugFixes())
       }
 
       if (changelogList.isEmpty() && description.isNullOrBlank()) return@withContext null
@@ -1720,28 +1655,10 @@ fun WhatsNewDialog(
     title = { Text(stringResource(R.string.whats_new_title, version)) },
     buttons = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) } }
   ) {
-    val (effectiveDescription, effectiveSections) =
-      remember(info) {
-        if (info.changelog.isNotEmpty()) {
-          Pair(info.description?.takeIf { it.isNotBlank() }, info.changelog)
-        } else if (!info.description.isNullOrBlank()) {
-          parseMarkdownToSections(info.description)
-        } else {
-          Pair(null, emptyList())
-        }
-      }
+    val effectiveSections =
+      remember(info) { info.changelog.onlyNewFeaturesAndBugFixes() }
 
     LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
-      effectiveDescription?.let { description ->
-        item {
-          Text(
-            text = parseSimpleMarkdown(description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 16.dp)
-          )
-        }
-      }
       effectiveSections.forEach { section ->
         if (section.title.isNotBlank()) {
           item {

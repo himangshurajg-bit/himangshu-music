@@ -29,10 +29,13 @@ the agent full context without re-scanning the whole codebase every session.
 > compatible before merging. Never port/adapt code without adding this
 > credit — this applies even for small snippets, not just whole features.
 
-> **Upcoming Update rule:** whenever you add a new feature, fix a bug, or merge
-> a PR, you **must** update the `upcomingupdate.json` file in the root
-> directory. Add your changes to the appropriate array (`features`, `bug_fixes`,
-> or `contributors`) so that they are tracked for the next weekly release.
+> **Updater changelog rule:** the in-app updater shows only a release's new
+> features and bug fixes. Record them in that release's
+> `release-notes/<version>.md` under `## New features` / `## Bug fixes`
+> headings before releasing (any other kept heading is shown as a new
+> feature; preserved / validation / still-to-check-on-your-phone headings
+> are never shown). The retired cumulative `upcomingupdate.json` must not
+> be used — it was never cleared, so every release repeated stale entries.
 
 > **Do not push without explicit instruction.** Making code changes
 > (editing files, committing locally) is fine whenever asked, but **never

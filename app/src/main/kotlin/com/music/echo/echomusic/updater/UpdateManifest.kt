@@ -83,6 +83,63 @@ fun isAllowedReleaseAssetUrl(url: String): Boolean =
       parsed.path.contains("/releases/download/")
   }.getOrDefault(false)
 
+/**
+ * Which descriptive bucket an updater changelog section belongs to.
+ *
+ * The updater shows only the new features added and the bug fixes included in
+ * an update. A section is kept as [NEW_FEATURES] when its title clearly marks
+ * features, as [BUG_FIXES] when it clearly marks bug fixes, and is [OTHER]
+ * (never shown) for every other title — preserved/validation/check-on-phone
+ * notes, translations, documentation, other changes, custom headings and
+ * blank/untitled sections. Uncategorised entries are dropped generically
+ * rather than surfaced as noise; the release workflow buckets each release's
+ * own notes into these two titles when it generates changelog.json.
+ */
+enum class UpdaterSectionKind { NEW_FEATURES, BUG_FIXES, OTHER }
+
+/** Classifies one changelog section title; see [UpdaterSectionKind]. */
+fun classifyUpdaterSection(title: String): UpdaterSectionKind {
+  val normalized = title.trim().lowercase()
+  if (normalized.isBlank()) return UpdaterSectionKind.OTHER
+  return when {
+    "feature" in normalized ||
+      "what's new" in normalized ||
+      "whats new" in normalized ||
+      "enhancement" in normalized -> UpdaterSectionKind.NEW_FEATURES
+    "bug" in normalized || "fix" in normalized -> UpdaterSectionKind.BUG_FIXES
+    else -> UpdaterSectionKind.OTHER
+  }
+}
+
+/**
+ * Keeps only the new-feature and bug-fix sections of [this], normalised to
+ * the titles "New features" / "Bug fixes" (the same titles the release
+ * workflow generates), merging sections that map to the same bucket and
+ * dropping blank or duplicate items. Every other section is dropped.
+ */
+fun List<ChangelogSection>.onlyNewFeaturesAndBugFixes(): List<ChangelogSection> {
+  val grouped = linkedMapOf<UpdaterSectionKind, MutableList<String>>()
+  forEach { section ->
+    val kind = classifyUpdaterSection(section.title)
+    if (kind == UpdaterSectionKind.OTHER) return@forEach
+    val bucket = grouped.getOrPut(kind) { mutableListOf() }
+    section.items
+      .map { it.trim() }
+      .filter { it.isNotEmpty() }
+      .forEach { item -> if (item !in bucket) bucket.add(item) }
+  }
+  return grouped.mapNotNull { (kind, items) ->
+    if (items.isEmpty()) {
+      null
+    } else {
+      ChangelogSection(
+        title = if (kind == UpdaterSectionKind.NEW_FEATURES) "New features" else "Bug fixes",
+        items = items
+      )
+    }
+  }
+}
+
 /** Parses the release's `update-manifest.json`; returns null when it is malformed or incomplete. */
 fun parseUpdateManifest(jsonText: String): UpdateManifest? {
   return try {
