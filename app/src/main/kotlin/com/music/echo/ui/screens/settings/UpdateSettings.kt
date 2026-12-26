@@ -57,6 +57,7 @@ import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
 import echo.music.iad1tya.ui.utils.backToMain
 import echo.music.iad1tya.ui.utils.parseMarkdownToSections
+import echo.music.iad1tya.echomusic.updater.onlyNewFeaturesAndBugFixes
 import echo.music.iad1tya.ui.utils.parseSimpleMarkdown
 import org.json.JSONObject
 
@@ -305,78 +306,61 @@ fun UpdateSettings(
     Spacer(modifier = Modifier.height(16.dp))
 
     releaseNotes?.let { notes ->
-      echo.music.iad1tya.ui.component.PreferenceGroupTitle(title = "What's New")
-      androidx.compose.material3.Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-        colors =
-          androidx.compose.material3.CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-          ),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp)
-      ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-          val (effectiveDescription, effectiveSections) =
-            remember(notes) { parseMarkdownToSections(notes) }
-
-          if (!effectiveDescription.isNullOrBlank()) {
-            Text(
-              text = parseSimpleMarkdown(effectiveDescription, MaterialTheme.colorScheme.primary),
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.padding(bottom = 8.dp)
-            )
-          }
-
-          if (effectiveSections.isNotEmpty()) {
+      // What's New in Update Settings shows only the new features and bug
+      // fixes from the release notes: no intro paragraph, no other sections,
+      // and no raw-notes fallback dump.
+      val effectiveSections =
+        remember(notes) {
+          parseMarkdownToSections(notes).second.onlyNewFeaturesAndBugFixes()
+        }
+      if (effectiveSections.isNotEmpty()) {
+        echo.music.iad1tya.ui.component.PreferenceGroupTitle(title = "What's New")
+        androidx.compose.material3.Card(
+          modifier = Modifier.fillMaxWidth(),
+          shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+          colors =
+            androidx.compose.material3.CardDefaults.cardColors(
+              containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            ),
+          elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+          Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
             effectiveSections.forEachIndexed { sectionIndex, section ->
-              if (section.title.isNotBlank()) {
-                Text(
-                  text = parseSimpleMarkdown(section.title, MaterialTheme.colorScheme.primary),
-                  style = MaterialTheme.typography.titleSmall,
-                  fontWeight = FontWeight.Bold,
-                  color = MaterialTheme.colorScheme.primary,
-                  modifier =
-                    Modifier.padding(
-                      top =
-                        if (sectionIndex == 0 && effectiveDescription.isNullOrBlank()) 0.dp
-                        else 10.dp,
-                      bottom = 4.dp
-                    )
-                )
-              }
+              Text(
+                text = parseSimpleMarkdown(section.title, MaterialTheme.colorScheme.primary),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier =
+                  Modifier.padding(
+                    top = if (sectionIndex == 0) 0.dp else 10.dp,
+                    bottom = 4.dp
+                  )
+              )
               section.items.forEach { item ->
-                if (item.isNotBlank()) {
-                  Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                  ) {
-                    Text(
-                      text = "•",
-                      style = MaterialTheme.typography.bodyMedium,
-                      color = MaterialTheme.colorScheme.primary,
-                      fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                      text = parseSimpleMarkdown(item.trim(), MaterialTheme.colorScheme.primary),
-                      style = MaterialTheme.typography.bodyMedium,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                      modifier = Modifier.weight(1f)
-                    )
-                  }
+                Row(
+                  modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                  Text(
+                    text = "•",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                  )
+                  Text(
+                    text = parseSimpleMarkdown(item.trim(), MaterialTheme.colorScheme.primary),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                  )
                 }
               }
             }
-          } else if (effectiveDescription.isNullOrBlank()) {
-            Text(
-              text = parseSimpleMarkdown(notes, MaterialTheme.colorScheme.primary),
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
           }
         }
+        Spacer(modifier = Modifier.height(16.dp))
       }
-      Spacer(modifier = Modifier.height(16.dp))
     }
 
     Spacer(modifier = Modifier.height(16.dp))

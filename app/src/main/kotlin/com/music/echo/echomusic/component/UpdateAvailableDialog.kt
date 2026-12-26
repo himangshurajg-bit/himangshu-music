@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import echo.music.iad1tya.R
 import echo.music.iad1tya.echomusic.updater.ChangelogSection
-import echo.music.iad1tya.ui.utils.parseMarkdownToSections
+import echo.music.iad1tya.echomusic.updater.onlyNewFeaturesAndBugFixes
 import echo.music.iad1tya.ui.utils.parseSimpleMarkdown
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 
@@ -119,7 +119,9 @@ fun UpdateAvailableDialog(
           }
         }
 
-        if (changelog.isNotEmpty() || !description.isNullOrEmpty()) {
+        val effectiveSections =
+          remember(changelog) { changelog.onlyNewFeaturesAndBugFixes() }
+        if (effectiveSections.isNotEmpty()) {
           Surface(
             modifier = Modifier.weight(1f, fill = false),
             shape = blockShape,
@@ -136,27 +138,6 @@ fun UpdateAvailableDialog(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
               )
-
-              val (effectiveDescription, effectiveSections) =
-                remember(changelog, description) {
-                  if (changelog.isNotEmpty()) {
-                    Pair(description?.takeIf { it.isNotBlank() }, changelog)
-                  } else if (!description.isNullOrBlank()) {
-                    parseMarkdownToSections(description)
-                  } else {
-                    Pair(null, emptyList())
-                  }
-                }
-
-              if (!effectiveDescription.isNullOrBlank()) {
-                Text(
-                  text =
-                    parseSimpleMarkdown(effectiveDescription, MaterialTheme.colorScheme.primary),
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  modifier = Modifier.padding(bottom = 4.dp)
-                )
-              }
 
               if (effectiveSections.isNotEmpty()) {
                 effectiveSections.forEach { section ->

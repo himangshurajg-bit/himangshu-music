@@ -83,6 +83,94 @@ fun isAllowedReleaseAssetUrl(url: String): Boolean =
       parsed.path.contains("/releases/download/")
   }.getOrDefault(false)
 
+/**
+ * Which descriptive bucket an updater changelog section belongs to.
+ *
+ * The updater shows only the new features added and the bug fixes included in
+ * an update. A section whose title has bug-fix wording is [BUG_FIXES];
+ * known non-feature sections (preserved, validation, verification,
+ * check-on-your-phone, translations, documentation, other changes, known
+ * issues, deliberately-excluded and removed-from notes, bare
+ * download/install/limitations/notes headings, and blank/untitled sections)
+ * are [OTHER] and never shown; every other section — including custom
+ * feature headings such as "Highlights" or "Video intro" — is
+ * [NEW_FEATURES], the same bucketing the release workflow applies when it
+ * generates changelog.json, so every updater surface shows the same content.
+ */
+enum class UpdaterSectionKind { NEW_FEATURES, BUG_FIXES, OTHER }
+
+/** Classifies one changelog section title; see [UpdaterSectionKind]. */
+fun classifyUpdaterSection(title: String): UpdaterSectionKind {
+  val normalized = title.trim().lowercase()
+  if (normalized.isBlank()) return UpdaterSectionKind.OTHER
+  // Sections that are never features or bug fixes, whatever surface parsed
+  // them (workflow-generated changelog.json, a cached copy, or a GitHub
+  // release-notes fallback). Mirrors the release workflow's drop list.
+  val dropPhrases =
+    listOf(
+      "preserved",
+      "validation",
+      "verification",
+      "still yours",
+      "check on your phone",
+      "translation",
+      "documentation",
+      "other changes",
+      "full changelog",
+      "known issue",
+      "deliberately excluded",
+      "removed from",
+      "honest limit"
+    )
+  if (dropPhrases.any { it in normalized }) return UpdaterSectionKind.OTHER
+  // Bare download/install instruction headings are not features, but a
+  // feature heading that merely mentions downloads (e.g. "New download
+  // progress bars", "Download status chip fixed") must not be dropped.
+  if (
+    normalized in
+      setOf("download", "downloads", "install", "installation", "limitations", "notes")
+  ) {
+    return UpdaterSectionKind.OTHER
+  }
+  val words = normalized.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+  return when {
+    words.any {
+      it == "bug" || it == "bugs" || it == "hotfix" || it == "hotfixes" || it.startsWith("fix")
+    } ->
+      UpdaterSectionKind.BUG_FIXES
+    else -> UpdaterSectionKind.NEW_FEATURES
+  }
+}
+
+/**
+ * Keeps only the new-feature and bug-fix sections of [this], normalised to
+ * the titles "New features" / "Bug fixes" (the same titles the release
+ * workflow generates), merging sections that map to the same bucket and
+ * dropping blank or duplicate items. Every other section is dropped.
+ */
+fun List<ChangelogSection>.onlyNewFeaturesAndBugFixes(): List<ChangelogSection> {
+  val grouped = linkedMapOf<UpdaterSectionKind, MutableList<String>>()
+  forEach { section ->
+    val kind = classifyUpdaterSection(section.title)
+    if (kind == UpdaterSectionKind.OTHER) return@forEach
+    val bucket = grouped.getOrPut(kind) { mutableListOf() }
+    section.items
+      .map { it.trim() }
+      .filter { it.isNotEmpty() }
+      .forEach { item -> if (item !in bucket) bucket.add(item) }
+  }
+  return grouped.mapNotNull { (kind, items) ->
+    if (items.isEmpty()) {
+      null
+    } else {
+      ChangelogSection(
+        title = if (kind == UpdaterSectionKind.NEW_FEATURES) "New features" else "Bug fixes",
+        items = items
+      )
+    }
+  }
+}
+
 /** Parses the release's `update-manifest.json`; returns null when it is malformed or incomplete. */
 fun parseUpdateManifest(jsonText: String): UpdateManifest? {
   return try {

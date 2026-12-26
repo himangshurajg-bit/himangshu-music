@@ -54,7 +54,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -64,10 +63,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import coil3.compose.AsyncImage
 import echo.music.iad1tya.BuildConfig
 import echo.music.iad1tya.R
 import echo.music.iad1tya.ui.component.parseMarkdown
+import echo.music.iad1tya.echomusic.updater.UpdaterSectionKind
+import echo.music.iad1tya.echomusic.updater.classifyUpdaterSection
 import echo.music.iad1tya.ui.utils.safeOpenUri
 import java.io.File
 import java.net.HttpURLConnection
@@ -90,9 +90,6 @@ fun ChangelogScreen(
 ) {
   val context = LocalContext.current
   var changelogSections by remember { mutableStateOf<List<ChangelogSection>>(emptyList()) }
-  var updateImage by remember { mutableStateOf<String?>(null) }
-  var updateDescription by remember { mutableStateOf<String?>(null) }
-  var updateWarning by remember { mutableStateOf<String?>(null) }
   var isLoading by remember { mutableStateOf(true) }
   var hasError by remember { mutableStateOf(false) }
   var showingCached by remember { mutableStateOf(false) }
@@ -122,10 +119,7 @@ fun ChangelogScreen(
         val cachedData = loadChangelogFromCache(context, tag)
         if (cachedData != null) {
           withContext(Dispatchers.Main) {
-            changelogSections = cachedData.sections
-            updateImage = cachedData.image
-            updateDescription = cachedData.description
-            updateWarning = cachedData.warning
+            changelogSections = cachedData.sections.onlyNewFeaturesAndBugFixes()
             isLoading = false
             showingCached = true
           }
@@ -140,9 +134,8 @@ fun ChangelogScreen(
             val changelogJson = connection.inputStream.bufferedReader().use { it.readText() }
             val changelogData = JSONObject(changelogJson)
 
-            val desc = changelogData.optString("description", null)
-            val imageUrl = changelogData.optString("image", null)
-            val warning = changelogData.optString("warning", null)
+            // Only the new-feature / bug-fix sections are read; a
+            // description, image or warning field is never shown.
             val changelogArray = changelogData.optJSONArray("changelog")
 
             val sections = mutableListOf<ChangelogSection>()
@@ -174,12 +167,10 @@ fun ChangelogScreen(
               }
             }
 
-            saveChangelogToCache(context, tag, sections, imageUrl, desc, warning)
+            val normalizedSections = sections.onlyNewFeaturesAndBugFixes()
+            saveChangelogToCache(context, tag, normalizedSections, null, null, null)
             withContext(Dispatchers.Main) {
-              changelogSections = sections
-              updateImage = imageUrl.takeIf { !it.isNullOrBlank() }
-              updateDescription = desc.takeIf { !it.isNullOrBlank() }
-              updateWarning = warning.takeIf { !it.isNullOrBlank() }
+              changelogSections = normalizedSections
               isLoading = false
               hasError = false
               showingCached = false
@@ -386,21 +377,6 @@ fun ChangelogScreen(
                   }
                 }
 
-                updateImage?.let { imageUrl ->
-                  Spacer(modifier = Modifier.height(16.dp))
-                  AsyncImage(
-                    model = imageUrl,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)),
-                    contentScale = ContentScale.FillWidth,
-                  )
-                }
-
-                updateDescription?.let { desc ->
-                  Spacer(Modifier.height(16.dp))
-                  Text(desc, style = MaterialTheme.typography.bodyLarge)
-                }
-
                 if (changelogSections.isNotEmpty()) {
                   changelogSections.forEach { section ->
                     if (section.title.isNotBlank()) {
@@ -449,31 +425,6 @@ fun ChangelogScreen(
                   }
                 }
 
-                updateWarning?.let { warning ->
-                  Spacer(Modifier.height(24.dp))
-                  Surface(
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f),
-                    shape = RoundedCornerShape(12.dp),
-                  ) {
-                    Row(
-                      modifier = Modifier.padding(16.dp),
-                      horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                      Icon(
-                        Icons.Default.Error,
-                        null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(20.dp),
-                      )
-                      Text(
-                        warning,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                      )
-                    }
-                  }
-                }
-
                 Spacer(Modifier.height(32.dp))
               }
             }
@@ -492,6 +443,30 @@ fun ChangelogScreen(
           isRefreshing = isRefreshing,
         )
       }
+    }
+  }
+}
+
+/** This file's own copy of the updater rule: only new-feature and bug-fix sections (see classifyUpdaterSection), normalised titles, merged buckets, no blank/duplicate items, known non-feature sections dropped. */
+private fun List<ChangelogSection>.onlyNewFeaturesAndBugFixes(): List<ChangelogSection> {
+  val grouped = linkedMapOf<UpdaterSectionKind, MutableList<String>>()
+  forEach { section ->
+    val kind = classifyUpdaterSection(section.title)
+    if (kind == UpdaterSectionKind.OTHER) return@forEach
+    val bucket = grouped.getOrPut(kind) { mutableListOf() }
+    section.items
+      .map { it.trim() }
+      .filter { it.isNotEmpty() }
+      .forEach { item -> if (item !in bucket) bucket.add(item) }
+  }
+  return grouped.mapNotNull { (kind, items) ->
+    if (items.isEmpty()) {
+      null
+    } else {
+      ChangelogSection(
+        title = if (kind == UpdaterSectionKind.NEW_FEATURES) "New features" else "Bug fixes",
+        items = items
+      )
     }
   }
 }
