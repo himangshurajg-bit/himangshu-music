@@ -33,6 +33,7 @@ import echo.music.iad1tya.ui.theme.cyberpunk
 import echo.music.iad1tya.ui.theme.isCyberpunkTheme
 import echo.music.iad1tya.ui.theme.isNothingTheme
 import echo.music.iad1tya.ui.theme.nothing
+import echo.music.iad1tya.ui.component.glass.animatedAccentGlow
 import echo.music.iad1tya.ui.utils.resize
 
 /** Compact tile for the shortcut grid at the top of Home: cover on the left, title on the right. */
@@ -54,11 +55,16 @@ fun HomeShortcutTile(
       isNothing -> RoundedCornerShape(16.dp)
       else -> RoundedCornerShape(8.dp)
     }
+  // The active tile carries the live animated glow (spring-lit accent, same treatment as
+  // Settings tiles); idle tiles stay plain so the grid keeps one moving light source.
+  val tileGlow =
+    Modifier.animatedAccentGlow(color = MaterialTheme.colorScheme.primary, active = isActive)
   Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
     modifier =
       modifier
+        .then(tileGlow)
         .height(56.dp)
         .clip(tileShape)
         .background(
