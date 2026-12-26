@@ -30,7 +30,8 @@ val LaunchIntroStyleKey = stringPreferencesKey("launch_intro_style")
 enum class LaunchIntroStyle {
   OFF,
   CODED,
-  VIDEO;
+  VIDEO,
+  ORIGINAL;
 
   companion object {
     fun fromName(name: String?): LaunchIntroStyle =

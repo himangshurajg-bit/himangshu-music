@@ -239,7 +239,8 @@ fun AppearanceSettings(
     when (style) {
       LaunchIntroStyle.OFF -> onLaunchIntroChange(false)
       LaunchIntroStyle.CODED,
-      LaunchIntroStyle.VIDEO -> {
+      LaunchIntroStyle.VIDEO,
+      LaunchIntroStyle.ORIGINAL -> {
         onLaunchIntroStyleChange(style)
         onLaunchIntroChange(true)
       }
@@ -450,6 +451,21 @@ fun AppearanceSettings(
             contentDescription = null,
             modifier =
               Modifier.size(width = 48.dp, height = 64.dp).clip(RoundedCornerShape(12.dp)),
+            contentScale = ContentScale.Crop,
+          )
+        },
+      )
+      LaunchIntroPickerRow(
+        title = stringResource(R.string.launch_intro_style_original),
+        description = stringResource(R.string.launch_intro_style_original_desc),
+        selected = launchIntroStyle == LaunchIntroStyle.ORIGINAL,
+        onSelect = { selectLaunchIntro(LaunchIntroStyle.ORIGINAL) },
+        onPreview = { launchIntroPreviewStyle = LaunchIntroStyle.ORIGINAL },
+        thumbnail = {
+          Image(
+            painter = painterResource(R.drawable.rajtune_intro_original_thumb),
+            contentDescription = null,
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)),
             contentScale = ContentScale.Crop,
           )
         },
@@ -1413,6 +1429,8 @@ fun AppearanceSettings(
                                 stringResource(R.string.launch_intro_style_coded)
                               LaunchIntroStyle.VIDEO ->
                                 stringResource(R.string.launch_intro_style_video)
+                              LaunchIntroStyle.ORIGINAL ->
+                                stringResource(R.string.launch_intro_style_original)
                             },
                           style = MaterialTheme.typography.labelLarge,
                           color = MaterialTheme.colorScheme.primary,
