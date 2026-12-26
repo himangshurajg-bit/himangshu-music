@@ -409,17 +409,27 @@ jobs:
           # from this tag's release-notes/<tag>.md. The cumulative
           # upcomingupdate.json is intentionally not read here any more: it
           # was never cleared between releases, so every release shipped the
-          # same stale feature/bug-fix list. Sections headed preserved /
-          # validation / still-yours-to-check-on-your-phone (and similar
-          # non-feature headings) are dropped; bug/fix sections go to
-          # "Bug fixes"; every other kept section goes to "New features".
+          # same stale feature/bug-fix list. Known non-feature sections
+          # (preserved / validation / verification / still-yours-to-check /
+          # translations / known issues / deliberately excluded / removed
+          # from / bare download-install-limitations-notes headings) are
+          # dropped; bug/fix sections go to "Bug fixes"; every other kept
+          # section — including custom feature headings and headings that
+          # merely mention downloads — goes to "New features". This mirrors
+          # classifyUpdaterSection in UpdateManifest.kt.
           # No description or image is emitted.
           notes = Path(f"release-notes/{tag}.md").read_text().splitlines()
           drop_markers = (
-              "preserved", "validation", "still yours", "check on your phone",
-              "translation", "documentation", "other changes", "full changelog",
-              "known issue", "download", "install", "requirement",
+              "preserved", "validation", "verification", "still yours",
+              "check on your phone", "translation", "documentation",
+              "other changes", "full changelog", "known issue",
+              "deliberately excluded", "removed from", "honest limit",
+              "requirement",
           )
+          drop_exact = {
+              "download", "downloads", "install", "installation",
+              "limitations", "notes",
+          }
           buckets = {"New features": [], "Bug fixes": []}
           current_bucket = None
           current_items = None
@@ -445,9 +455,17 @@ jobs:
                   current_items = []
                   lowered = heading.group(1).strip().lower()
                   level_one = stripped.startswith("# ") and not stripped.startswith("##")
-                  if level_one or any(marker in lowered for marker in drop_markers):
+                  heading_words = re.findall(r"[a-z0-9]+", lowered)
+                  if (
+                      level_one
+                      or lowered in drop_exact
+                      or any(marker in lowered for marker in drop_markers)
+                  ):
                       current_bucket = None
-                  elif "bug" in lowered or "fix" in lowered:
+                  elif any(
+                      w in ("bug", "bugs", "hotfix", "hotfixes") or w.startswith("fix")
+                      for w in heading_words
+                  ):
                       current_bucket = "Bug fixes"
                   else:
                       current_bucket = "New features"

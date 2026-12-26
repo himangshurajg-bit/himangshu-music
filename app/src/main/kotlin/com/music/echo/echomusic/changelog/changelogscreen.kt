@@ -447,7 +447,7 @@ fun ChangelogScreen(
   }
 }
 
-/** This file's own copy of the updater rule: only new-feature and bug-fix sections, normalised titles, merged buckets, no blank/duplicate items, every other (or untitled) section dropped. */
+/** This file's own copy of the updater rule: only new-feature and bug-fix sections (see classifyUpdaterSection), normalised titles, merged buckets, no blank/duplicate items, known non-feature sections dropped. */
 private fun List<ChangelogSection>.onlyNewFeaturesAndBugFixes(): List<ChangelogSection> {
   val grouped = linkedMapOf<UpdaterSectionKind, MutableList<String>>()
   forEach { section ->

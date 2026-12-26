@@ -10,12 +10,21 @@ class UpdaterChangelogFilterTest {
     assertEquals(UpdaterSectionKind.NEW_FEATURES, classifyUpdaterSection("New features"))
     assertEquals(UpdaterSectionKind.NEW_FEATURES, classifyUpdaterSection("What's new?"))
     assertEquals(UpdaterSectionKind.NEW_FEATURES, classifyUpdaterSection("Enhancements"))
+    assertEquals(UpdaterSectionKind.NEW_FEATURES, classifyUpdaterSection("Original Echo intro \u2014 back as selectable"))
+    assertEquals(UpdaterSectionKind.NEW_FEATURES, classifyUpdaterSection("Highlights"))
+    assertEquals(UpdaterSectionKind.NEW_FEATURES, classifyUpdaterSection("What changed"))
+    assertEquals(UpdaterSectionKind.NEW_FEATURES, classifyUpdaterSection("Video intro"))
+    assertEquals(UpdaterSectionKind.NEW_FEATURES, classifyUpdaterSection("New download progress bars"))
+    assertEquals(UpdaterSectionKind.NEW_FEATURES, classifyUpdaterSection("Live download status chip"))
   }
 
   @Test
   fun classifyBugFixTitlesAsBugFixes() {
     assertEquals(UpdaterSectionKind.BUG_FIXES, classifyUpdaterSection("Bug fixes"))
     assertEquals(UpdaterSectionKind.BUG_FIXES, classifyUpdaterSection("Fixes"))
+    assertEquals(UpdaterSectionKind.BUG_FIXES, classifyUpdaterSection("Download status chip fixed"))
+    assertEquals(UpdaterSectionKind.BUG_FIXES, classifyUpdaterSection("Snowfall fixes"))
+    assertEquals(UpdaterSectionKind.BUG_FIXES, classifyUpdaterSection("Playback quality fixed"))
   }
 
   @Test
@@ -27,13 +36,10 @@ class UpdaterChangelogFilterTest {
       classifyUpdaterSection("Still yours to check on your phone")
     )
     assertEquals(UpdaterSectionKind.OTHER, classifyUpdaterSection(""))
-    // A custom feature section with no feature/fix wording is dropped
-    // generically rather than shown as noise; the release workflow buckets
-    // it into "New features" when generating changelog.json.
-    assertEquals(
-      UpdaterSectionKind.OTHER,
-      classifyUpdaterSection("Original Echo intro \u2014 back as selectable")
-    )
+    assertEquals(UpdaterSectionKind.OTHER, classifyUpdaterSection("Verification"))
+    assertEquals(UpdaterSectionKind.OTHER, classifyUpdaterSection("Limitations"))
+    assertEquals(UpdaterSectionKind.OTHER, classifyUpdaterSection("Notes"))
+    assertEquals(UpdaterSectionKind.OTHER, classifyUpdaterSection("Downloads"))
   }
 
   @Test

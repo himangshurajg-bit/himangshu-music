@@ -87,13 +87,15 @@ fun isAllowedReleaseAssetUrl(url: String): Boolean =
  * Which descriptive bucket an updater changelog section belongs to.
  *
  * The updater shows only the new features added and the bug fixes included in
- * an update. A section is kept as [NEW_FEATURES] when its title clearly marks
- * features, as [BUG_FIXES] when it clearly marks bug fixes, and is [OTHER]
- * (never shown) for every other title — preserved/validation/check-on-phone
- * notes, translations, documentation, other changes, custom headings and
- * blank/untitled sections. Uncategorised entries are dropped generically
- * rather than surfaced as noise; the release workflow buckets each release's
- * own notes into these two titles when it generates changelog.json.
+ * an update. A section whose title has bug-fix wording is [BUG_FIXES];
+ * known non-feature sections (preserved, validation, verification,
+ * check-on-your-phone, translations, documentation, other changes, known
+ * issues, deliberately-excluded and removed-from notes, bare
+ * download/install/limitations/notes headings, and blank/untitled sections)
+ * are [OTHER] and never shown; every other section — including custom
+ * feature headings such as "Highlights" or "Video intro" — is
+ * [NEW_FEATURES], the same bucketing the release workflow applies when it
+ * generates changelog.json, so every updater surface shows the same content.
  */
 enum class UpdaterSectionKind { NEW_FEATURES, BUG_FIXES, OTHER }
 
@@ -101,13 +103,42 @@ enum class UpdaterSectionKind { NEW_FEATURES, BUG_FIXES, OTHER }
 fun classifyUpdaterSection(title: String): UpdaterSectionKind {
   val normalized = title.trim().lowercase()
   if (normalized.isBlank()) return UpdaterSectionKind.OTHER
+  // Sections that are never features or bug fixes, whatever surface parsed
+  // them (workflow-generated changelog.json, a cached copy, or a GitHub
+  // release-notes fallback). Mirrors the release workflow's drop list.
+  val dropPhrases =
+    listOf(
+      "preserved",
+      "validation",
+      "verification",
+      "still yours",
+      "check on your phone",
+      "translation",
+      "documentation",
+      "other changes",
+      "full changelog",
+      "known issue",
+      "deliberately excluded",
+      "removed from",
+      "honest limit"
+    )
+  if (dropPhrases.any { it in normalized }) return UpdaterSectionKind.OTHER
+  // Bare download/install instruction headings are not features, but a
+  // feature heading that merely mentions downloads (e.g. "New download
+  // progress bars", "Download status chip fixed") must not be dropped.
+  if (
+    normalized in
+      setOf("download", "downloads", "install", "installation", "limitations", "notes")
+  ) {
+    return UpdaterSectionKind.OTHER
+  }
+  val words = normalized.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
   return when {
-    "feature" in normalized ||
-      "what's new" in normalized ||
-      "whats new" in normalized ||
-      "enhancement" in normalized -> UpdaterSectionKind.NEW_FEATURES
-    "bug" in normalized || "fix" in normalized -> UpdaterSectionKind.BUG_FIXES
-    else -> UpdaterSectionKind.OTHER
+    words.any {
+      it == "bug" || it == "bugs" || it == "hotfix" || it == "hotfixes" || it.startsWith("fix")
+    } ->
+      UpdaterSectionKind.BUG_FIXES
+    else -> UpdaterSectionKind.NEW_FEATURES
   }
 }
 
