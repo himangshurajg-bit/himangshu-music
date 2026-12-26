@@ -195,3 +195,15 @@
 -dontwarn sun.misc.Cleaner
 -dontwarn pl.edu.icm.jlargearrays.**
 -keep class pl.edu.icm.jlargearrays.** { *; }
+
+# Rust metadata cleaner (rust/echo_metadata): NativeMetadataCleaner.nativeClean() builds
+# CleanedMetadata, VersionInfo and reads VersionType's constants over JNI, so these classes
+# must keep their exact names and constructor descriptors. Without this, R8 narrows
+# CleanedMetadata's List parameters to ArrayList and renames VersionInfo, the JNI
+# NewObject lookup misses with NoSuchMethodError, and every lyrics search crashes in
+# release builds (#1119, #1128, #1140).
+-keep class com.music.echo.metadata.models.** { *; }
+-keep class com.music.echo.metadata.cleaner.NativeMetadataCleaner { *; }
+-keepclassmembers class com.music.echo.metadata.cleaner.NativeMetadataCleaner {
+    native <methods>;
+}

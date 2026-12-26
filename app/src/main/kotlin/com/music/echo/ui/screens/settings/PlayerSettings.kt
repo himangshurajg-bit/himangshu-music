@@ -203,7 +203,7 @@ fun PlayerSettings(
     rememberPreference(echo.music.iad1tya.constants.LanSyncEnabledKey, defaultValue = true)
   val (pauseOnMute, onPauseOnMuteChange) = rememberPreference(PauseOnMute, defaultValue = false)
   val (screenOffVolumeKeyControls, onScreenOffVolumeKeyControlsChange) =
-    rememberPreference(ScreenOffVolumeKeyControlsKey, defaultValue = true)
+    rememberPreference(ScreenOffVolumeKeyControlsKey, defaultValue = false)
   val (resumeOnBluetoothConnect, onResumeOnBluetoothConnectChange) =
     rememberPreference(ResumeOnBluetoothConnectKey, defaultValue = false)
   val (autoplayOnAutomotiveConnect, onAutoplayOnAutomotiveConnectChange) =
@@ -1296,7 +1296,7 @@ fun PlayerSettings(
             onClick = { onStopMusicOnTaskClearChange(!stopMusicOnTaskClear) },
           ),
           Material3SettingsItem(
-            icon = painterResource(R.drawable.cast_tv),
+            icon = painterResource(R.drawable.ic_echo_connect),
             title = { Text("Echo Connect (LAN Sync)") },
             description = {
               Text(
@@ -1466,7 +1466,7 @@ fun PlayerSettings(
           ),
           Material3SettingsItem(
             isHighlighted = (highlightKey == stringResource(R.string.show_best_part)),
-            icon = painterResource(R.drawable.music_note),
+            icon = painterResource(R.drawable.ic_best_part),
             title = { Text(stringResource(R.string.show_best_part)) },
             description = { Text(stringResource(R.string.show_best_part_subtitle)) },
             trailingContent = {

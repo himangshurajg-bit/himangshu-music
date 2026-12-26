@@ -68,6 +68,7 @@ import echo.music.iad1tya.constants.CustomShortcutIconPathKey
 import echo.music.iad1tya.constants.CustomShortcutNameKey
 import echo.music.iad1tya.utils.AppIconType
 import echo.music.iad1tya.utils.CustomHomeShortcut
+import echo.music.iad1tya.ui.component.glass.animatedAccentGlow
 import echo.music.iad1tya.utils.CustomIconShortcut
 import echo.music.iad1tya.utils.IconUtils
 import echo.music.iad1tya.utils.rememberEnumPreference
@@ -640,7 +641,15 @@ fun AppIconSettingsScreen(
       Spacer(modifier = Modifier.height(20.dp))
 
       Card(
-        modifier = Modifier.fillMaxWidth(),
+        // Live glowing treatment on the add-to-home-screen entry, matching Home/Settings.
+        modifier =
+          Modifier.fillMaxWidth()
+            .animatedAccentGlow(
+              color = MaterialTheme.colorScheme.primary,
+              active = true,
+              idleAlpha = 0.16f,
+              activeAlpha = 0.28f,
+            ),
         shape = RoundedCornerShape(24.dp),
         colors =
           CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),

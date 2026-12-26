@@ -50,7 +50,6 @@ import androidx.compose.animation.core.tween
 import com.music.echo.ui.component.SongDnaBottomSheet
 import com.music.innertube.models.PODCAST_BROWSE_PREFIX
 import com.music.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_PODCAST_EPISODE
-import echo.music.iad1tya.utils.PodcastProgress
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -115,6 +114,10 @@ import echo.music.iad1tya.ui.component.NewActionGrid
 import echo.music.iad1tya.utils.createExternalDownloaderIntent
 import echo.music.iad1tya.utils.findExternalDownloaderPackage
 import echo.music.iad1tya.utils.isLocalMediaId
+import echo.music.iad1tya.ui.component.SongShareCardDialog
+import echo.music.iad1tya.ui.component.SongShareOptionsDialog
+import echo.music.iad1tya.utils.PodcastProgress
+import echo.music.iad1tya.utils.SongCardData
 import echo.music.iad1tya.utils.rememberPreference
 import kotlin.math.log2
 import kotlin.math.pow
@@ -210,6 +213,8 @@ fun PlayerMenu(
   val artists = remember(mediaMetadata.artists) { mediaMetadata.artists.filter { it.id != null } }
 
   var showChoosePlaylistDialog by rememberSaveable { mutableStateOf(false) }
+  var showShareOptionsDialog by remember { mutableStateOf(false) }
+  var showShareCardDialog by remember { mutableStateOf(false) }
 
   val (enableExportAsMp3) = rememberPreference(key = EnableExportAsMp3Key, defaultValue = false)
   val (externalDownloaderApp) =
@@ -346,6 +351,42 @@ fun PlayerMenu(
     },
     onDismiss = { showChoosePlaylistDialog = false }
   )
+
+  if (showShareOptionsDialog) {
+    SongShareOptionsDialog(
+      onShareAsCard = { showShareCardDialog = true },
+      onShareAsUrl = {
+        val intent =
+          android.content.Intent().apply {
+            action = android.content.Intent.ACTION_SEND
+            type = "text/plain"
+            putExtra(
+              android.content.Intent.EXTRA_TEXT,
+              "https://share.echomusic.fun/watch?v=${mediaMetadata.id}",
+            )
+          }
+        context.startActivity(android.content.Intent.createChooser(intent, null))
+        onDismiss()
+      },
+      onDismiss = { showShareOptionsDialog = false },
+    )
+  }
+
+  if (showShareCardDialog) {
+    SongShareCardDialog(
+      song =
+        SongCardData(
+          id = mediaMetadata.id,
+          title = mediaMetadata.title,
+          artist = mediaMetadata.artists.joinToString { it.name },
+          thumbnailUrl = mediaMetadata.thumbnailUrl,
+        ),
+      onDismiss = {
+        showShareCardDialog = false
+        onDismiss()
+      },
+    )
+  }
 
   ListenTogetherDialog(
     visible = showListenTogetherDialog,
@@ -494,20 +535,8 @@ fun PlayerMenu(
                 )
               },
               text = stringResource(R.string.share),
-              onClick = {
-                val intent =
-                  android.content.Intent().apply {
-                    action = android.content.Intent.ACTION_SEND
-                    type = "text/plain"
-                    putExtra(
-                      android.content.Intent.EXTRA_TEXT,
-                      "https://share.echomusic.fun/watch?v=${mediaMetadata.id}"
-                    )
-                  }
-                context.startActivity(android.content.Intent.createChooser(intent, null))
-                onDismiss()
-              }
-            )
+              onClick = { showShareOptionsDialog = true },
+            ),
           ),
         columns = if (isListenTogetherGuest) 2 else 3,
         modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp)

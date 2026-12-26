@@ -176,6 +176,12 @@ We welcome various types of contributions:
 3. **Fork the repository** and create a feature branch
 4. **Follow the coding standards** outlined below
 
+## Translations
+
+Translations arrive periodically from the upstream Echo Music Weblate project and are rebranded for RajTune. Please do not edit the `values-*/` translation files directly in a pull request; changes there can be overwritten by the next sync. Add new English strings to the `values/` source files in a normal code pull request and they will be picked up for translation.
+
+When translating, keep placeholders such as `%1$s` and `%d` exactly as they are, keep formatting and markup unchanged, and use the app name "RajTune" in RajTune-facing strings.
+
 ## Pull Request Process
 
 ### 1. Create a Branch
