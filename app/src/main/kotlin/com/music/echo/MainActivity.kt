@@ -157,6 +157,9 @@ import echo.music.iad1tya.constants.FloatingToolbarHorizontalPadding
 import echo.music.iad1tya.constants.IsMonochromeThemeKey
 import echo.music.iad1tya.constants.LastAiRecommendationUpdateDayKey
 import echo.music.iad1tya.constants.LaunchIntroKey
+import echo.music.iad1tya.constants.LaunchIntroStyle
+import echo.music.iad1tya.constants.LaunchIntroStyleKey
+import echo.music.iad1tya.constants.resolveLaunchIntroStyle
 import echo.music.iad1tya.constants.LiquidGlassBlurRadiusKey
 import echo.music.iad1tya.constants.LiquidGlassChromaticAberrationKey
 import echo.music.iad1tya.constants.LiquidGlassDepthEffectKey
@@ -386,22 +389,29 @@ class MainActivity : ComponentActivity() {
    * The intro plays only when the app is opened from its launcher icon, not from a link, widget,
    * shortcut or notification, and not when the system's animations are turned off.
    */
-  private fun shouldPlayLaunchIntro(intent: Intent?): Boolean {
+  private fun shouldPlayLaunchIntro(intent: Intent?): LaunchIntroStyle {
     if (
       intent == null ||
         intent.action != Intent.ACTION_MAIN ||
         !intent.hasCategory(Intent.CATEGORY_LAUNCHER)
     ) {
-      return false
+      return LaunchIntroStyle.OFF
     }
-    if (!dataStore.get(LaunchIntroKey, false)) return false
+    // The legacy boolean stays the master switch (existing users who enabled the coded intro
+    // keep it); the saved style only chooses between the coded and video intros.
+    val style =
+      resolveLaunchIntroStyle(
+        dataStore.get(LaunchIntroKey, false),
+        dataStore.get(LaunchIntroStyleKey, LaunchIntroStyle.CODED.name),
+      )
+    if (style == LaunchIntroStyle.OFF) return LaunchIntroStyle.OFF
     val animatorScale =
       android.provider.Settings.Global.getFloat(
         contentResolver,
         android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
         1f,
       )
-    return animatorScale > 0f
+    return if (animatorScale > 0f) style else LaunchIntroStyle.OFF
   }
 
   private fun onLaunchIntroGone() {
@@ -575,7 +585,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    val playLaunchIntro = savedInstanceState == null && shouldPlayLaunchIntro(intent)
+    val launchIntroStyle =
+      if (savedInstanceState == null) shouldPlayLaunchIntro(intent) else LaunchIntroStyle.OFF
+    val playLaunchIntro = launchIntroStyle != LaunchIntroStyle.OFF
     launchIntroState = MutableTransitionState(playLaunchIntro)
 
     setContent {
@@ -592,7 +604,10 @@ class MainActivity : ComponentActivity() {
           enter = fadeIn(),
           exit = fadeOut(animationSpec = tween(durationMillis = 300)),
         ) {
-          LaunchIntro(onFinished = { launchIntroState.targetState = false })
+          LaunchIntro(
+            onFinished = { launchIntroState.targetState = false },
+            style = launchIntroStyle,
+          )
         }
         if (playLaunchIntro) {
           LaunchedEffect(Unit) {

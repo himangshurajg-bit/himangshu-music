@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -64,6 +65,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import echo.music.iad1tya.constants.LaunchIntroStyle
 import echo.music.iad1tya.R
 import kotlin.math.cos
 import kotlin.math.sin
@@ -151,8 +155,27 @@ private fun lerpFloat(start: Float, stop: Float, fraction: Float): Float =
  * only, honouring the original silence rules. Whether this intro plays at all is the caller's
  * launch-intro setting, which stays OFF by default and is unchanged here.
  */
+/**
+ * Plays the selected launch intro over the app as it opens. [LaunchIntroStyle.CODED] (the
+ * default) plays the animated RajTune intro, [LaunchIntroStyle.VIDEO] plays the attached
+ * RajTune tunnel video, and [LaunchIntroStyle.OFF] finishes immediately without showing
+ * anything; callers normally only show this when a style other than OFF is resolved.
+ */
 @Composable
-fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
+fun LaunchIntro(
+  onFinished: () -> Unit,
+  modifier: Modifier = Modifier,
+  style: LaunchIntroStyle = LaunchIntroStyle.CODED,
+) {
+  when (style) {
+    LaunchIntroStyle.VIDEO -> VideoLaunchIntro(onFinished, modifier)
+    LaunchIntroStyle.OFF -> LaunchedEffect(Unit) { onFinished() }
+    LaunchIntroStyle.CODED -> CodedLaunchIntro(onFinished, modifier)
+  }
+}
+
+@Composable
+private fun CodedLaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
   val context = LocalContext.current
   val appName = stringResource(R.string.app_name)
   val poweredByText = "Powered by Himangshu Raj"
@@ -528,6 +551,163 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
           }
         }
       }
+    }
+  }
+}
+
+/** How long the video intro may run before it is ended even if playback stalls. */
+private const val VideoLaunchIntroTimeoutMs = 12_000L
+
+/**
+ * Plays the attached RajTune tunnel video (`@raw/rajtune_intro_video`): the portrait mp4 is
+ * shown fit-to-screen in a [PlayerView] with no controls, honouring the same silence rules as
+ * the coded intro (silent when the ringer is not NORMAL or other music is already playing, and
+ * silenced mid-play if the ringer changes). Tapping, back or leaving the app skips it, and it
+ * fades out smoothly when the video ends or fails to load.
+ */
+@Composable
+private fun VideoLaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
+  val context = LocalContext.current
+  val currentOnFinished by rememberUpdatedState(onFinished)
+  val audioManager = remember { context.getSystemService(AudioManager::class.java) }
+  val mustBeSilent = { beforePlaying: Boolean ->
+    audioManager == null ||
+      audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL ||
+      (beforePlaying && audioManager.isMusicActive)
+  }
+  val exoPlayer = remember {
+    ExoPlayer.Builder(context).build().apply {
+      volume = if (mustBeSilent(true)) 0f else 1f
+      setMediaItem(
+        MediaItem.fromUri(
+          "android.resource://${context.packageName}/${R.raw.rajtune_intro_video}"
+        )
+      )
+      prepare()
+    }
+  }
+  var finishing by remember { mutableStateOf(false) }
+  var playbackEnded by remember { mutableStateOf(false) }
+  var showIntro by remember { mutableStateOf(true) }
+  val cover = remember { Animatable(1f) }
+  val finish = {
+    if (!finishing) {
+      finishing = true
+      exoPlayer.pause()
+    }
+  }
+
+  DisposableEffect(exoPlayer) {
+    val listener =
+      object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+          if (playbackState == Player.STATE_ENDED) playbackEnded = true
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+          // A broken video must not hang the launch: end the intro instead.
+          exoPlayer.volume = 0f
+          playbackEnded = true
+        }
+      }
+    val ringerReceiver =
+      object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+          if (mustBeSilent(false)) exoPlayer.volume = 0f
+        }
+      }
+    exoPlayer.addListener(listener)
+    ContextCompat.registerReceiver(
+      context,
+      ringerReceiver,
+      IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION),
+      ContextCompat.RECEIVER_NOT_EXPORTED,
+    )
+    onDispose {
+      context.unregisterReceiver(ringerReceiver)
+      exoPlayer.removeListener(listener)
+      exoPlayer.release()
+    }
+  }
+
+  LaunchedEffect(exoPlayer) {
+    if (!finishing && !playbackEnded) {
+      // Other music may have started while the player was preparing.
+      if (mustBeSilent(true)) exoPlayer.volume = 0f
+      exoPlayer.play()
+    }
+  }
+
+  val lifecycleOwner = LocalLifecycleOwner.current
+  DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_STOP) finish()
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
+
+  // Fade the whole intro in smoothly from the background colour instead of popping on.
+  LaunchedEffect(Unit) {
+    cover.animateTo(
+      0f,
+      tween(durationMillis = LaunchIntroFadeInMs, easing = FastOutSlowInEasing),
+    )
+  }
+
+  LaunchedEffect(exoPlayer) {
+    withTimeoutOrNull(VideoLaunchIntroTimeoutMs) {
+      snapshotFlow { finishing || playbackEnded }.first { it }
+    }
+    if (!finishing) finish()
+    cover.animateTo(
+      1f,
+      tween(durationMillis = LaunchIntroCoverFadeMs, easing = FastOutSlowInEasing),
+    )
+    finish()
+    showIntro = false
+    currentOnFinished()
+  }
+
+  BackHandler(enabled = !finishing) { finish() }
+
+  if (showIntro) {
+    Box(
+      modifier =
+        modifier
+          .fillMaxSize()
+          .background(LaunchIntroBackground)
+          .drawWithContent {
+            drawContent()
+            drawRect(LaunchIntroBackground, alpha = cover.value)
+          }
+          .clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = finish,
+          ),
+      contentAlignment = Alignment.Center,
+    ) {
+      AndroidView(
+        factory = { viewContext ->
+          PlayerView(viewContext).apply {
+            layoutParams =
+              ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+              )
+            useController = false
+            player = exoPlayer
+            // Fit shows the whole portrait video undistorted; the black intro background
+            // fills any side bars on taller or landscape screens.
+            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+          }
+        },
+        update = { playerView -> playerView.player = exoPlayer },
+        modifier = Modifier.fillMaxSize(),
+      )
     }
   }
 }
