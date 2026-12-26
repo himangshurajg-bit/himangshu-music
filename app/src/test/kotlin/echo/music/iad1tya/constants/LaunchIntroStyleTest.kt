@@ -11,6 +11,7 @@ class LaunchIntroStyleTest {
     assertEquals(LaunchIntroStyle.OFF, resolveLaunchIntroStyle(false, null))
     assertEquals(LaunchIntroStyle.OFF, resolveLaunchIntroStyle(false, "CODED"))
     assertEquals(LaunchIntroStyle.OFF, resolveLaunchIntroStyle(false, "VIDEO"))
+    assertEquals(LaunchIntroStyle.OFF, resolveLaunchIntroStyle(false, "ORIGINAL"))
   }
 
   @Test
@@ -24,6 +25,7 @@ class LaunchIntroStyleTest {
   @Test
   fun savedStyleIsHonouredWhenEnabled() {
     assertEquals(LaunchIntroStyle.VIDEO, resolveLaunchIntroStyle(true, "VIDEO"))
+    assertEquals(LaunchIntroStyle.ORIGINAL, resolveLaunchIntroStyle(true, "ORIGINAL"))
     assertEquals(LaunchIntroStyle.CODED, resolveLaunchIntroStyle(true, "CODED"))
     assertEquals(LaunchIntroStyle.OFF, resolveLaunchIntroStyle(true, "OFF"))
   }
@@ -32,6 +34,7 @@ class LaunchIntroStyleTest {
   fun fromNameFallsBackToCoded() {
     assertEquals(LaunchIntroStyle.CODED, LaunchIntroStyle.fromName(null))
     assertEquals(LaunchIntroStyle.VIDEO, LaunchIntroStyle.fromName("video"))
+    assertEquals(LaunchIntroStyle.ORIGINAL, LaunchIntroStyle.fromName("original"))
     assertEquals(LaunchIntroStyle.OFF, LaunchIntroStyle.fromName("off"))
   }
 }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.view.SurfaceView
 import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.activity.compose.BackHandler
@@ -23,10 +24,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -157,8 +160,9 @@ private fun lerpFloat(start: Float, stop: Float, fraction: Float): Float =
  */
 /**
  * Plays the selected launch intro over the app as it opens. [LaunchIntroStyle.CODED] (the
- * default) plays the animated RajTune intro, [LaunchIntroStyle.VIDEO] plays the attached
- * RajTune tunnel video, and [LaunchIntroStyle.OFF] finishes immediately without showing
+ * module default) plays the animated RajTune intro, [LaunchIntroStyle.VIDEO] plays the attached
+ * RajTune tunnel video, [LaunchIntroStyle.ORIGINAL] plays the original Echo launch video
+ * restored exactly as it was, and [LaunchIntroStyle.OFF] finishes immediately without showing
  * anything; callers normally only show this when a style other than OFF is resolved.
  */
 @Composable
@@ -168,6 +172,7 @@ fun LaunchIntro(
   style: LaunchIntroStyle = LaunchIntroStyle.CODED,
 ) {
   when (style) {
+    LaunchIntroStyle.ORIGINAL -> OriginalLaunchIntro(onFinished, modifier)
     LaunchIntroStyle.VIDEO -> VideoLaunchIntro(onFinished, modifier)
     LaunchIntroStyle.OFF -> LaunchedEffect(Unit) { onFinished() }
     LaunchIntroStyle.CODED -> CodedLaunchIntro(onFinished, modifier)
@@ -707,6 +712,148 @@ private fun VideoLaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifi
         },
         update = { playerView -> playerView.player = exoPlayer },
         modifier = Modifier.fillMaxSize(),
+      )
+    }
+  }
+}
+
+/** The original intro is skipped when its first frame is not on screen by then, as originally. */
+private const val OriginalLaunchIntroFirstFrameTimeoutMs = 3_000L
+
+/** Ends the original intro even if the video never reports that it ended, as originally. */
+private const val OriginalLaunchIntroTimeoutMs = 8_000L
+
+/** How long the original video takes to fade into the background, as originally. */
+private const val OriginalLaunchIntroCoverFadeMs = 250
+
+/**
+ * Plays the original Echo Music launch intro video (`@raw/launch_intro`, restored
+ * byte-identical from git history) over the app as it opens, exactly as the original
+ * player behaved: no RajTune icon, text or other overlay is added on top of it. Tapping it, pressing back or leaving the app
+ * skips it. The sound is off when other audio plays as it starts, and turns off when the phone
+ * leaves ring mode. [onFinished] is called once, when the video ends, is skipped or cannot play.
+ *
+ * The video plays on a [SurfaceView], which keeps drawing frames while the app loads underneath,
+ * and starts only once its first frame is on screen, so its start is never skipped. A SurfaceView
+ * cannot fade, so the background covers it until that first frame and fades over it at the end.
+ */
+@Composable
+private fun OriginalLaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
+  val context = LocalContext.current
+  val currentOnFinished by rememberUpdatedState(onFinished)
+  val audioManager = remember { context.getSystemService(AudioManager::class.java) }
+  // Other audio is checked only before the intro plays: once it does, its own sound is active too.
+  val mustBeSilent = { beforePlaying: Boolean ->
+    audioManager == null ||
+      audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL ||
+      (beforePlaying && audioManager.isMusicActive)
+  }
+  val player = remember {
+    ExoPlayer.Builder(context).build().apply {
+      volume = if (mustBeSilent(true)) 0f else 1f
+      setMediaItem(
+        MediaItem.fromUri("android.resource://${context.packageName}/${R.raw.launch_intro}")
+      )
+      prepare()
+    }
+  }
+  var started by remember { mutableStateOf(false) }
+  var finishing by remember { mutableStateOf(false) }
+  var showVideo by remember { mutableStateOf(true) }
+  val cover = remember { Animatable(1f) }
+  val finish = {
+    if (!finishing) {
+      finishing = true
+      player.pause()
+    }
+  }
+
+  DisposableEffect(player) {
+    val listener =
+      object : Player.Listener {
+        override fun onRenderedFirstFrame() {
+          if (!started && !finishing) {
+            started = true
+            // Music may have started while the first frame was on its way.
+            if (mustBeSilent(true)) player.volume = 0f
+            player.play()
+          }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+          if (playbackState == Player.STATE_ENDED) finish()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+          finish()
+        }
+      }
+    val ringerReceiver =
+      object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+          if (mustBeSilent(false)) player.volume = 0f
+        }
+      }
+    player.addListener(listener)
+    ContextCompat.registerReceiver(
+      context,
+      ringerReceiver,
+      IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION),
+      ContextCompat.RECEIVER_NOT_EXPORTED,
+    )
+    onDispose {
+      context.unregisterReceiver(ringerReceiver)
+      player.removeListener(listener)
+      player.release()
+    }
+  }
+
+  val lifecycleOwner = LocalLifecycleOwner.current
+  DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_STOP) finish()
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
+
+  LaunchedEffect(player) {
+    withTimeoutOrNull(OriginalLaunchIntroFirstFrameTimeoutMs) {
+      snapshotFlow { started || finishing }.first { it }
+    }
+    if (started && !finishing) {
+      cover.snapTo(0f)
+      withTimeoutOrNull(OriginalLaunchIntroTimeoutMs) { snapshotFlow { finishing }.first { it } }
+      finish()
+      cover.animateTo(1f, tween(durationMillis = OriginalLaunchIntroCoverFadeMs))
+    }
+    finish()
+    showVideo = false
+    currentOnFinished()
+  }
+
+  BackHandler(enabled = !finishing) { finish() }
+
+  Box(
+    modifier =
+      modifier
+        .fillMaxSize()
+        .background(LaunchIntroBackground)
+        .drawWithContent {
+          drawContent()
+          drawRect(LaunchIntroBackground, alpha = cover.value)
+        }
+        .clickable(
+          interactionSource = remember { MutableInteractionSource() },
+          indication = null,
+          onClick = finish,
+        ),
+    contentAlignment = Alignment.Center,
+  ) {
+    if (showVideo) {
+      AndroidView(
+        factory = { viewContext -> SurfaceView(viewContext).also(player::setVideoSurfaceView) },
+        modifier = Modifier.sizeIn(maxWidth = 480.dp, maxHeight = 480.dp).aspectRatio(1f),
       )
     }
   }

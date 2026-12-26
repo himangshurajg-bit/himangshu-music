@@ -943,6 +943,8 @@
     <string name="launch_intro_style_coded_desc">Animated RajTune icon and credit with music</string>
     <string name="launch_intro_style_video">Video intro</string>
     <string name="launch_intro_style_video_desc">Music tunnel video intro</string>
+    <string name="launch_intro_style_original">Original Echo intro</string>
+    <string name="launch_intro_style_original_desc">The original launch animation, exactly as it was</string>
     <string name="launch_intro_preview">Preview intro</string>
 
     <!-- Music Recognition -->
