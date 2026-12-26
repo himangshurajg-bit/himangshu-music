@@ -363,7 +363,8 @@ class MainActivity : ComponentActivity() {
 
     if (!launchIntroShowing) requestNotificationPermission()
 
-    bindService(Intent(this, MusicService::class.java), serviceConnection, BIND_AUTO_CREATE)
+    isServiceBound =
+      bindService(Intent(this, MusicService::class.java), serviceConnection, BIND_AUTO_CREATE)
   }
 
   private fun requestNotificationPermission() {
@@ -381,8 +382,6 @@ class MainActivity : ComponentActivity() {
     }
   }
 
-    isServiceBound =
-      bindService(Intent(this, MusicService::class.java), serviceConnection, BIND_AUTO_CREATE)
   /**
    * The intro plays only when the app is opened from its launcher icon, not from a link, widget,
    * shortcut or notification, and not when the system's animations are turned off.
