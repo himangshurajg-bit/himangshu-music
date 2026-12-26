@@ -49,7 +49,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -61,11 +64,11 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import echo.music.iad1tya.R
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** The intro screen background, also used for the fade-out cover at the end. */
@@ -74,8 +77,11 @@ private val LaunchIntroBackground = Color(0xFF050407)
 /** Ends the intro even if its animation sequence never reports that it is done. */
 private const val LaunchIntroTimeoutMs = 8_000L
 
+/** How long the intro takes to fade in when it opens. */
+private const val LaunchIntroFadeInMs = 350
+
 /** How long the intro takes to fade out before it finishes. */
-private const val LaunchIntroCoverFadeMs = 250
+private const val LaunchIntroCoverFadeMs = 450
 
 /** Full centre-sequence length, matching the 4.24s extracted intro music. */
 private const val LaunchIntroDurationMs = 4_240
@@ -96,7 +102,7 @@ private const val LaunchIntroIconPeakMs = 2_200f
 private const val LaunchIntroSettleEndMs = 2_900f
 
 /** How long each bottom-overlay text line takes to fade and rise in. */
-private const val LaunchIntroLineFadeMs = 600
+private const val LaunchIntroLineFadeMs = 800
 
 /** Delay between letters while the app name types in. */
 private const val LaunchIntroNameTypeMs = 95L
@@ -107,10 +113,21 @@ private const val LaunchIntroPoweredTypeMs = 48L
 /** How long the whole animated intro holds after the text has typed in. */
 private const val LaunchIntroHoldMs = 1_600L
 
-/** Smooth 0-to-1 progress of [elapsedMs] between [startMs] and [endMs]. */
+/**
+ * Smooth 0-to-1 progress of [elapsedMs] between [startMs] and [endMs], using a quintic ease
+ * (zero velocity and acceleration at both ends) so joined stages meet without a visible kink
+ * or jump.
+ */
 private fun introStage(elapsedMs: Float, startMs: Float, endMs: Float): Float {
   val fraction = ((elapsedMs - startMs) / (endMs - startMs)).coerceIn(0f, 1f)
-  return fraction * fraction * (3f - 2f * fraction)
+  return fraction * fraction * fraction * (fraction * (fraction * 6f - 15f) + 10f)
+}
+
+/** Smooth bell peaking at 1 at [centerMs] and easing to 0 a half-width either side of it. */
+private fun introBump(elapsedMs: Float, centerMs: Float, halfWidthMs: Float): Float {
+  val up = introStage(elapsedMs, centerMs - halfWidthMs, centerMs)
+  val down = 1f - introStage(elapsedMs, centerMs, centerMs + halfWidthMs)
+  return up * down
 }
 
 /** Linear interpolation between [start] and [stop] by [fraction]. */
@@ -127,7 +144,9 @@ private fun lerpFloat(start: Float, stop: Float, fraction: Float): Float =
  * then a radiating glow burst, the icon bursting in near the peak, a soft settle, and a hold
  * to the end. There is no smaller bottom icon. At the bottom, the two text lines keep their
  * staggered fade-and-rise entrance, with the app name and the "Powered by Himangshu Raj"
- * credit typing in letter by letter inside them. The extracted intro music plays as audio
+ * credit typing in letter by letter inside them. Every transition is eased — quintic burst,
+ * settle and hold stages, a bell-shaped glow/rays burst, per-letter fades while typing, and
+ * longer fades in and out — so nothing jumps abruptly. The extracted intro music plays as audio
  * only, honouring the original silence rules. Whether this intro plays at all is the caller's
  * launch-intro setting, which stays OFF by default and is unchanged here.
  */
@@ -157,10 +176,12 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
   var finishing by remember { mutableStateOf(false) }
   var sequenceDone by remember { mutableStateOf(false) }
   var showIntro by remember { mutableStateOf(true) }
-  val cover = remember { Animatable(0f) }
+  val cover = remember { Animatable(1f) }
   val centerTimeline = remember { Animatable(0f) }
   val nameProgress = remember { Animatable(0f) }
   val poweredProgress = remember { Animatable(0f) }
+  val nameLetterFade = remember { Animatable(1f) }
+  val poweredLetterFade = remember { Animatable(1f) }
   var nameStarted by remember { mutableStateOf(false) }
   var poweredStarted by remember { mutableStateOf(false) }
   var typedName by remember { mutableStateOf("") }
@@ -187,16 +208,6 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
         repeatMode = RepeatMode.Reverse,
       ),
     label = "iconBreath",
-  )
-  val spin by pulse.animateFloat(
-    initialValue = 0f,
-    targetValue = 360f,
-    animationSpec =
-      infiniteRepeatable(
-        animation = tween(durationMillis = 2800, easing = LinearEasing),
-        repeatMode = RepeatMode.Restart,
-      ),
-    label = "spin",
   )
   val finish = {
     if (!finishing) {
@@ -265,6 +276,14 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
     )
   }
 
+  // Fade the whole intro in smoothly from the background colour instead of popping on.
+  LaunchedEffect(Unit) {
+    cover.animateTo(
+      0f,
+      tween(durationMillis = LaunchIntroFadeInMs, easing = FastOutSlowInEasing),
+    )
+  }
+
   // Bottom overlay entrance, then the text types in letter by letter, line by line.
   LaunchedEffect(Unit) {
     delay(250)
@@ -273,6 +292,13 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
     for (index in 1..appName.length) {
       if (finishing) break
       typedName = appName.take(index)
+      nameLetterFade.snapTo(0f)
+      launch {
+        nameLetterFade.animateTo(
+          1f,
+          tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        )
+      }
       delay(LaunchIntroNameTypeMs)
     }
     if (!finishing) delay(180)
@@ -280,6 +306,13 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
     for (index in 1..poweredByText.length) {
       if (finishing) break
       typedPoweredBy = poweredByText.take(index)
+      poweredLetterFade.snapTo(0f)
+      launch {
+        poweredLetterFade.animateTo(
+          1f,
+          tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        )
+      }
       delay(LaunchIntroPoweredTypeMs)
     }
     // Hold while the centre icon settles and stays on screen to the end.
@@ -296,13 +329,19 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
 
   LaunchedEffect(nameStarted) {
     if (nameStarted) {
-      nameProgress.animateTo(1f, tween(durationMillis = LaunchIntroLineFadeMs))
+      nameProgress.animateTo(
+        1f,
+        tween(durationMillis = LaunchIntroLineFadeMs, easing = FastOutSlowInEasing),
+      )
     }
   }
 
   LaunchedEffect(poweredStarted) {
     if (poweredStarted) {
-      poweredProgress.animateTo(1f, tween(durationMillis = LaunchIntroLineFadeMs))
+      poweredProgress.animateTo(
+        1f,
+        tween(durationMillis = LaunchIntroLineFadeMs, easing = FastOutSlowInEasing),
+      )
     }
   }
 
@@ -311,7 +350,10 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
       snapshotFlow { finishing || sequenceDone }.first { it }
     }
     if (!finishing) finish()
-    cover.animateTo(1f, tween(durationMillis = LaunchIntroCoverFadeMs))
+    cover.animateTo(
+      1f,
+      tween(durationMillis = LaunchIntroCoverFadeMs, easing = FastOutSlowInEasing),
+    )
     finish()
     showIntro = false
     currentOnFinished()
@@ -352,8 +394,7 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
                 val burst = introStage(elapsedMs, LaunchIntroBurstStartMs, LaunchIntroBurstPeakMs)
                 val settle =
                   introStage(elapsedMs, LaunchIntroBurstPeakMs, LaunchIntroSettleEndMs)
-                val spike =
-                  (1f - abs(elapsedMs - LaunchIntroBurstPeakMs) / 450f).coerceIn(0f, 1f)
+                val spike = introBump(elapsedMs, LaunchIntroBurstPeakMs, 450f)
                 val builtScale = lerpFloat(0.62f, 1.08f, build)
                 val burstScale = lerpFloat(builtScale, 1.42f, burst)
                 val settledScale = lerpFloat(burstScale, 1.12f, settle)
@@ -372,11 +413,10 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
         Canvas(modifier = Modifier.size(280.dp)) {
           val elapsedMs = centerTimeline.value * LaunchIntroDurationMs
           val canvasCenter = Offset(size.width / 2f, size.height / 2f)
-          val burstPeak =
-            (1f - abs(elapsedMs - LaunchIntroBurstPeakMs) / 350f).coerceIn(0f, 1f)
+          val burstPeak = introBump(elapsedMs, LaunchIntroBurstPeakMs, 350f)
           if (burstPeak > 0f) {
             for (rayIndex in 0 until 36) {
-              val angleDegrees = rayIndex * 10f + spin * 0.04f
+              val angleDegrees = rayIndex * 10f
               val angleRadians = angleDegrees * 0.017453292f
               val innerRadius = 50.dp.toPx()
               val rayLength =
@@ -436,7 +476,17 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
           // also keeps its staggered fade-and-rise entrance from the previous overlay.
           Box(modifier = Modifier.height(30.dp), contentAlignment = Alignment.Center) {
             Text(
-              text = typedName,
+              text =
+                buildAnnotatedString {
+                  append(typedName.dropLast(1))
+                  if (typedName.isNotEmpty()) {
+                    withStyle(
+                      SpanStyle(color = Color.White.copy(alpha = nameLetterFade.value))
+                    ) {
+                      append(typedName.last().toString())
+                    }
+                  }
+                },
               style = MaterialTheme.typography.titleMedium,
               fontWeight = FontWeight.SemiBold,
               color = Color.White,
@@ -450,7 +500,19 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
           Spacer(modifier = Modifier.height(4.dp))
           Box(modifier = Modifier.height(24.dp), contentAlignment = Alignment.Center) {
             Text(
-              text = typedPoweredBy,
+              text =
+                buildAnnotatedString {
+                  append(typedPoweredBy.dropLast(1))
+                  if (typedPoweredBy.isNotEmpty()) {
+                    withStyle(
+                      SpanStyle(
+                        color = Color.White.copy(alpha = 0.75f * poweredLetterFade.value)
+                      )
+                    ) {
+                      append(typedPoweredBy.last().toString())
+                    }
+                  }
+                },
               style = MaterialTheme.typography.bodySmall,
               color = Color.White.copy(alpha = 0.75f),
               modifier =
