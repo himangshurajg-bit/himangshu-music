@@ -11,11 +11,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -48,7 +46,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -83,14 +80,20 @@ private const val LaunchIntroCoverFadeMs = 250
 /** Full centre-sequence length, matching the 4.24s extracted intro music. */
 private const val LaunchIntroDurationMs = 4_240
 
-/** Moment the centre glow burst starts, as the expanding rings give way to the icon. */
-private const val LaunchIntroBurstStartMs = 1_450f
+/** Moment the centre glow burst starts, after the glow build. */
+private const val LaunchIntroBurstStartMs = 1_550f
 
-/** Moment the centre glow burst peaks and the RajTune icon appears. */
+/** Moment the centre rays/glow burst peaks, with the icon still hidden. */
 private const val LaunchIntroBurstPeakMs = 1_850f
 
+/** Moment the RajTune icon starts bursting in, late like the original logo. */
+private const val LaunchIntroIconStartMs = 1_900f
+
+/** Moment the RajTune icon peaks from its burst overshoot. */
+private const val LaunchIntroIconPeakMs = 2_200f
+
 /** Moment the centre icon has settled from its burst overshoot. */
-private const val LaunchIntroSettleEndMs = 2_650f
+private const val LaunchIntroSettleEndMs = 2_900f
 
 /** How long each bottom-overlay text line takes to fade and rise in. */
 private const val LaunchIntroLineFadeMs = 600
@@ -118,16 +121,15 @@ private fun lerpFloat(start: Float, stop: Float, fraction: Float): Float =
  * Plays the RajTune launch intro over the app as it opens. Tapping it, pressing back or leaving
  * the app skips it. [onFinished] is called once, when the intro finishes or is skipped.
  *
- * This keeps every layer of the previous intros together. At the centre, where the Echo Music
- * icon used to appear in its video, RajTune's default launcher icon (`@mipmap/ic_launcher`, the
- * same resource AndroidManifest declares as the app icon) now plays the video's sequence:
- * expanding rings and a building glow first, then a glow burst with radiating rays as the icon
- * springs in, then a soft settle. Over the bottom, the previous RajTune overlay returns too —
- * a small default icon with its spring entrance and breathing, a pulsing glow halo, travelling
- * arcs, and the two text lines staggering in — with the app name and the "Powered by Himangshu
- * Raj" credit typing in letter by letter inside those lines. The extracted intro music plays as
- * audio only, honouring the original silence rules. Whether this intro plays at all is the
- * caller's launch-intro setting, which stays OFF by default and is unchanged here.
+ * At the centre, where the Echo Music icon used to appear late in its video, RajTune's default
+ * launcher icon (`@mipmap/ic_launcher`, the same resource AndroidManifest declares as the app
+ * icon) now follows the same flow: a building glow with no icon shown and no rings around it,
+ * then a radiating glow burst, the icon bursting in near the peak, a soft settle, and a hold
+ * to the end. There is no smaller bottom icon. At the bottom, the two text lines keep their
+ * staggered fade-and-rise entrance, with the app name and the "Powered by Himangshu Raj"
+ * credit typing in letter by letter inside them. The extracted intro music plays as audio
+ * only, honouring the original silence rules. Whether this intro plays at all is the caller's
+ * launch-intro setting, which stays OFF by default and is unchanged here.
  */
 @Composable
 fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
@@ -157,7 +159,6 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
   var showIntro by remember { mutableStateOf(true) }
   val cover = remember { Animatable(0f) }
   val centerTimeline = remember { Animatable(0f) }
-  val bottomIconProgress = remember { Animatable(0f) }
   val nameProgress = remember { Animatable(0f) }
   val poweredProgress = remember { Animatable(0f) }
   var nameStarted by remember { mutableStateOf(false) }
@@ -196,16 +197,6 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
         repeatMode = RepeatMode.Restart,
       ),
     label = "spin",
-  )
-  val ringCycle by pulse.animateFloat(
-    initialValue = 0f,
-    targetValue = 1f,
-    animationSpec =
-      infiniteRepeatable(
-        animation = tween(durationMillis = 1600, easing = LinearEasing),
-        repeatMode = RepeatMode.Restart,
-      ),
-    label = "ringCycle",
   )
   val finish = {
     if (!finishing) {
@@ -266,7 +257,7 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
 
-  // Drives the centre sequence: rings and building glow, burst, then settle.
+  // Drives the centre sequence: building glow, burst, then settle.
   LaunchedEffect(Unit) {
     centerTimeline.animateTo(
       1f,
@@ -277,12 +268,6 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
   // Bottom overlay entrance, then the text types in letter by letter, line by line.
   LaunchedEffect(Unit) {
     delay(250)
-    if (!finishing) {
-      bottomIconProgress.animateTo(
-        1f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-      )
-    }
     if (!finishing) delay(120)
     nameStarted = true
     for (index in 1..appName.length) {
@@ -297,11 +282,14 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
       typedPoweredBy = poweredByText.take(index)
       delay(LaunchIntroPoweredTypeMs)
     }
-    // Hold on the animated icons so the glow, rings, arcs and breathing stay visible a while.
+    // Hold while the centre icon settles and stays on screen to the end.
     var heldMs = 0L
     while (!finishing && heldMs < LaunchIntroHoldMs) {
       delay(100)
       heldMs += 100
+    }
+    while (!finishing && centerTimeline.value < 0.97f) {
+      delay(100)
     }
     if (!finishing) sequenceDone = true
   }
@@ -349,8 +337,8 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
       contentAlignment = Alignment.Center,
     ) {
       // Centre sequence from the old intro video, with RajTune's default icon in the Echo
-      // icon's place: expanding rings and a building glow, a radiating glow burst as the
-      // icon springs in, then a soft settle with the breathing halo.
+      // icon's place: a building glow with no icon and no rings around it, a radiating
+      // glow burst as the icon springs in late, then a soft settle with the breathing halo.
       Box(
         modifier = Modifier.align(Alignment.Center),
         contentAlignment = Alignment.Center,
@@ -384,29 +372,8 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
         Canvas(modifier = Modifier.size(280.dp)) {
           val elapsedMs = centerTimeline.value * LaunchIntroDurationMs
           val canvasCenter = Offset(size.width / 2f, size.height / 2f)
-          val ringVisibility =
-            when {
-              elapsedMs < LaunchIntroBurstStartMs -> 1f
-              elapsedMs < LaunchIntroSettleEndMs ->
-                lerpFloat(
-                  1f,
-                  0.35f,
-                  introStage(elapsedMs, LaunchIntroBurstStartMs, LaunchIntroSettleEndMs),
-                )
-              else -> 0.22f
-            }
-          for (ringIndex in 0 until 5) {
-            val phase = (ringCycle + ringIndex * 0.18f) % 1f
-            val radius = lerpFloat(34.dp.toPx(), 128.dp.toPx(), phase)
-            drawCircle(
-              color = glowColor.copy(alpha = (1f - phase) * 0.55f * ringVisibility),
-              radius = radius,
-              center = canvasCenter,
-              style = Stroke(width = 2.5.dp.toPx()),
-            )
-          }
           val burstPeak =
-            (1f - abs(elapsedMs - LaunchIntroBurstPeakMs) / 500f).coerceIn(0f, 1f)
+            (1f - abs(elapsedMs - LaunchIntroBurstPeakMs) / 350f).coerceIn(0f, 1f)
           if (burstPeak > 0f) {
             for (rayIndex in 0 until 36) {
               val angleDegrees = rayIndex * 10f + spin * 0.04f
@@ -449,9 +416,9 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
             Modifier.size(92.dp).graphicsLayer {
               val elapsedMs = centerTimeline.value * LaunchIntroDurationMs
               val burstIn =
-                introStage(elapsedMs, LaunchIntroBurstStartMs, LaunchIntroBurstPeakMs)
+                introStage(elapsedMs, LaunchIntroIconStartMs, LaunchIntroIconPeakMs)
               val settle =
-                introStage(elapsedMs, LaunchIntroBurstPeakMs, LaunchIntroSettleEndMs)
+                introStage(elapsedMs, LaunchIntroIconPeakMs, LaunchIntroSettleEndMs)
               val burstScale = lerpFloat(0.52f, 1.18f, burstIn)
               val settledScale = lerpFloat(burstScale, 1.03f, settle)
               val iconScale = settledScale * iconBreath
@@ -461,66 +428,10 @@ fun LaunchIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
             },
         )
       }
-      // Previous RajTune bottom overlay, kept whole: small default icon with its spring
-      // entrance and breathing, pulsing glow halo, travelling arcs, and the two text lines
-      // staggering in — now typing in letter by letter inside those lines.
+      // Bottom text lines only, with no smaller bottom icon. Each line keeps its staggered
+      // fade-and-rise entrance while the text types in letter by letter.
       Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Box(contentAlignment = Alignment.Center) {
-            // Pulsing glow halo behind the small icon, breathing while the intro plays.
-            Box(
-              modifier =
-                Modifier.size(118.dp)
-                  .graphicsLayer {
-                    scaleX = glowPulse
-                    scaleY = glowPulse
-                    alpha = bottomIconProgress.value
-                  }
-                  .background(
-                    Brush.radialGradient(
-                      colors = listOf(glowColor.copy(alpha = 0.45f), Color.Transparent)
-                    ),
-                    CircleShape,
-                  )
-            )
-            // Two arcs travelling around the small icon.
-            Canvas(modifier = Modifier.size(86.dp).graphicsLayer(alpha = bottomIconProgress.value)) {
-              drawArc(
-                color = glowColor.copy(alpha = 0.85f),
-                startAngle = spin,
-                sweepAngle = 80f,
-                useCenter = false,
-                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
-                topLeft = Offset.Zero,
-                size = Size(size.width, size.height),
-              )
-              drawArc(
-                color = glowColor.copy(alpha = 0.45f),
-                startAngle = spin + 180f,
-                sweepAngle = 45f,
-                useCenter = false,
-                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
-                topLeft = Offset.Zero,
-                size = Size(size.width, size.height),
-              )
-            }
-            AndroidView(
-              factory = { viewContext ->
-                ImageView(viewContext).apply {
-                  setImageResource(R.mipmap.ic_launcher)
-                  scaleType = ImageView.ScaleType.CENTER_CROP
-                }
-              },
-              modifier =
-                Modifier.size(56.dp).graphicsLayer {
-                  val iconScale = bottomIconProgress.value * iconBreath
-                  scaleX = iconScale
-                  scaleY = iconScale
-                  alpha = bottomIconProgress.value
-                },
-            )
-          }
-          Spacer(modifier = Modifier.height(10.dp))
           // Fixed-height slots keep the layout still while the letters type in; each line
           // also keeps its staggered fade-and-rise entrance from the previous overlay.
           Box(modifier = Modifier.height(30.dp), contentAlignment = Alignment.Center) {
