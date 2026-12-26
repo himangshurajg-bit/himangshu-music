@@ -6,7 +6,9 @@
     "Troubleshoot screen in Settings",
     "Annual Christmas Day greeting notification (Dec 25, 9 AM)",
     "Improved song search ranking and suggestion preloading, including exact-match results first",
-    "Fully cached songs now play offline reliably — player-cache-only songs no longer need a network resolve when offline (Keep cached songs offline still off by default on fresh installs)"
+    "Fully cached songs now play offline reliably — player-cache-only songs no longer need a network resolve when offline (Keep cached songs offline still off by default on fresh installs)",
+    "Download and update island progress bar is now simple and glowing, with one live travelling glow and the plain download arrow (no app icon)",
+    "Home screen now has the same live glowing animation as Settings, including the active home shortcut tile and custom home-screen shortcut card"
   ],
   "bug_fixes": [
     "Fixed Mix/Automix hand-over glitches, volume jumps and crashes, and reduced its memory use",
