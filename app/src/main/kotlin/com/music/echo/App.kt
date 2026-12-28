@@ -270,23 +270,34 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
   private fun observeSettingsChanges() {
     applicationScope.launch(Dispatchers.IO) {
       dataStore.data
-        .map {
-          (try {
-            it[VisitorDataKey]
-          } catch (e: Exception) {
+        .map { prefs ->
+          try {
+            prefs[VisitorDataKey]
+          } catch (e: CancellationException) {
+            throw e
+          } catch (_: Exception) {
             null
-          })
+          }
         }
         .distinctUntilChanged()
         .collect { visitorData ->
-          try {
-            YouTube.visitorData =
-              visitorData?.takeIf { it != "null" }
-                ?: YouTube.visitorData().getOrNull()?.also { newVisitorData ->
-                  dataStore.edit { settings -> settings[VisitorDataKey] = newVisitorData }
-                }
-          } catch (e: Exception) {
-            Timber.e(e, "Failed to sync visitor data")
+          val valid = visitorData?.takeIf { it != "null" }
+          if (valid != null) {
+            YouTube.visitorData = valid
+          } else {
+            val fetched =
+              try {
+                YouTube.visitorData().getOrNull()
+              } catch (e: CancellationException) {
+                throw e
+              } catch (e: Exception) {
+                Timber.w(e, "Failed to fetch visitorData")
+                null
+              }
+            if (fetched != null) {
+              YouTube.visitorData = fetched
+              dataStore.edit { settings -> settings[VisitorDataKey] = fetched }
+            }
           }
         }
     }
