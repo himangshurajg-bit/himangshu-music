@@ -177,16 +177,18 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
   private suspend fun initializeSettings() {
     val settings = dataStore.data.first()
     val locale = Locale.getDefault()
+    val languageTag = locale.toLanguageTag()
 
     // YouTube.locale and YouTube.ipVersion are owned by the observeSettingsChanges()
     // collectors below (single source of truth, including the app-language setting);
     // they are intentionally not set here as well.
 
-    // Locale.language is "zh", never "zh-TW", so detect Traditional Chinese via the
-    // script tag or the region instead.
+    // Locale.language is only "zh", so detect Traditional Chinese via the full
+    // language tag, the script, or the region instead.
     if (
-      locale.language == "zh" &&
-        (locale.script == "Hant" || locale.country in setOf("TW", "HK", "MO"))
+      languageTag.startsWith("zh-TW", ignoreCase = true) ||
+        locale.script.equals("Hant", ignoreCase = true) ||
+        locale.country in setOf("TW", "HK", "MO")
     ) {
       KuGou.useTraditionalChinese = true
     }
@@ -208,31 +210,37 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
           null
         }
 
-      if (username.isNotEmpty() || password.isNotEmpty()) {
-        if (type == Proxy.Type.HTTP) {
-          YouTube.proxyAuth = Credentials.basic(username, password)
-          Authenticator.setDefault(null)
-        } else {
-          val expectedHost = proxyAddress?.hostString
-          val expectedPort = proxyAddress?.port ?: -1
-          Authenticator.setDefault(
-            object : Authenticator() {
-              override fun getPasswordAuthentication(): PasswordAuthentication? {
-                // Only ever answer proxy challenges for the configured proxy itself;
-                // never hand these credentials to arbitrary authentication requests.
-                if (requestorType != Authenticator.RequestorType.PROXY) return null
-                if (expectedHost != null && requestingHost != expectedHost) return null
-                if (expectedPort != -1 && requestingPort != expectedPort) return null
-                return PasswordAuthentication(username, password.toCharArray())
+      if (proxyAddress != null) {
+        YouTube.proxy = Proxy(type, proxyAddress)
+        if (username.isNotEmpty() || password.isNotEmpty()) {
+          if (type == Proxy.Type.HTTP) {
+            YouTube.proxyAuth = Credentials.basic(username, password)
+            Authenticator.setDefault(null)
+          } else {
+            YouTube.proxyAuth = null
+            val expectedHost = proxyAddress.hostString
+            val expectedPort = proxyAddress.port
+            Authenticator.setDefault(
+              object : Authenticator() {
+                override fun getPasswordAuthentication(): PasswordAuthentication? {
+                  // Only ever answer proxy challenges for the configured proxy itself;
+                  // never hand these credentials to arbitrary authentication requests.
+                  if (requestorType != Authenticator.RequestorType.PROXY) return null
+                  if (requestingHost != expectedHost) return null
+                  if (requestingPort != expectedPort) return null
+                  return PasswordAuthentication(username, password.toCharArray())
+                }
               }
-            }
-          )
+            )
+          }
+        } else {
+          YouTube.proxyAuth = null
+          Authenticator.setDefault(null)
         }
-      } else {
-        Authenticator.setDefault(null)
       }
-      proxyAddress?.let { YouTube.proxy = Proxy(type, it) }
     } else {
+      YouTube.proxy = null
+      YouTube.proxyAuth = null
       Authenticator.setDefault(null)
     }
 
