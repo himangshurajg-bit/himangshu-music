@@ -1215,7 +1215,7 @@ class MainActivity : ComponentActivity() {
                       launchedSystemPanel = true
                     }
                   } catch (e: Exception) {
-                    Timber.tag("MainActivity").e(e, "Failed to launch system media output panel")
+                    Timber.tag("MainActivity").w(e, "Failed to launch system media output panel")
                   }
                 }
                 if (!launchedSystemPanel) {
