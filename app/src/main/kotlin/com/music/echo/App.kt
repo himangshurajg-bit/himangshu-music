@@ -41,6 +41,7 @@ import java.net.PasswordAuthentication
 import java.net.Proxy
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -127,12 +128,14 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
     applicationScope.launch(Dispatchers.IO) {
       cachedCoilCacheSize =
         dataStore.data
-          .map {
-            (try {
-              it[MaxImageCacheSizeKey]
-            } catch (e: Exception) {
+          .map { prefs ->
+            try {
+              prefs[MaxImageCacheSizeKey]
+            } catch (e: CancellationException) {
+              throw e
+            } catch (_: Exception) {
               null
-            }) ?: 512
+            } ?: 512
           }
           .first()
     }
@@ -142,8 +145,10 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
         java.net.InetAddress.getByName("music.youtube.com")
         java.net.InetAddress.getByName("youtubei.googleapis.com")
         java.net.InetAddress.getByName("googlevideo.com")
-      } catch (e: Exception) {
-        // Ignore
+      } catch (e: CancellationException) {
+        throw e
+      } catch (_: Exception) {
+        // Ignore DNS warm-up failure
       }
     }
 
@@ -157,7 +162,15 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
       observeSettingsChanges()
       // The first search of a session opened the connection and loaded its parsers while the user
       // was already typing.
-      launch(Dispatchers.IO) { YouTube.searchSuggestions("a") }
+      launch(Dispatchers.IO) {
+        try {
+          YouTube.searchSuggestions("a")
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          Timber.w(e, "Search suggestions warm-up failed")
+        }
+      }
     }
   }
 
