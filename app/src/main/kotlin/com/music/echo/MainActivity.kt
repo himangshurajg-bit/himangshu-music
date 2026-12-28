@@ -316,7 +316,16 @@ class MainActivity : ComponentActivity() {
   private var isServiceBound = false
 
   /** Pending PlayerConnection retry from onServiceConnected; cancelled on stop/disconnect. */
-  private var playerConnectionRetryJob: Job? = null
+  private var serviceRetryJob: Job? = null
+
+  private fun clearPlayerConnection() {
+    serviceRetryJob?.cancel()
+    serviceRetryJob = null
+    listenTogetherManager.setPlayerConnection(null)
+    playerConnection?.dispose()
+    playerConnection = null
+  }
+
   /** Shows and hides the launch intro; set in onCreate. */
   private var launchIntroState = MutableTransitionState(false)
 
@@ -334,39 +343,35 @@ class MainActivity : ComponentActivity() {
     object : ServiceConnection {
       override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
         if (service is MusicBinder) {
+          clearPlayerConnection()
           try {
-            playerConnection?.dispose()
             playerConnection =
               PlayerConnection(this@MainActivity, service, database, lifecycleScope)
             Timber.tag("MainActivity").d("PlayerConnection created successfully")
-
             listenTogetherManager.setPlayerConnection(playerConnection)
           } catch (e: Exception) {
             Timber.tag("MainActivity").e(e, "Failed to create PlayerConnection")
-
-            playerConnectionRetryJob = lifecycleScope.launch {
-              delay(500)
-              if (!isServiceBound || isDestroyed) return@launch
-              try {
-                playerConnection?.dispose()
-                playerConnection =
-                  PlayerConnection(this@MainActivity, service, database, lifecycleScope)
-                listenTogetherManager.setPlayerConnection(playerConnection)
-              } catch (e2: Exception) {
-                Timber.tag("MainActivity").e(e2, "Failed to create PlayerConnection on retry")
+            serviceRetryJob =
+              lifecycleScope.launch {
+                delay(500)
+                if (!isServiceBound || isDestroyed || isFinishing) return@launch
+                try {
+                  clearPlayerConnection()
+                  playerConnection =
+                    PlayerConnection(this@MainActivity, service, database, lifecycleScope)
+                  listenTogetherManager.setPlayerConnection(playerConnection)
+                } catch (e2: CancellationException) {
+                  throw e2
+                } catch (e2: Exception) {
+                  Timber.tag("MainActivity").e(e2, "Failed to create PlayerConnection on retry")
+                }
               }
-            }
           }
         }
       }
 
       override fun onServiceDisconnected(name: ComponentName?) {
-        playerConnectionRetryJob?.cancel()
-        playerConnectionRetryJob = null
-
-        listenTogetherManager.setPlayerConnection(null)
-        playerConnection?.dispose()
-        playerConnection = null
+        clearPlayerConnection()
       }
     }
 
@@ -429,13 +434,7 @@ class MainActivity : ComponentActivity() {
   }
 
   override fun onStop() {
-    // A normal unbindService() does not call onServiceDisconnected(), so dispose the
-    // connection here instead of leaking it into the next onStart() rebind.
-    playerConnectionRetryJob?.cancel()
-    playerConnectionRetryJob = null
-    listenTogetherManager.setPlayerConnection(null)
-    playerConnection?.dispose()
-    playerConnection = null
+    clearPlayerConnection()
     if (isServiceBound) {
       unbindService(serviceConnection)
       isServiceBound = false
@@ -450,12 +449,10 @@ class MainActivity : ComponentActivity() {
 
   override fun onDestroy() {
     val wasPlaying = playerConnection?.isPlaying?.value == true
-    playerConnectionRetryJob?.cancel()
-    playerConnectionRetryJob = null
-    listenTogetherManager.setPlayerConnection(null)
-    playerConnection?.dispose()
-    playerConnection = null
-    if (dataStore.get(StopMusicOnTaskClearKey, false) && wasPlaying && isFinishing) {
+    val shouldStopService =
+      dataStore.get(StopMusicOnTaskClearKey, false) && wasPlaying && isFinishing
+    clearPlayerConnection()
+    if (shouldStopService) {
       stopService(Intent(this, MusicService::class.java))
     }
     super.onDestroy()
