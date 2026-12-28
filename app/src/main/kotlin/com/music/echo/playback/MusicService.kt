@@ -2794,7 +2794,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       }
       AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
         hasAudioFocus = false
-        wasPlayingBeforeAudioFocusLoss = player.isPlaying
+        // Ducking keeps playback running, so do not arm wasPlayingBeforeAudioFocusLoss:
+        // a stale true would auto-resume on gain even after a manual pause while ducked.
         if (player.isPlaying) {
           player.volume = if (isMuted.value) 0f else (playerVolume.value * 0.2f)
         }
@@ -2820,11 +2821,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   }
 
   private fun abandonAudioFocus() {
-    if (hasAudioFocus) {
-      audioFocusRequest?.let { request ->
-        audioManager.abandonAudioFocusRequest(request)
-        hasAudioFocus = false
-      }
+    // Unconditional: the AUDIOFOCUS_LOSS branch clears hasAudioFocus before calling this,
+    // and onDestroy must release the system request even after a transient loss.
+    audioFocusRequest?.let { request ->
+      audioManager.abandonAudioFocusRequest(request)
+      hasAudioFocus = false
     }
   }
 
