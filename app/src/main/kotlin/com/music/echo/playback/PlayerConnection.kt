@@ -30,6 +30,7 @@ import echo.music.iad1tya.utils.reportException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -58,6 +59,12 @@ class PlayerConnection(
 
   val service = binder.service
   private val playerReadinessFlow = service.isPlayerReady
+
+  // Per-connection scope, parented to the caller's scope: cancelling connectionJob in
+  // dispose() tears down this instance's collectors without touching the activity scope.
+  private val connectionJob = SupervisorJob(scope.coroutineContext[Job])
+  private val connectionScope = CoroutineScope(scope.coroutineContext + connectionJob)
+  private var disposed = false
 
   private fun getPlayerSafe(): ExoPlayer {
     return try {
@@ -106,9 +113,9 @@ class PlayerConnection(
     playWhenReady = MutableStateFlow(initialState.second)
     isPlaying =
       combine(playbackState, playWhenReady) { state, ready -> ready && state != STATE_ENDED }
-        .stateIn(scope, SharingStarted.Lazily, initialState.third)
+        .stateIn(connectionScope, SharingStarted.Lazily, initialState.third)
 
-    scope.launch {
+    connectionScope.launch {
       playerReadinessFlow.collect { ready ->
         isPlayerInitialized.value = ready
         if (ready) {
@@ -250,7 +257,7 @@ class PlayerConnection(
   init {
     try {
 
-      scope.launch {
+      connectionScope.launch {
         service.playerFlow.collect { newPlayer ->
           if (newPlayer != null && newPlayer != attachedPlayer) {
             updateAttachedPlayer(newPlayer)
@@ -258,7 +265,7 @@ class PlayerConnection(
         }
       }
 
-      scope.launch {
+      connectionScope.launch {
         service.currentMediaMetadata.collect { newMeta ->
           if (newMeta != null) {
             mediaMetadata.value = newMeta
@@ -279,6 +286,7 @@ class PlayerConnection(
   }
 
   private fun updateAttachedPlayer(newPlayer: Player) {
+    if (disposed) return
     attachedPlayer?.removeListener(this)
     attachedPlayer = newPlayer
     newPlayer.addListener(this)
@@ -698,7 +706,7 @@ class PlayerConnection(
 
   private fun startSponsorBlockPolling() {
     sponsorBlockJob?.cancel()
-    sponsorBlockJob = scope.launch {
+    sponsorBlockJob = connectionScope.launch {
       val sponsorBlockEnabledFlow =
         context.dataStore.data.map {
           (try {
@@ -749,7 +757,9 @@ class PlayerConnection(
 
   fun dispose() {
     try {
+      disposed = true
       sponsorBlockJob?.cancel()
+      connectionJob.cancel()
       attachedPlayer?.removeListener(this)
       attachedPlayer = null
       Timber.tag(TAG).d("PlayerConnection disposed successfully")

@@ -260,6 +260,7 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -313,6 +314,9 @@ class MainActivity : ComponentActivity() {
 
   /** True only between a successful [bindService] and its matching [unbindService]. */
   private var isServiceBound = false
+
+  /** Pending PlayerConnection retry from onServiceConnected; cancelled on stop/disconnect. */
+  private var playerConnectionRetryJob: Job? = null
   /** Shows and hides the launch intro; set in onCreate. */
   private var launchIntroState = MutableTransitionState(false)
 
@@ -331,6 +335,7 @@ class MainActivity : ComponentActivity() {
       override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
         if (service is MusicBinder) {
           try {
+            playerConnection?.dispose()
             playerConnection =
               PlayerConnection(this@MainActivity, service, database, lifecycleScope)
             Timber.tag("MainActivity").d("PlayerConnection created successfully")
@@ -339,9 +344,11 @@ class MainActivity : ComponentActivity() {
           } catch (e: Exception) {
             Timber.tag("MainActivity").e(e, "Failed to create PlayerConnection")
 
-            lifecycleScope.launch {
+            playerConnectionRetryJob = lifecycleScope.launch {
               delay(500)
+              if (!isServiceBound || isDestroyed) return@launch
               try {
+                playerConnection?.dispose()
                 playerConnection =
                   PlayerConnection(this@MainActivity, service, database, lifecycleScope)
                 listenTogetherManager.setPlayerConnection(playerConnection)
@@ -354,6 +361,8 @@ class MainActivity : ComponentActivity() {
       }
 
       override fun onServiceDisconnected(name: ComponentName?) {
+        playerConnectionRetryJob?.cancel()
+        playerConnectionRetryJob = null
 
         listenTogetherManager.setPlayerConnection(null)
         playerConnection?.dispose()
@@ -420,6 +429,13 @@ class MainActivity : ComponentActivity() {
   }
 
   override fun onStop() {
+    // A normal unbindService() does not call onServiceDisconnected(), so dispose the
+    // connection here instead of leaking it into the next onStart() rebind.
+    playerConnectionRetryJob?.cancel()
+    playerConnectionRetryJob = null
+    listenTogetherManager.setPlayerConnection(null)
+    playerConnection?.dispose()
+    playerConnection = null
     if (isServiceBound) {
       unbindService(serviceConnection)
       isServiceBound = false
@@ -433,14 +449,16 @@ class MainActivity : ComponentActivity() {
   }
 
   override fun onDestroy() {
-    super.onDestroy()
     val wasPlaying = playerConnection?.isPlaying?.value == true
+    playerConnectionRetryJob?.cancel()
+    playerConnectionRetryJob = null
     listenTogetherManager.setPlayerConnection(null)
     playerConnection?.dispose()
+    playerConnection = null
     if (dataStore.get(StopMusicOnTaskClearKey, false) && wasPlaying && isFinishing) {
       stopService(Intent(this, MusicService::class.java))
-      playerConnection = null
     }
+    super.onDestroy()
   }
 
   override fun onNewIntent(intent: Intent) {
@@ -1098,18 +1116,19 @@ class MainActivity : ComponentActivity() {
 
         val shouldShowNavigationBar =
           remember(currentRoute, navigationItemRoutes) {
-            currentRoute == null ||
-              navigationItemRoutes.contains(currentRoute) ||
-              currentRoute!!.startsWith("search/") ||
-              currentRoute!!.startsWith("album/") ||
-              currentRoute!!.startsWith("online_playlist/") ||
-              currentRoute!!.startsWith("local_playlist/") ||
-              currentRoute!!.startsWith("spotify_playlist/") ||
-              currentRoute!!.startsWith("auto_playlist/") ||
-              currentRoute!!.startsWith("cache_playlist/") ||
-              currentRoute!!.startsWith("top_playlist/") ||
-              currentRoute!!.startsWith("bottom_playlist/") ||
-              currentRoute!!.startsWith("artist/")
+            val route = currentRoute
+            route == null ||
+              navigationItemRoutes.contains(route) ||
+              route.startsWith("search/") ||
+              route.startsWith("album/") ||
+              route.startsWith("online_playlist/") ||
+              route.startsWith("local_playlist/") ||
+              route.startsWith("spotify_playlist/") ||
+              route.startsWith("auto_playlist/") ||
+              route.startsWith("cache_playlist/") ||
+              route.startsWith("top_playlist/") ||
+              route.startsWith("bottom_playlist/") ||
+              route.startsWith("artist/")
           }
 
         // Unified floating pill navigation toolbar across both portrait and landscape views
@@ -1199,7 +1218,9 @@ class MainActivity : ComponentActivity() {
                       startActivity(panelIntent)
                       launchedSystemPanel = true
                     }
-                  } catch (_: Exception) {}
+                  } catch (e: Exception) {
+                    Timber.tag("MainActivity").e(e, "Failed to launch system media output panel")
+                  }
                 }
                 if (!launchedSystemPanel) {
                   showAudioDeviceBottomSheet = true
@@ -1280,7 +1301,8 @@ class MainActivity : ComponentActivity() {
           if (inSearchScreen) {
             val searchQuery =
               withContext(Dispatchers.IO) {
-                val rawQuery = navBackStackEntry?.arguments?.getString("query")!!
+                val rawQuery =
+                  navBackStackEntry?.arguments?.getString("query") ?: return@withContext ""
                 try {
                   URLDecoder.decode(rawQuery, "UTF-8")
                 } catch (e: IllegalArgumentException) {
@@ -1353,11 +1375,12 @@ class MainActivity : ComponentActivity() {
           if (activeIntent != null) {
             handleWidgetAction(activeIntent)
           }
-          if (pendingIntent != null) {
-            handleDeepLinkIntent(pendingIntent!!, navController)
-            handleRecognitionIntent(pendingIntent!!, navController)
-            handleAssistantSearchIntent(pendingIntent!!, navController)
-            handleAodModeIntent(pendingIntent!!, navController)
+          val pending = pendingIntent
+          if (pending != null) {
+            handleDeepLinkIntent(pending, navController)
+            handleRecognitionIntent(pending, navController)
+            handleAssistantSearchIntent(pending, navController)
+            handleAodModeIntent(pending, navController)
             pendingIntent = null
           } else if (
             intent != null &&
@@ -2244,9 +2267,9 @@ class MainActivity : ComponentActivity() {
                       ),
                     modifier = Modifier.fillMaxWidth(),
                   )
-                  if (!pairReq.error.isNullOrBlank()) {
+                  pairReq.error?.takeIf { it.isNotBlank() }?.let { errorText ->
                     Text(
-                      text = pairReq.error!!,
+                      text = errorText,
                       color = MaterialTheme.colorScheme.error,
                       style = MaterialTheme.typography.bodySmall,
                     )

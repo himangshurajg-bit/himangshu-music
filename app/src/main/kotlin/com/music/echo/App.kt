@@ -47,7 +47,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
 import timber.log.Timber
@@ -116,14 +115,14 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
       return
     }
 
+    if (BuildConfig.DEBUG) {
+      Timber.plant(Timber.DebugTree())
+    }
+
     AppContextHolder.initialize(this)
     NewEpisodesWorker.schedule(this)
     echo.music.iad1tya.utils.cipher.CipherDeobfuscator.initialize(this)
     echo.music.iad1tya.utils.YTPlayerUtils.initialize()
-
-    if (BuildConfig.DEBUG) {
-      Timber.plant(Timber.DebugTree())
-    }
 
     applicationScope.launch(Dispatchers.IO) {
       cachedCoilCacheSize =
@@ -165,27 +164,17 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
   private suspend fun initializeSettings() {
     val settings = dataStore.data.first()
     val locale = Locale.getDefault()
-    val languageTag = locale.language
 
-    val currentAudioQuality =
-      settings[AudioQualityKey]?.toEnum(defaultValue = AudioQuality.OPUS) ?: AudioQuality.OPUS
-    val currentDownloadQuality =
-      settings[DownloadQualityKey]?.toEnum(defaultValue = DownloadQuality.YOUTUBE)
-        ?: DownloadQuality.YOUTUBE
-    YouTube.locale =
-      YouTubeLocale(
-        gl =
-          settings[ContentCountryKey]?.takeIf { it != SYSTEM_DEFAULT }
-            ?: locale.country.takeIf { it in CountryCodeToName }
-            ?: "US",
-        hl =
-          settings[ContentLanguageKey]?.takeIf { it != SYSTEM_DEFAULT }
-            ?: locale.language.takeIf { it in LanguageCodeToName }
-            ?: languageTag.takeIf { it in LanguageCodeToName }
-            ?: "en"
-      )
+    // YouTube.locale and YouTube.ipVersion are owned by the observeSettingsChanges()
+    // collectors below (single source of truth, including the app-language setting);
+    // they are intentionally not set here as well.
 
-    if (languageTag == "zh-TW") {
+    // Locale.language is "zh", never "zh-TW", so detect Traditional Chinese via the
+    // script tag or the region instead.
+    if (
+      locale.language == "zh" &&
+        (locale.script == "Hant" || locale.country in setOf("TW", "HK", "MO"))
+    ) {
       KuGou.useTraditionalChinese = true
     }
 
@@ -194,32 +183,47 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
       val password = settings[ProxyPasswordKey].orEmpty()
       val type = settings[ProxyTypeKey].toEnum(defaultValue = Proxy.Type.HTTP)
 
+      val proxyAddress =
+        try {
+          settings[ProxyUrlKey]?.toInetSocketAddress()
+        } catch (e: Exception) {
+          withContext(Dispatchers.Main) {
+            Toast.makeText(this@App, getString(R.string.failed_to_parse_proxy), Toast.LENGTH_SHORT)
+              .show()
+          }
+          reportException(e)
+          null
+        }
+
       if (username.isNotEmpty() || password.isNotEmpty()) {
         if (type == Proxy.Type.HTTP) {
           YouTube.proxyAuth = Credentials.basic(username, password)
+          Authenticator.setDefault(null)
         } else {
+          val expectedHost = proxyAddress?.hostString
+          val expectedPort = proxyAddress?.port ?: -1
           Authenticator.setDefault(
             object : Authenticator() {
-              override fun getPasswordAuthentication(): PasswordAuthentication =
-                PasswordAuthentication(username, password.toCharArray())
+              override fun getPasswordAuthentication(): PasswordAuthentication? {
+                // Only ever answer proxy challenges for the configured proxy itself;
+                // never hand these credentials to arbitrary authentication requests.
+                if (requestorType != Authenticator.RequestorType.PROXY) return null
+                if (expectedHost != null && requestingHost != expectedHost) return null
+                if (expectedPort != -1 && requestingPort != expectedPort) return null
+                return PasswordAuthentication(username, password.toCharArray())
+              }
             }
           )
         }
+      } else {
+        Authenticator.setDefault(null)
       }
-      try {
-        settings[ProxyUrlKey]?.let { YouTube.proxy = Proxy(type, it.toInetSocketAddress()) }
-      } catch (e: Exception) {
-        withContext(Dispatchers.Main) {
-          Toast.makeText(this@App, getString(R.string.failed_to_parse_proxy), Toast.LENGTH_SHORT)
-            .show()
-        }
-        reportException(e)
-      }
+      proxyAddress?.let { YouTube.proxy = Proxy(type, it) }
+    } else {
+      Authenticator.setDefault(null)
     }
 
     YouTube.useLoginForBrowse = settings[UseLoginForBrowse] ?: true
-    YouTube.ipVersion =
-      settings[IpVersionKey]?.toEnum(defaultValue = IpVersion.AUTO) ?: IpVersion.AUTO
 
     // Set playback engine preference
     val engineName = settings[echo.music.iad1tya.constants.PlaybackEngineKey]
@@ -239,7 +243,7 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
         )
         .apply { description = getString(R.string.update_channel_desc) }
     val nm = getSystemService(NotificationManager::class.java)
-    nm.createNotificationChannel(channel)
+    nm?.createNotificationChannel(channel)
   }
 
   private fun observeSettingsChanges() {
@@ -254,11 +258,15 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
         }
         .distinctUntilChanged()
         .collect { visitorData ->
-          YouTube.visitorData =
-            visitorData?.takeIf { it != "null" }
-              ?: YouTube.visitorData().getOrNull()?.also { newVisitorData ->
-                dataStore.edit { settings -> settings[VisitorDataKey] = newVisitorData }
-              }
+          try {
+            YouTube.visitorData =
+              visitorData?.takeIf { it != "null" }
+                ?: YouTube.visitorData().getOrNull()?.also { newVisitorData ->
+                  dataStore.edit { settings -> settings[VisitorDataKey] = newVisitorData }
+                }
+          } catch (e: Exception) {
+            Timber.e(e, "Failed to sync visitor data")
+          }
         }
     }
 
@@ -377,19 +385,9 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
   }
 
   override fun newImageLoader(context: PlatformContext): ImageLoader {
-    val cacheSize =
-      cachedCoilCacheSize
-        ?: runBlocking {
-          dataStore.data
-            .map {
-              (try {
-                it[MaxImageCacheSizeKey]
-              } catch (e: Exception) {
-                null
-              }) ?: 512
-            }
-            .first()
-        }
+    // Fall back to the same 512 MB default the async preload above uses instead of
+    // blocking the calling (usually UI) thread on DataStore disk I/O.
+    val cacheSize = cachedCoilCacheSize ?: 512
     return ImageLoader.Builder(this)
       .apply {
         crossfade(true)
@@ -425,7 +423,7 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
       } else if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
         cache.trimToSize(cache.maxSize / 4)
       }
-    } catch (_: Throwable) {}
+    } catch (_: Exception) {}
   }
 
   companion object {
@@ -445,7 +443,7 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
 
       Timber.d("forgetAccount: Clearing YouTube object auth state")
       Timber.d(
-        "forgetAccount: Before - cookie=${YouTube.cookie?.take(50)}, visitorData=${YouTube.visitorData?.take(20)}, dataSyncId=${YouTube.dataSyncId?.take(20)}"
+        "forgetAccount: Before - cookiePresent=${YouTube.cookie != null}, visitorDataPresent=${YouTube.visitorData != null}, dataSyncIdPresent=${YouTube.dataSyncId != null}"
       )
       YouTube.cookie = null
       YouTube.visitorData = null
@@ -460,8 +458,8 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
         android.webkit.CookieManager.getInstance().apply {
           removeAllCookies { removed ->
             Timber.d("forgetAccount: CookieManager.removeAllCookies callback: removed=$removed")
+            flush()
           }
-          flush()
         }
       }
       Timber.d("forgetAccount: Logout process complete")
