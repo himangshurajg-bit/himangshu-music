@@ -2266,9 +2266,10 @@ class MainActivity : ComponentActivity() {
                       ),
                     modifier = Modifier.fillMaxWidth(),
                   )
-                  pairReq.error?.takeIf { it.isNotBlank() }?.let { errorText ->
+                  val pairError = pairReq.error
+                  if (!pairError.isNullOrBlank()) {
                     Text(
-                      text = errorText,
+                      text = pairError,
                       color = MaterialTheme.colorScheme.error,
                       style = MaterialTheme.typography.bodySmall,
                     )
