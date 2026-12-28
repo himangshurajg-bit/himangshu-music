@@ -1374,12 +1374,12 @@ class MainActivity : ComponentActivity() {
           if (activeIntent != null) {
             handleWidgetAction(activeIntent)
           }
-          val pending = pendingIntent
-          if (pending != null) {
-            handleDeepLinkIntent(pending, navController)
-            handleRecognitionIntent(pending, navController)
-            handleAssistantSearchIntent(pending, navController)
-            handleAodModeIntent(pending, navController)
+          val currentPendingIntent = pendingIntent
+          if (currentPendingIntent != null) {
+            handleDeepLinkIntent(currentPendingIntent, navController)
+            handleRecognitionIntent(currentPendingIntent, navController)
+            handleAssistantSearchIntent(currentPendingIntent, navController)
+            handleAodModeIntent(currentPendingIntent, navController)
             pendingIntent = null
           } else if (
             intent != null &&
