@@ -480,23 +480,19 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
 
       Timber.d("forgetAccount: Clearing YouTube object auth state")
       Timber.d(
-        "forgetAccount: Before - cookiePresent=${YouTube.cookie != null}, visitorDataPresent=${YouTube.visitorData != null}, dataSyncIdPresent=${YouTube.dataSyncId != null}"
+        "forgetAccount: Before - hasCookie=${YouTube.cookie != null}, hasVisitorData=${YouTube.visitorData != null}, hasDataSyncId=${YouTube.dataSyncId != null}"
       )
       YouTube.cookie = null
       YouTube.visitorData = null
       YouTube.dataSyncId = null
       echo.music.iad1tya.utils.InnerTubeXResolver.onSessionChanged()
-      Timber.d(
-        "forgetAccount: After - cookie=${YouTube.cookie}, visitorData=${YouTube.visitorData}, dataSyncId=${YouTube.dataSyncId}"
-      )
 
       Timber.d("forgetAccount: Clearing WebView CookieManager")
       withContext(Dispatchers.Main) {
-        android.webkit.CookieManager.getInstance().apply {
-          removeAllCookies { removed ->
-            Timber.d("forgetAccount: CookieManager.removeAllCookies callback: removed=$removed")
-            flush()
-          }
+        val cookieManager = android.webkit.CookieManager.getInstance()
+        cookieManager.removeAllCookies { removed ->
+          cookieManager.flush()
+          Timber.d("forgetAccount: CookieManager.removeAllCookies callback: removed=$removed")
         }
       }
       Timber.d("forgetAccount: Logout process complete")
