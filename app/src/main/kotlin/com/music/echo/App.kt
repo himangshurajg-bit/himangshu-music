@@ -413,7 +413,10 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
   @OptIn(DelicateCoilApi::class)
   fun updateImageCacheLimit(megabytes: Int) {
     cachedCoilCacheSize = megabytes
+    val previousLoader = imageLoaderRef?.get()
+    imageLoaderRef = null
     SingletonImageLoader.reset()
+    previousLoader?.shutdown()
   }
 
   override fun newImageLoader(context: PlatformContext): ImageLoader {
@@ -455,7 +458,9 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
       } else if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
         cache.trimToSize(cache.maxSize / 4)
       }
-    } catch (_: Exception) {}
+    } catch (e: Exception) {
+      Timber.w(e, "Failed to trim image cache")
+    }
   }
 
   companion object {
