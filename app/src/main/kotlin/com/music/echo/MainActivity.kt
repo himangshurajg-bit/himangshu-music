@@ -1295,17 +1295,20 @@ class MainActivity : ComponentActivity() {
 
         LaunchedEffect(navBackStackEntry) {
           if (inSearchScreen) {
-            val searchQuery =
-              withContext(Dispatchers.IO) {
-                val rawQuery =
-                  navBackStackEntry?.arguments?.getString("query") ?: return@withContext ""
-                try {
-                  URLDecoder.decode(rawQuery, "UTF-8")
-                } catch (e: IllegalArgumentException) {
-                  rawQuery
+            // Hoisted out of withContext; a missing query skips only the query update
+            // (the snippet's early exit), never the trailing scroll/previous-tab logic.
+            val rawQuery = navBackStackEntry?.arguments?.getString("query")
+            if (rawQuery != null) {
+              val searchQuery =
+                withContext(Dispatchers.IO) {
+                  try {
+                    URLDecoder.decode(rawQuery, "UTF-8")
+                  } catch (_: IllegalArgumentException) {
+                    rawQuery
+                  }
                 }
-              }
-            onQueryChange(TextFieldValue(searchQuery, TextRange(searchQuery.length)))
+              onQueryChange(TextFieldValue(searchQuery, TextRange(searchQuery.length)))
+            }
           } else if (
             navigationItems.fastAny { it.route == navBackStackEntry?.destination?.route }
           ) {
