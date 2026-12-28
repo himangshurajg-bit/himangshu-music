@@ -1113,9 +1113,8 @@ class MainActivity : ComponentActivity() {
 
         val shouldShowNavigationBar =
           remember(currentRoute, navigationItemRoutes) {
-            val route = currentRoute
-            route == null ||
-              navigationItemRoutes.contains(route) ||
+            val route = currentRoute ?: return@remember true
+            navigationItemRoutes.contains(route) ||
               route.startsWith("search/") ||
               route.startsWith("album/") ||
               route.startsWith("online_playlist/") ||
