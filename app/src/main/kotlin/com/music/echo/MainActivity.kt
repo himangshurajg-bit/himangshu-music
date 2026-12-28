@@ -356,7 +356,9 @@ class MainActivity : ComponentActivity() {
                 delay(500)
                 if (!isServiceBound || isDestroyed || isFinishing) return@launch
                 try {
-                  clearPlayerConnection()
+                  listenTogetherManager.setPlayerConnection(null)
+                  playerConnection?.dispose()
+                  playerConnection = null
                   playerConnection =
                     PlayerConnection(this@MainActivity, service, database, lifecycleScope)
                   listenTogetherManager.setPlayerConnection(playerConnection)
