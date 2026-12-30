@@ -117,6 +117,12 @@ fun AudioLabScreen(
         }
       },
       actions = {
+        IconButton(onClick = { navController.navigate("stem_splitter") }) {
+          Icon(
+            painter = painterResource(R.drawable.graphic_eq),
+            contentDescription = "Stem Splitter",
+          )
+        }
         if (anyLabEffectOn) {
           TextButton(
             onClick = {
