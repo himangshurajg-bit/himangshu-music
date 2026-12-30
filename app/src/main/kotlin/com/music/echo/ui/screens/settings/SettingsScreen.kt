@@ -220,6 +220,18 @@ fun SettingsScreen(
         ),
       )
     }
+    if (
+      matches("stem splitter", "stem", "vocals", "separate", "instruments", "drums", "bass")
+    ) {
+      add(
+        Material3SettingsItem(
+          icon = painterResource(R.drawable.graphic_eq),
+          title = { Text("Stem Splitter") },
+          description = { Text("Separate vocals, drums, bass & instruments (offline or cloud)") },
+          onClick = { navController.navigate("stem_splitter") },
+        ),
+      )
+    }
     if (matches("extensions", "audio sources", "monochrome", "jiosaavn", "flac", "lossless")) {
       add(
         Material3SettingsItem(
