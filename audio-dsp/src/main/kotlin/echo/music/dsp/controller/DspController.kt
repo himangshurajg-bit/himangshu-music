@@ -3,6 +3,8 @@ package echo.music.dsp.controller
 import androidx.media3.common.audio.AudioProcessor
 import echo.music.dsp.audio.AutomixDuckAudioProcessor
 import echo.music.dsp.audio.CustomEqualizerAudioProcessor
+import echo.music.dsp.audio.ModulatedDelayAudioProcessor
+import echo.music.dsp.audio.ModulatedDelayConfig
 import echo.music.dsp.audio.ReverbPreset
 import echo.music.dsp.audio.SpatialReverbAudioProcessor
 import echo.music.dsp.audio.StereoWidenerAudioProcessor
@@ -14,8 +16,10 @@ data class PlayerDspProcessors(
   val duckProcessor: AutomixDuckAudioProcessor,
   val stereoWidener: StereoWidenerAudioProcessor,
   val spatialReverb: SpatialReverbAudioProcessor,
+  val modulatedDelay: ModulatedDelayAudioProcessor,
 ) {
-  fun asList(): List<AudioProcessor> = listOf(equalizer, duckProcessor, stereoWidener, spatialReverb)
+  fun asList(): List<AudioProcessor> =
+    listOf(equalizer, duckProcessor, stereoWidener, spatialReverb, modulatedDelay)
 }
 
 interface DspController {
@@ -28,6 +32,7 @@ interface DspController {
   val spatial8dEnabled: StateFlow<Boolean>
   val spatial8dSpeed: StateFlow<Float>
   val spatial8dDepth: StateFlow<Float>
+  val modulatedDelayConfig: StateFlow<ModulatedDelayConfig>
 
   /** Returns list of all configured DSP processors for ExoPlayer audio chain */
   fun getAudioProcessors(): List<AudioProcessor>
@@ -57,6 +62,10 @@ interface DspController {
 
   fun removeDuckProcessor(processor: AutomixDuckAudioProcessor)
 
+  fun addModulatedDelay(processor: ModulatedDelayAudioProcessor)
+
+  fun removeModulatedDelay(processor: ModulatedDelayAudioProcessor)
+
   fun applyProfile(profile: SavedEQProfile): Result<Unit>
 
   fun disable()
@@ -70,6 +79,8 @@ interface DspController {
   fun setReverb(preset: ReverbPreset, roomSize: Float = preset.defaultRoomSize, wet: Float = preset.defaultWet)
 
   fun setSpatial8d(enabled: Boolean, speedHz: Float = 0.14f, depth: Float = 0.75f)
+
+  fun setModulatedDelay(config: ModulatedDelayConfig)
 
   fun isInitialized(): Boolean
 

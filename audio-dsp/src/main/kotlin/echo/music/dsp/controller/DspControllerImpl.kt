@@ -5,6 +5,8 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import echo.music.dsp.audio.AutomixDuckAudioProcessor
 import echo.music.dsp.audio.CustomEqualizerAudioProcessor
+import echo.music.dsp.audio.ModulatedDelayAudioProcessor
+import echo.music.dsp.audio.ModulatedDelayConfig
 import echo.music.dsp.audio.ReverbPreset
 import echo.music.dsp.audio.SpatialReverbAudioProcessor
 import echo.music.dsp.audio.StereoWidenerAudioProcessor
@@ -25,6 +27,7 @@ class DspControllerImpl @Inject constructor() : DspController {
   private val widenerProcessors = CopyOnWriteArrayList<StereoWidenerAudioProcessor>()
   private val duckProcessors = CopyOnWriteArrayList<AutomixDuckAudioProcessor>()
   private val spatialReverbProcessors = CopyOnWriteArrayList<SpatialReverbAudioProcessor>()
+  private val modulatedDelayProcessors = CopyOnWriteArrayList<ModulatedDelayAudioProcessor>()
 
   private val _activeProfile = MutableStateFlow<SavedEQProfile?>(null)
   override val activeProfile: StateFlow<SavedEQProfile?> = _activeProfile.asStateFlow()
@@ -53,6 +56,10 @@ class DspControllerImpl @Inject constructor() : DspController {
   private val _spatial8dDepth = MutableStateFlow(0.75f)
   override val spatial8dDepth: StateFlow<Float> = _spatial8dDepth.asStateFlow()
 
+  private val _modulatedDelayConfig = MutableStateFlow(ModulatedDelayConfig.Off)
+  override val modulatedDelayConfig: StateFlow<ModulatedDelayConfig> =
+    _modulatedDelayConfig.asStateFlow()
+
   @Volatile private var pendingProfile: SavedEQProfile? = null
   @Volatile private var shouldDisable: Boolean = false
 
@@ -61,7 +68,12 @@ class DspControllerImpl @Inject constructor() : DspController {
   }
 
   override fun getAudioProcessors(): List<AudioProcessor> {
-    if (eqProcessors.isEmpty() && widenerProcessors.isEmpty() && duckProcessors.isEmpty()) {
+    if (
+      eqProcessors.isEmpty() &&
+        widenerProcessors.isEmpty() &&
+        duckProcessors.isEmpty() &&
+        modulatedDelayProcessors.isEmpty()
+    ) {
       return emptyList()
     }
     val processors = mutableListOf<AudioProcessor>()
@@ -69,6 +81,7 @@ class DspControllerImpl @Inject constructor() : DspController {
     duckProcessors.firstOrNull()?.let { processors.add(it) }
     widenerProcessors.firstOrNull()?.let { processors.add(it) }
     spatialReverbProcessors.firstOrNull()?.let { processors.add(it) }
+    modulatedDelayProcessors.firstOrNull()?.let { processors.add(it) }
     return processors
   }
 
@@ -87,16 +100,21 @@ class DspControllerImpl @Inject constructor() : DspController {
         spatial8dDepth = _spatial8dDepth.value
       }
 
+    val modulatedDelay =
+      ModulatedDelayAudioProcessor().apply { config = _modulatedDelayConfig.value }
+
     addAudioProcessor(eq)
     addDuckProcessor(duck)
     addStereoWidener(widener)
     spatialReverbProcessors.add(spatialReverb)
+    modulatedDelayProcessors.add(modulatedDelay)
 
     return PlayerDspProcessors(
       equalizer = eq,
       duckProcessor = duck,
       stereoWidener = widener,
       spatialReverb = spatialReverb,
+      modulatedDelay = modulatedDelay,
     )
   }
 
@@ -105,6 +123,7 @@ class DspControllerImpl @Inject constructor() : DspController {
     removeDuckProcessor(processors.duckProcessor)
     removeStereoWidener(processors.stereoWidener)
     spatialReverbProcessors.remove(processors.spatialReverb)
+    modulatedDelayProcessors.remove(processors.modulatedDelay)
   }
 
   override fun addAudioProcessor(processor: CustomEqualizerAudioProcessor) {
@@ -152,6 +171,15 @@ class DspControllerImpl @Inject constructor() : DspController {
 
   override fun removeDuckProcessor(processor: AutomixDuckAudioProcessor) {
     duckProcessors.remove(processor)
+  }
+
+  override fun addModulatedDelay(processor: ModulatedDelayAudioProcessor) {
+    processor.config = _modulatedDelayConfig.value
+    modulatedDelayProcessors.add(processor)
+  }
+
+  override fun removeModulatedDelay(processor: ModulatedDelayAudioProcessor) {
+    modulatedDelayProcessors.remove(processor)
   }
 
   override fun applyProfile(profile: SavedEQProfile): Result<Unit> {
@@ -246,6 +274,11 @@ class DspControllerImpl @Inject constructor() : DspController {
     }
   }
 
+  override fun setModulatedDelay(config: ModulatedDelayConfig) {
+    _modulatedDelayConfig.value = config
+    modulatedDelayProcessors.forEach { it.config = config }
+  }
+
   override fun isInitialized(): Boolean = eqProcessors.isNotEmpty()
 
   override fun release() {
@@ -253,6 +286,7 @@ class DspControllerImpl @Inject constructor() : DspController {
     widenerProcessors.clear()
     duckProcessors.clear()
     spatialReverbProcessors.clear()
+    modulatedDelayProcessors.clear()
     Timber.tag(TAG).d("All DSP processors released")
   }
 }

@@ -1,6 +1,7 @@
 package echo.music.iad1tya.playback.smart
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
@@ -57,6 +58,35 @@ object CrossmixPlanner {
   /** Resolves effective crossfade duration in milliseconds given base slider seconds and length preset. */
   fun effectiveDurationMs(baseSeconds: Float, length: CrossmixLength): Long {
     val clamped = (baseSeconds * length.multiplier).coerceIn(1.5f, 18f)
+    return (clamped * 1000f).toLong()
+  }
+
+  /**
+   * BPM/key-aware duration (adapted from the SimpMusic v2.8.0-v2.9.0 feature specs,
+   * GPL-3.0; "Based on SimpMusic by maxrave-dev"): close tempos in the same key can
+   * blend longer, clashing tempos shorter. Falls back to [effectiveDurationMs] when
+   * either BPM is unknown. Track BPM/key metadata is not wired yet, so callers
+   * currently pass nulls and get the existing behavior. DJ filter sweeps already
+   * live in the playback module's CrossmixStyles FxParams and are not duplicated here.
+   */
+  fun autoDurationMs(
+    baseSeconds: Float,
+    length: CrossmixLength,
+    outgoingBpm: Float?,
+    incomingBpm: Float?,
+    sameKey: Boolean,
+  ): Long {
+    if (outgoingBpm == null || incomingBpm == null) {
+      return effectiveDurationMs(baseSeconds, length)
+    }
+    val bpmDiff = abs(outgoingBpm - incomingBpm)
+    val targetSeconds =
+      when {
+        sameKey && bpmDiff <= 6f -> 10f
+        bpmDiff <= 12f -> 7f
+        else -> 4f
+      }
+    val clamped = (targetSeconds * length.multiplier).coerceIn(1.5f, 18f)
     return (clamped * 1000f).toLong()
   }
 
