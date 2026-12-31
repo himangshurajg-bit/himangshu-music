@@ -58,7 +58,10 @@ import echo.music.iad1tya.ui.player.InlineLyricsView
 import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.isNothingTheme
 import echo.music.iad1tya.ui.theme.nothing
+import echo.music.iad1tya.ui.component.glass.ArtworkGlowPulseMath
+import echo.music.iad1tya.ui.component.glass.rememberArtworkBassPulse
 import echo.music.iad1tya.utils.rememberPreference
+import echo.music.iad1tya.utils.rememberPreferenceWithLoadedState
 import kotlin.math.abs
 
 @Composable
@@ -156,7 +159,24 @@ fun AmbientModeScreen(navController: NavController) {
   ) {
     val isNothing = MaterialTheme.isNothingTheme
     val nothingTokens = MaterialTheme.nothing
-    AmbientGlowBackground(mediaMetadata = mediaMetadata, modifier = Modifier.fillMaxSize())
+    val (artworkGlowPulseEnabledState, artworkGlowPulseLoadedState) =
+      rememberPreferenceWithLoadedState(
+        ArtworkGlowBassPulseKey,
+        defaultValue = ArtworkGlowPulseMath.DEFAULT_PULSE_ENABLED,
+      )
+    val artworkGlowPulseEnabled by artworkGlowPulseEnabledState
+    val artworkGlowPulseLoaded by artworkGlowPulseLoadedState
+    val dataSaverEnabled by rememberPreference(DataSaverEnabledKey, defaultValue = false)
+    val artworkBassPulse =
+      rememberArtworkBassPulse(
+        playerConnection = playerConnection,
+        enabled = artworkGlowPulseLoaded && artworkGlowPulseEnabled && !dataSaverEnabled,
+      )
+    AmbientGlowBackground(
+      mediaMetadata = mediaMetadata,
+      modifier = Modifier.fillMaxSize(),
+      bassPulse = artworkBassPulse,
+    )
     Row(
       modifier = Modifier.fillMaxSize().safeDrawingPadding(),
       verticalAlignment = Alignment.CenterVertically,

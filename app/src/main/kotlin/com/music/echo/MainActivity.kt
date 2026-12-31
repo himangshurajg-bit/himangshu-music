@@ -2107,15 +2107,14 @@ class MainActivity : ComponentActivity() {
                 // tiles, and nothing outside settings does. The provider wraps the NavHost itself,
                 // because the NavHost's trailing lambda is a NavGraphBuilder scope, not a composable.
                 val onSettingsRoute = currentRoute?.startsWith("settings") == true
-                // Home gets the same live ambient glow as Settings (requested Dec 26): the
-                // orbiting colour washes and current-track tint now light Home as well. The
-                // stronger lit-tile rim stays Settings-only via LocalSettingsGlass below.
-                val onHomeRoute = currentRoute == Screens.Home.route
                 CompositionLocalProvider(LocalSettingsGlass provides onSettingsRoute) {
                   Box(modifier = Modifier.fillMaxSize()) {
-                    if (onSettingsRoute || onHomeRoute) {
-                      SettingsAmbientGlow(modifier = Modifier.fillMaxSize())
-                    }
+                    // App-wide artwork glow behind every screen: slow orbiting washes in the
+                    // current artwork's colours, swelling with the bass while music plays. The
+                    // glow self-gates on its loaded setting inside SettingsAmbientGlow, and a
+                    // screen with an opaque background of its own simply covers the layer. The
+                    // stronger lit-tile rim stays Settings-only via LocalSettingsGlass above.
+                    SettingsAmbientGlow(modifier = Modifier.fillMaxSize())
                 NavHost(
                   navController = navController,
                   startDestination =

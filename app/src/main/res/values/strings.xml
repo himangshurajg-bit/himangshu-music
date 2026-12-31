@@ -622,6 +622,14 @@
     <string name="liquid_glass_depth_effect">Depth Effect</string>
     <string name="liquid_glass_surface_opacity">Surface Opacity</string>
     <string name="liquid_glass_surface_opacity_desc">Opacity of the glass tint overlay for readability</string>
+    <string name="liquid_glass_tint">Glass tint</string>
+    <string name="liquid_glass_tint_desc">How tinted glass surfaces look, from clear to fully tinted</string>
+    <string name="liquid_glass_tint_clear">Clear</string>
+    <string name="liquid_glass_tint_tinted">Tinted</string>
+    <string name="artwork_glow_background">Artwork glow background</string>
+    <string name="artwork_glow_background_desc">Animated colours from the current artwork behind every screen</string>
+    <string name="artwork_glow_bass_pulse">Pulse glow with the bass</string>
+    <string name="artwork_glow_bass_pulse_desc">Make the artwork glow swell with the beat while music plays</string>
     <string name="liquid_glass_surface_tint">Surface Tint</string>
     <string name="liquid_glass_surface_tint_desc">Tint color applied to the glass surface</string>
     <string name="liquid_glass_text_color">Glass Text Color</string>
