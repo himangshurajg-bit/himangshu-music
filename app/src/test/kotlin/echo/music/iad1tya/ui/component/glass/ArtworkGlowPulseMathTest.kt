@@ -21,25 +21,57 @@ class ArtworkGlowPulseMathTest {
     assertEquals(8, ArtworkGlowPulseMath.bassEndBin(1024))
   }
 
+  // Android FFT layout: bin k is the signed pair at indices 2k (real) and 2k+1 (imaginary),
+  // after the DC pair at 0..1. A real-part-only value of 100 therefore reads 100/180.
+  private fun frameWithBassBin(bin: Int, real: Int, imaginary: Int): ByteArray {
+    val fft = ByteArray(1024)
+    fft[bin * 2] = real.toByte()
+    fft[bin * 2 + 1] = imaginary.toByte()
+    return fft
+  }
+
   @Test
   fun silenceReadsZeroAndLoudBassReadsHigh() {
     val silent = ByteArray(1024)
     assertEquals(0f, ArtworkGlowPulseMath.bassLevelFromFft(silent, 1024), 0.001f)
 
     val loudBass = ByteArray(1024)
-    for (bin in 2..8) loudBass[bin] = 204.toByte() // unsigned 204 of 255
-    assertEquals(0.8f, ArtworkGlowPulseMath.bassLevelFromFft(loudBass, 1024), 0.001f)
+    for (bin in 2..8) loudBass[bin * 2] = 100.toByte()
+    assertEquals(100f / 180f, ArtworkGlowPulseMath.bassLevelFromFft(loudBass, 1024), 0.001f)
+  }
+
+  @Test
+  fun bassMagnitudeUsesBothRealAndImaginaryParts() {
+    // Bins 2..8 are averaged (7 bins at capture 1024), so one bin at 100 of 180 reads 1/7 of it.
+    val expected = (100f / 180f) / 7f
+    assertEquals(
+      expected,
+      ArtworkGlowPulseMath.bassLevelFromFft(frameWithBassBin(3, real = 100, imaginary = 0), 1024),
+      0.001f,
+    )
+    // Imaginary-only energy is the same magnitude: the pulse must not depend on waveform phase.
+    assertEquals(
+      expected,
+      ArtworkGlowPulseMath.bassLevelFromFft(frameWithBassBin(3, real = 0, imaginary = 100), 1024),
+      0.001f,
+    )
+    // A negative component is negative energy in that part, not a near-maximum unsigned byte.
+    assertEquals(
+      expected,
+      ArtworkGlowPulseMath.bassLevelFromFft(frameWithBassBin(3, real = -100, imaginary = 0), 1024),
+      0.001f,
+    )
   }
 
   @Test
   fun onlyBassBinsCount() {
     val fft = ByteArray(1024)
-    for (bin in 2..8) fft[bin] = 204.toByte()
+    for (bin in 2..8) fft[bin * 2] = 100.toByte()
     // DC, the first bin and every high bin screaming must not move the bass level.
     fft[0] = 255.toByte()
     fft[1] = 255.toByte()
     for (bin in 100..200) fft[bin] = 255.toByte()
-    assertEquals(0.8f, ArtworkGlowPulseMath.bassLevelFromFft(fft, 1024), 0.001f)
+    assertEquals(100f / 180f, ArtworkGlowPulseMath.bassLevelFromFft(fft, 1024), 0.001f)
   }
 
   @Test

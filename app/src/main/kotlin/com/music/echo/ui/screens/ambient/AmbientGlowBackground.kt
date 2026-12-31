@@ -40,11 +40,14 @@ import echo.music.iad1tya.ui.theme.nothing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Resting bass pulse for callers that supply none (previews); it is only ever read. */
+private val RestingArtworkBassPulse: State<Float> = mutableStateOf(0f)
+
 @Composable
 fun AmbientGlowBackground(
   mediaMetadata: MediaMetadata?,
   modifier: Modifier = Modifier,
-  bassPulse: State<Float> = mutableStateOf(0f),
+  bassPulse: State<Float> = RestingArtworkBassPulse,
 ) {
   val isNothing = MaterialTheme.isNothingTheme
   var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }

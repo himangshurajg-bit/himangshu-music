@@ -1567,8 +1567,20 @@ class MainActivity : ComponentActivity() {
         // One shared bass pulse for every artwork-glow surface (root glow, ambient mode and
         // the expanded player): a single Visualizer on the playback session feeds them all
         // through LocalArtworkBassPulse instead of each surface creating its own. Active only
-        // while a surface can show it (app-wide glow on, or the ambient route) and never
-        // under data saver; the player uses its own gated instance when this provides null.
+        // while a surface can show it (app-wide glow on, or the ambient route), motion is
+        // allowed (in-app animations on and the system animator scale non-zero, matching
+        // rememberGlassMotion) and never under data saver; the player and ambient surfaces
+        // use their own gated instances when this provides null.
+        val sharedSystemAnimatorScale =
+          remember(context) {
+            runCatching {
+              android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+              )
+            }.getOrDefault(1f)
+          }
         val (sharedGlowEnabledState, sharedGlowLoadedState) =
           rememberPreferenceWithLoadedState(
             ArtworkGlowBackgroundKey,
@@ -1588,6 +1600,9 @@ class MainActivity : ComponentActivity() {
         val sharedBassPulseActive =
           sharedPulseLoaded &&
             sharedPulseEnabled &&
+            animationsLoaded &&
+            animationsEnabled &&
+            sharedSystemAnimatorScale > 0f &&
             !sharedPulseDataSaverEnabled &&
             ((sharedGlowLoaded && sharedGlowEnabled) || currentRoute == "ambient_mode")
         val sharedArtworkBassPulse =

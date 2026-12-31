@@ -38,6 +38,7 @@ import echo.music.iad1tya.utils.rememberPreference
 import echo.music.iad1tya.utils.rememberPreferenceWithLoadedState
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -117,7 +118,7 @@ fun SettingsAmbientGlow(modifier: Modifier = Modifier) {
     }
     val extracted =
       withContext(Dispatchers.IO) {
-        runCatching {
+        try {
           val request =
             ImageRequest.Builder(context)
               .data(artworkUrl)
@@ -126,7 +127,7 @@ fun SettingsAmbientGlow(modifier: Modifier = Modifier) {
               .memoryCacheKey("artwork_glow_${mediaMetadata?.id}")
               .build()
           val bitmap =
-            context.imageLoader.execute(request).image?.toBitmap() ?: return@runCatching null
+            context.imageLoader.execute(request).image?.toBitmap() ?: return@withContext null
           val palette =
             Palette.from(bitmap).maximumColorCount(8).resizeBitmapArea(96 * 96).generate()
           val transparent = Color.Transparent.toArgb()
@@ -141,8 +142,13 @@ fun SettingsAmbientGlow(modifier: Modifier = Modifier) {
             .map { Color(it) }
             .distinct()
             .take(6)
+        } catch (e: CancellationException) {
+          // A superseded track cancelled this load: propagate instead of publishing empty
+          // colours over the newer track's.
+          throw e
+        } catch (e: Exception) {
+          null
         }
-          .getOrNull()
       }
     artworkColors = extracted.orEmpty()
   }

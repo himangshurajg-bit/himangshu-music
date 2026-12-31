@@ -1,6 +1,7 @@
 package echo.music.iad1tya.ui.component.glass
 
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 /**
  * Pure math for the app-wide artwork glow and its bass pulse.
@@ -67,18 +68,31 @@ object ArtworkGlowPulseMath {
 
   /**
    * Raw bass level 0..1 from one Visualizer FFT frame: the mean magnitude of the bass bins
-   * (bin 2 up to [bassEndBin]), each an unsigned byte 0..255. Silence reads 0.
+   * (bin 2 up to [bassEndBin]). Android packs each bin as a signed real/imaginary byte pair
+   * (bin k at indices 2k and 2k+1, after the DC pair), so a bin's level is the magnitude of
+   * that pair, not either byte alone: reading single bytes unsigned would turn every negative
+   * component into a near-maximum reading and make the pulse follow waveform phase instead of
+   * the beat envelope. Silence reads 0; a full-scale bin reads about 1.
    */
   fun bassLevelFromFft(fft: ByteArray, captureSize: Int): Float {
-    if (fft.size < 4 || captureSize < 4) return 0f
-    val end = bassEndBin(captureSize).coerceAtMost(fft.size - 1)
-    if (end < 2) return 0f
+    if (fft.size < 6 || captureSize < 4) return 0f
+    val end = bassEndBin(captureSize)
     var sum = 0f
+    var bins = 0
     for (bin in 2..end) {
-      sum += (fft[bin].toInt() and 0xFF) / 255f
+      val realIndex = bin * 2
+      if (realIndex + 1 >= fft.size) break
+      val real = fft[realIndex].toInt().toFloat()
+      val imaginary = fft[realIndex + 1].toInt().toFloat()
+      sum += sqrt(real * real + imaginary * imaginary) / MAX_BIN_MAGNITUDE
+      bins++
     }
-    return (sum / (end - 1)).coerceIn(0f, 1f)
+    if (bins == 0) return 0f
+    return (sum / bins).coerceIn(0f, 1f)
   }
+
+  /** Magnitude of a full-scale signed byte pair: sqrt(127^2 + 127^2), rounded. */
+  private const val MAX_BIN_MAGNITUDE = 180f
 
   /** How much a wash's alpha grows at pulse 1. At rest (or under reduced motion) this is 1. */
   fun alphaScale(pulse: Float, motionEnabled: Boolean): Float {

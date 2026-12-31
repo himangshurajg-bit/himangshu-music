@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -127,6 +128,14 @@ fun GlassEffectSettings(
   // switch on, and not the Nothing theme (which forces glass off in MainActivity).
   val isNothingTheme = MaterialTheme.isNothingTheme
   val glassTintSliderEnabled = globalEnabled && !isNothingTheme
+  // The stored value only moves after the DataStore write lands, which would make the thumb
+  // lag and snap back during a drag. Keep an immediate local value for the thumb (and the
+  // percentage), synced from the stored setting whenever the user is not dragging.
+  var tintSliderValue by remember { mutableFloatStateOf(surfaceOpacity.coerceIn(0f, 1f)) }
+  var tintSliderDragging by remember { mutableStateOf(false) }
+  LaunchedEffect(surfaceOpacity) {
+    if (!tintSliderDragging) tintSliderValue = surfaceOpacity.coerceIn(0f, 1f)
+  }
 
   var showVibrancyDialog by rememberSaveable { mutableStateOf(false) }
   var showBlurRadiusDialog by rememberSaveable { mutableStateOf(false) }
@@ -333,15 +342,20 @@ fun GlassEffectSettings(
             title = { Text(stringResource(R.string.liquid_glass_tint)) },
             description = {
               Text(
-                "${(surfaceOpacity * 100).roundToInt()}% · " +
+                "${(tintSliderValue * 100).roundToInt()}% · " +
                   stringResource(R.string.liquid_glass_tint_desc),
               )
             },
             trailingContent = {
               Column(modifier = Modifier.width(168.dp)) {
                 Slider(
-                  value = surfaceOpacity,
-                  onValueChange = onSurfaceOpacityChange,
+                  value = tintSliderValue,
+                  onValueChange = { value ->
+                    tintSliderDragging = true
+                    tintSliderValue = value
+                    onSurfaceOpacityChange(value)
+                  },
+                  onValueChangeFinished = { tintSliderDragging = false },
                   valueRange = 0f..1f,
                   enabled = glassTintSliderEnabled,
                   modifier = Modifier.fillMaxWidth(),
