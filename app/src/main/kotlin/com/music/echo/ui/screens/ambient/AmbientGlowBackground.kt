@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,13 +34,21 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
 import echo.music.iad1tya.models.MediaMetadata
+import echo.music.iad1tya.ui.component.glass.ArtworkGlowPulseMath
 import echo.music.iad1tya.ui.theme.isNothingTheme
 import echo.music.iad1tya.ui.theme.nothing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Resting bass pulse for callers that supply none (previews); it is only ever read. */
+private val RestingArtworkBassPulse: State<Float> = mutableStateOf(0f)
+
 @Composable
-fun AmbientGlowBackground(mediaMetadata: MediaMetadata?, modifier: Modifier = Modifier) {
+fun AmbientGlowBackground(
+  mediaMetadata: MediaMetadata?,
+  modifier: Modifier = Modifier,
+  bassPulse: State<Float> = RestingArtworkBassPulse,
+) {
   val isNothing = MaterialTheme.isNothingTheme
   var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
   val context = LocalContext.current
@@ -153,6 +162,13 @@ fun AmbientGlowBackground(mediaMetadata: MediaMetadata?, modifier: Modifier = Mo
       val o6y = oscillate(0.5f, 0.7f, 0.62f, 1.0f)
       val r6 = oscillate(0.8f, 1.8f, 0.69f, 1.0f)
 
+      // Bass pulse from the playback session (AmbientModeScreen): each wash swells a
+      // little on the hit and settles between hits. Read here with the orbit values, so
+      // this subtree's existing per-frame animation carries it without new recomposition.
+      val pulse by bassPulse
+      val pulseAlphaScale = ArtworkGlowPulseMath.alphaScale(pulse, motionEnabled = true)
+      val pulseRadiusScale = ArtworkGlowPulseMath.radiusScale(pulse, motionEnabled = true)
+
       Box(
         modifier =
           Modifier.fillMaxSize().drawWithCache {
@@ -163,44 +179,44 @@ fun AmbientGlowBackground(mediaMetadata: MediaMetadata?, modifier: Modifier = Mo
             val brush1 =
               Brush.radialGradient(
                 colors =
-                  listOf(color1.copy(alpha = 0.85f), color1.copy(alpha = 0.5f), Color.Transparent),
+                  listOf(color1.copy(alpha = (0.85f * pulseAlphaScale).coerceAtMost(1f)), color1.copy(alpha = (0.5f * pulseAlphaScale).coerceAtMost(1f)), Color.Transparent),
                 center = Offset(width * o1x, height * o1y),
-                radius = width * r1,
+                radius = width * r1 * pulseRadiusScale,
               )
             val brush2 =
               Brush.radialGradient(
                 colors =
-                  listOf(color2.copy(alpha = 0.8f), color2.copy(alpha = 0.45f), Color.Transparent),
+                  listOf(color2.copy(alpha = (0.8f * pulseAlphaScale).coerceAtMost(1f)), color2.copy(alpha = (0.45f * pulseAlphaScale).coerceAtMost(1f)), Color.Transparent),
                 center = Offset(width * o2x, height * o2y),
-                radius = width * r2,
+                radius = width * r2 * pulseRadiusScale,
               )
             val brush3 =
               Brush.radialGradient(
                 colors =
-                  listOf(color3.copy(alpha = 0.75f), color3.copy(alpha = 0.4f), Color.Transparent),
+                  listOf(color3.copy(alpha = (0.75f * pulseAlphaScale).coerceAtMost(1f)), color3.copy(alpha = (0.4f * pulseAlphaScale).coerceAtMost(1f)), Color.Transparent),
                 center = Offset(width * o3x, height * o3y),
-                radius = width * r3,
+                radius = width * r3 * pulseRadiusScale,
               )
             val brush4 =
               Brush.radialGradient(
                 colors =
-                  listOf(color4.copy(alpha = 0.7f), color4.copy(alpha = 0.35f), Color.Transparent),
+                  listOf(color4.copy(alpha = (0.7f * pulseAlphaScale).coerceAtMost(1f)), color4.copy(alpha = (0.35f * pulseAlphaScale).coerceAtMost(1f)), Color.Transparent),
                 center = Offset(width * o4x, height * o4y),
-                radius = width * r4,
+                radius = width * r4 * pulseRadiusScale,
               )
             val brush5 =
               Brush.radialGradient(
                 colors =
-                  listOf(color5.copy(alpha = 0.65f), color5.copy(alpha = 0.3f), Color.Transparent),
+                  listOf(color5.copy(alpha = (0.65f * pulseAlphaScale).coerceAtMost(1f)), color5.copy(alpha = (0.3f * pulseAlphaScale).coerceAtMost(1f)), Color.Transparent),
                 center = Offset(width * o5x, height * o5y),
-                radius = width * r5,
+                radius = width * r5 * pulseRadiusScale,
               )
             val brush6 =
               Brush.radialGradient(
                 colors =
-                  listOf(color6.copy(alpha = 0.6f), color6.copy(alpha = 0.25f), Color.Transparent),
+                  listOf(color6.copy(alpha = (0.6f * pulseAlphaScale).coerceAtMost(1f)), color6.copy(alpha = (0.25f * pulseAlphaScale).coerceAtMost(1f)), Color.Transparent),
                 center = Offset(width * o6x, height * o6y),
-                radius = width * r6,
+                radius = width * r6 * pulseRadiusScale,
               )
 
             onDrawBehind {

@@ -1,6 +1,8 @@
 package echo.music.iad1tya.ui.screens.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,8 +63,10 @@ import echo.music.iad1tya.ui.component.EchoSwitch
 import echo.music.iad1tya.ui.component.IconButton as AppIconButton
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
+import echo.music.iad1tya.ui.theme.isNothingTheme
 import echo.music.iad1tya.ui.utils.backToMain
 import echo.music.iad1tya.utils.rememberPreference
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,12 +124,23 @@ fun GlassEffectSettings(
     rememberPreference(UseFloatingNavBarKey, defaultValue = false)
   val (collapseNavBarOnScroll, onCollapseNavBarOnScrollChange) =
     rememberPreference(CollapseNavBarOnScrollKey, defaultValue = true)
+  // The inline tint slider below only bites while glass is actually on screen: the master
+  // switch on, and not the Nothing theme (which forces glass off in MainActivity).
+  val isNothingTheme = MaterialTheme.isNothingTheme
+  val glassTintSliderEnabled = globalEnabled && !isNothingTheme
+  // The stored value only moves after the DataStore write lands, which would make the thumb
+  // lag and snap back during a drag. Keep an immediate local value for the thumb (and the
+  // percentage), synced from the stored setting whenever the user is not dragging.
+  var tintSliderValue by remember { mutableFloatStateOf(surfaceOpacity.coerceIn(0f, 1f)) }
+  var tintSliderDragging by remember { mutableStateOf(false) }
+  LaunchedEffect(surfaceOpacity) {
+    if (!tintSliderDragging) tintSliderValue = surfaceOpacity.coerceIn(0f, 1f)
+  }
 
   var showVibrancyDialog by rememberSaveable { mutableStateOf(false) }
   var showBlurRadiusDialog by rememberSaveable { mutableStateOf(false) }
   var showLensHeightDialog by rememberSaveable { mutableStateOf(false) }
   var showLensAmountDialog by rememberSaveable { mutableStateOf(false) }
-  var showSurfaceOpacityDialog by rememberSaveable { mutableStateOf(false) }
   var showSurfaceTintDialog by rememberSaveable { mutableStateOf(false) }
   var showTextColorDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -316,11 +333,50 @@ fun GlassEffectSettings(
             description = { Text(stringResource(R.string.liquid_glass_surface_tint_desc)) },
             onClick = { showSurfaceTintDialog = true },
           ),
+          // Inline clear-to-tinted slider (was a tap-to-open dialog): dragging it writes the
+          // same surface-opacity setting live, so every glass surface — player, mini player,
+          // navigation bar and the live preview — re-tints at once. 0 is fully clear (blur and
+          // lens only), 1 is the full tint colour.
           Material3SettingsItem(
             icon = painterResource(R.drawable.tune),
-            title = { Text(stringResource(R.string.liquid_glass_surface_opacity)) },
-            description = { Text(stringResource(R.string.liquid_glass_surface_opacity_desc)) },
-            onClick = { showSurfaceOpacityDialog = true },
+            title = { Text(stringResource(R.string.liquid_glass_tint)) },
+            description = {
+              Text(
+                "${(tintSliderValue * 100).roundToInt()}% · " +
+                  stringResource(R.string.liquid_glass_tint_desc),
+              )
+            },
+            trailingContent = {
+              Column(modifier = Modifier.width(168.dp)) {
+                Slider(
+                  value = tintSliderValue,
+                  onValueChange = { value ->
+                    tintSliderDragging = true
+                    tintSliderValue = value
+                    onSurfaceOpacityChange(value)
+                  },
+                  onValueChangeFinished = { tintSliderDragging = false },
+                  valueRange = 0f..1f,
+                  enabled = glassTintSliderEnabled,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                  Text(
+                    text = stringResource(R.string.liquid_glass_tint_clear),
+                    style = MaterialTheme.typography.labelSmall,
+                  )
+                  Text(
+                    text = stringResource(R.string.liquid_glass_tint_tinted),
+                    style = MaterialTheme.typography.labelSmall,
+                  )
+                }
+              }
+            },
+            enabled = glassTintSliderEnabled,
+            onClick = null,
           ),
           Material3SettingsItem(
             icon = painterResource(R.drawable.ic_text_color),
@@ -604,58 +660,6 @@ fun GlassEffectSettings(
       ) {
         Text(
           text = stringResource(R.string.liquid_glass_lens_amount),
-          style = MaterialTheme.typography.headlineSmall,
-          modifier = Modifier.padding(bottom = 16.dp),
-        )
-        Text(
-          text = "%.2f".format(tempValue),
-          style = MaterialTheme.typography.bodyLarge,
-          modifier = Modifier.padding(bottom = 16.dp),
-        )
-        Slider(
-          value = tempValue,
-          onValueChange = { tempValue = it },
-          valueRange = 0f..1f,
-          modifier = Modifier.fillMaxWidth(),
-        )
-      }
-    }
-  }
-
-  if (showSurfaceOpacityDialog) {
-    var tempValue by remember { mutableFloatStateOf(surfaceOpacity) }
-    DefaultDialog(
-      onDismiss = {
-        tempValue = surfaceOpacity
-        showSurfaceOpacityDialog = false
-      },
-      buttons = {
-        TextButton(onClick = { tempValue = 0.4f }) { Text(stringResource(R.string.reset)) }
-        Spacer(modifier = Modifier.weight(1f))
-        TextButton(
-          onClick = {
-            tempValue = surfaceOpacity
-            showSurfaceOpacityDialog = false
-          },
-        ) {
-          Text(stringResource(android.R.string.cancel))
-        }
-        TextButton(
-          onClick = {
-            onSurfaceOpacityChange(tempValue)
-            showSurfaceOpacityDialog = false
-          },
-        ) {
-          Text(stringResource(android.R.string.ok))
-        }
-      },
-    ) {
-      Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(16.dp),
-      ) {
-        Text(
-          text = stringResource(R.string.liquid_glass_surface_opacity),
           style = MaterialTheme.typography.headlineSmall,
           modifier = Modifier.padding(bottom = 16.dp),
         )

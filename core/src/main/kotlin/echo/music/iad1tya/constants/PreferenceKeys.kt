@@ -959,6 +959,12 @@ val LiquidGlassPlayerEnabledKey = booleanPreferencesKey("liquidGlassPlayerEnable
 val LiquidGlassMiniPlayerEnabledKey = booleanPreferencesKey("liquidGlassMiniPlayerEnabled")
 val LiquidGlassNavBarEnabledKey = booleanPreferencesKey("liquidGlassNavBarEnabled")
 
+// App-wide artwork glow: animated washes in the current artwork colours behind every
+// screen, with an optional pulse that swells with the song bass. Both default on (the
+// washes already backed Home/Settings); each can be turned off in Settings > Appearance.
+val ArtworkGlowBackgroundKey = booleanPreferencesKey("artwork_glow_background")
+val ArtworkGlowBassPulseKey = booleanPreferencesKey("artwork_glow_bass_pulse")
+
 val UseFloatingNavBarKey = booleanPreferencesKey("useFloatingNavBar")
 val CollapseNavBarOnScrollKey = booleanPreferencesKey("collapseNavBarOnScroll")
 val SavedAccountsKey = stringPreferencesKey("savedAccounts")

@@ -26,6 +26,7 @@ import echo.music.iad1tya.ui.component.PlayerLivePreviewCard
 import echo.music.iad1tya.ui.component.PlayerPreviewPart
 import echo.music.iad1tya.ui.component.PlayerPreviewState
 import echo.music.iad1tya.ui.component.WinterSnowfallMath
+import echo.music.iad1tya.ui.component.glass.ArtworkGlowPulseMath
 import echo.music.iad1tya.ui.component.playerLivePreviewHeight
 import echo.music.iad1tya.ui.component.previewPartTargetName
 import echo.music.iad1tya.ui.utils.LocalHighlightRequest
@@ -146,6 +147,8 @@ import echo.music.iad1tya.constants.ThumbnailCornerRadiusKey
 import echo.music.iad1tya.constants.UseNewPlayerDesignKey
 import echo.music.iad1tya.constants.WavyPlayPauseKey
 import echo.music.iad1tya.constants.WinterSnowEnabledKey
+import echo.music.iad1tya.constants.ArtworkGlowBackgroundKey
+import echo.music.iad1tya.constants.ArtworkGlowBassPulseKey
 import echo.music.iad1tya.ui.component.DefaultDialog
 import echo.music.iad1tya.ui.component.EnumDialog
 import echo.music.iad1tya.ui.component.IconButton
@@ -227,6 +230,16 @@ fun AppearanceSettings(
     rememberPreference(echo.music.iad1tya.constants.EnableHighRefreshRateKey, defaultValue = true)
   val (winterSnowEnabled, onWinterSnowEnabledChange) =
     rememberPreference(WinterSnowEnabledKey, defaultValue = WinterSnowfallMath.DEFAULT_ENABLED)
+  val (artworkGlowEnabled, onArtworkGlowEnabledChange) =
+    rememberPreference(
+      ArtworkGlowBackgroundKey,
+      defaultValue = ArtworkGlowPulseMath.DEFAULT_ENABLED,
+    )
+  val (artworkGlowPulseEnabled, onArtworkGlowPulseEnabledChange) =
+    rememberPreference(
+      ArtworkGlowBassPulseKey,
+      defaultValue = ArtworkGlowPulseMath.DEFAULT_PULSE_ENABLED,
+    )
   val (launchIntro, onLaunchIntroChange) = rememberPreference(LaunchIntroKey, defaultValue = false)
   val (launchIntroStyleSaved, onLaunchIntroStyleChange) =
     rememberEnumPreference(LaunchIntroStyleKey, defaultValue = LaunchIntroStyle.CODED)
@@ -1361,6 +1374,61 @@ fun AppearanceSettings(
                       title = { Text(stringResource(R.string.liquid_glass)) },
                       description = { Text(stringResource(R.string.liquid_glass_hub_desc)) },
                       onClick = { navController.navigate("settings/appearance/liquidglass") },
+                    ),
+                  )
+                  add(
+                    Material3SettingsItem(
+                      isHighlighted =
+                        (activeHighlightKey == stringResource(R.string.artwork_glow_background)),
+                      icon = painterResource(R.drawable.palette),
+                      title = { Text(stringResource(R.string.artwork_glow_background)) },
+                      description = { Text(stringResource(R.string.artwork_glow_background_desc)) },
+                      trailingContent = {
+                        Switch(
+                          checked = artworkGlowEnabled,
+                          onCheckedChange = onArtworkGlowEnabledChange,
+                          thumbContent = {
+                            Icon(
+                              painter =
+                                painterResource(
+                                  id = if (artworkGlowEnabled) R.drawable.check else R.drawable.close,
+                                ),
+                              contentDescription = null,
+                              modifier = Modifier.size(SwitchDefaults.IconSize),
+                            )
+                          },
+                        )
+                      },
+                      onClick = { onArtworkGlowEnabledChange(!artworkGlowEnabled) },
+                    ),
+                  )
+                  // The bass pulse also drives the player and ambient-mode glows, so it stays
+                  // switchable even when the app-wide glow background above is off.
+                  add(
+                    Material3SettingsItem(
+                      isHighlighted =
+                        (activeHighlightKey == stringResource(R.string.artwork_glow_bass_pulse)),
+                      icon = painterResource(R.drawable.tune),
+                      title = { Text(stringResource(R.string.artwork_glow_bass_pulse)) },
+                      description = { Text(stringResource(R.string.artwork_glow_bass_pulse_desc)) },
+                      trailingContent = {
+                        Switch(
+                          checked = artworkGlowPulseEnabled,
+                          onCheckedChange = onArtworkGlowPulseEnabledChange,
+                          thumbContent = {
+                            Icon(
+                              painter =
+                                painterResource(
+                                  id =
+                                    if (artworkGlowPulseEnabled) R.drawable.check else R.drawable.close,
+                                ),
+                              contentDescription = null,
+                              modifier = Modifier.size(SwitchDefaults.IconSize),
+                            )
+                          },
+                        )
+                      },
+                      onClick = { onArtworkGlowPulseEnabledChange(!artworkGlowPulseEnabled) },
                     ),
                   )
                   add(

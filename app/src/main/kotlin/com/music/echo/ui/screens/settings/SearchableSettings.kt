@@ -1827,6 +1827,24 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/appearance/liquidglass",
     ),
     SearchableSetting(
+      stringResource(R.string.artwork_glow_background),
+      stringResource(R.string.artwork_glow_background_desc),
+      "Appearance",
+      "settings/appearance",
+    ),
+    SearchableSetting(
+      stringResource(R.string.artwork_glow_bass_pulse),
+      stringResource(R.string.artwork_glow_bass_pulse_desc),
+      "Appearance",
+      "settings/appearance",
+    ),
+    SearchableSetting(
+      stringResource(R.string.liquid_glass_tint),
+      stringResource(R.string.liquid_glass_tint_desc),
+      "Liquid Glass",
+      "settings/appearance/liquidglass",
+    ),
+    SearchableSetting(
       stringResource(R.string.floating_nav_bar),
       stringResource(R.string.floating_nav_bar_desc),
       "Liquid Glass",

@@ -190,6 +190,7 @@ import echo.music.iad1tya.canvas.CanvasArtwork
 import echo.music.iad1tya.canvas.TidalCanvasProvider
 import echo.music.iad1tya.LocalAnimationsDisabled
 import echo.music.iad1tya.effectivePlayerBackground
+import echo.music.iad1tya.constants.ArtworkGlowBassPulseKey
 import echo.music.iad1tya.constants.AudioQuality
 import echo.music.iad1tya.constants.AudioQualityKey
 import echo.music.iad1tya.constants.CanvasThumbnailAnimationKey
@@ -230,6 +231,8 @@ import echo.music.iad1tya.playback.audio.bluetooth.BluetoothAudioTracker
 import echo.music.iad1tya.spotify.Spotify
 import echo.music.iad1tya.ui.component.BottomSheet
 import echo.music.iad1tya.ui.component.BottomSheetState
+import echo.music.iad1tya.ui.component.glass.ArtworkGlowPulseMath
+import echo.music.iad1tya.ui.component.glass.rememberSharedOrOwnArtworkBassPulse
 import echo.music.iad1tya.ui.component.HeartBurstIcon
 import echo.music.iad1tya.ui.component.Icon as MIcon
 import echo.music.iad1tya.ui.component.LocalBottomSheetPageState
@@ -263,6 +266,7 @@ import echo.music.iad1tya.utils.isLocalMediaId
 import echo.music.iad1tya.utils.makeTimeString
 import echo.music.iad1tya.utils.rememberEnumPreference
 import echo.music.iad1tya.utils.rememberPreference
+import echo.music.iad1tya.utils.rememberPreferenceWithLoadedState
 import echo.music.usbaudio.DacDeviceState
 import java.io.File
 import java.util.Locale
@@ -374,6 +378,13 @@ fun BottomSheetPlayer(
     )
   val playerBackgroundColoringEnabled by
     rememberPreference(key = PlayerBackgroundColoringEnabledKey, defaultValue = true)
+  val (artworkGlowPulseEnabledState, artworkGlowPulseLoadedState) =
+    rememberPreferenceWithLoadedState(
+      ArtworkGlowBassPulseKey,
+      defaultValue = ArtworkGlowPulseMath.DEFAULT_PULSE_ENABLED,
+    )
+  val artworkGlowPulseEnabled by artworkGlowPulseEnabledState
+  val artworkGlowPulseLoaded by artworkGlowPulseLoadedState
   val playerBackground =
     if (isNothing || isCyberpunk) PlayerBackgroundStyle.DEFAULT
     else
@@ -384,6 +395,23 @@ fun BottomSheetPlayer(
         ),
         LocalAnimationsDisabled.current,
       )
+  val dataSaverEnabled by
+    rememberPreference(key = echo.music.iad1tya.constants.DataSaverEnabledKey, defaultValue = false)
+  val enableCanvasPref by rememberPreference(CanvasThumbnailAnimationKey, defaultValue = false)
+  val enableCanvas = if (dataSaverEnabled || isEpisode || isNothing || isCyberpunk) false else enableCanvasPref
+
+  // Bass for the GLOW_ANIMATED player background below: sampled only while that style is
+  // actually showing (sheet expanded), so a collapsed player never holds a visualizer.
+  val artworkBassPulse =
+    rememberSharedOrOwnArtworkBassPulse(
+      playerConnection = playerConnection,
+      enabled =
+        artworkGlowPulseLoaded &&
+          artworkGlowPulseEnabled &&
+          !dataSaverEnabled &&
+          playerBackground == PlayerBackgroundStyle.GLOW_ANIMATED &&
+          state.isExpanded,
+    )
   val playerButtonsStyle by
     rememberEnumPreference(key = PlayerButtonsStyleKey, defaultValue = PlayerButtonsStyle.DEFAULT)
 
@@ -398,11 +426,6 @@ fun BottomSheetPlayer(
         else -> darkTheme == DarkMode.ON
       }
     }
-
-  val dataSaverEnabled by
-    rememberPreference(key = echo.music.iad1tya.constants.DataSaverEnabledKey, defaultValue = false)
-  val enableCanvasPref by rememberPreference(CanvasThumbnailAnimationKey, defaultValue = false)
-  val enableCanvas = if (dataSaverEnabled || isEpisode || isNothing || isCyberpunk) false else enableCanvasPref
 
   val shouldUseDarkButtonColors =
     remember(playerBackground, useDarkTheme, isNothing, nothingTokens.isDark, isCyberpunk, cyberTokens.isDark) {
@@ -1414,6 +1437,12 @@ fun BottomSheetPlayer(
                   val o6y = oscillate(0.5f, 0.7f, 0.62f, 1.0f)
                   val r6 = oscillate(0.8f, 1.8f, 0.69f, 1.0f)
 
+                  // Bass pulse scales the washes below. GLOW_ANIMATED only reaches here while
+                  // animations are enabled (effectivePlayerBackground resolves it away otherwise).
+                  val bassPulse by artworkBassPulse
+                  val pulseAlphaScale = ArtworkGlowPulseMath.alphaScale(bassPulse, motionEnabled = true)
+                  val pulseRadiusScale = ArtworkGlowPulseMath.radiusScale(bassPulse, motionEnabled = true)
+
                   Box(
                     modifier =
                       Modifier.fillMaxSize()
@@ -1427,67 +1456,67 @@ fun BottomSheetPlayer(
                             Brush.radialGradient(
                               colors =
                                 listOf(
-                                  color1.copy(alpha = 0.85f),
-                                  color1.copy(alpha = 0.5f),
+                                  color1.copy(alpha = (0.85f * pulseAlphaScale).coerceAtMost(1f)),
+                                  color1.copy(alpha = (0.5f * pulseAlphaScale).coerceAtMost(1f)),
                                   Color.Transparent,
                                 ),
                               center = Offset(width * o1x, height * o1y),
-                              radius = width * r1,
+                              radius = width * r1 * pulseRadiusScale,
                             )
                           val brush2 =
                             Brush.radialGradient(
                               colors =
                                 listOf(
-                                  color2.copy(alpha = 0.8f),
-                                  color2.copy(alpha = 0.45f),
+                                  color2.copy(alpha = (0.8f * pulseAlphaScale).coerceAtMost(1f)),
+                                  color2.copy(alpha = (0.45f * pulseAlphaScale).coerceAtMost(1f)),
                                   Color.Transparent,
                                 ),
                               center = Offset(width * o2x, height * o2y),
-                              radius = width * r2,
+                              radius = width * r2 * pulseRadiusScale,
                             )
                           val brush3 =
                             Brush.radialGradient(
                               colors =
                                 listOf(
-                                  color3.copy(alpha = 0.75f),
-                                  color3.copy(alpha = 0.4f),
+                                  color3.copy(alpha = (0.75f * pulseAlphaScale).coerceAtMost(1f)),
+                                  color3.copy(alpha = (0.4f * pulseAlphaScale).coerceAtMost(1f)),
                                   Color.Transparent,
                                 ),
                               center = Offset(width * o3x, height * o3y),
-                              radius = width * r3,
+                              radius = width * r3 * pulseRadiusScale,
                             )
                           val brush4 =
                             Brush.radialGradient(
                               colors =
                                 listOf(
-                                  color4.copy(alpha = 0.7f),
-                                  color4.copy(alpha = 0.35f),
+                                  color4.copy(alpha = (0.7f * pulseAlphaScale).coerceAtMost(1f)),
+                                  color4.copy(alpha = (0.35f * pulseAlphaScale).coerceAtMost(1f)),
                                   Color.Transparent,
                                 ),
                               center = Offset(width * o4x, height * o4y),
-                              radius = width * r4,
+                              radius = width * r4 * pulseRadiusScale,
                             )
                           val brush5 =
                             Brush.radialGradient(
                               colors =
                                 listOf(
-                                  color5.copy(alpha = 0.65f),
-                                  color5.copy(alpha = 0.3f),
+                                  color5.copy(alpha = (0.65f * pulseAlphaScale).coerceAtMost(1f)),
+                                  color5.copy(alpha = (0.3f * pulseAlphaScale).coerceAtMost(1f)),
                                   Color.Transparent,
                                 ),
                               center = Offset(width * o5x, height * o5y),
-                              radius = width * r5,
+                              radius = width * r5 * pulseRadiusScale,
                             )
                           val brush6 =
                             Brush.radialGradient(
                               colors =
                                 listOf(
-                                  color6.copy(alpha = 0.6f),
-                                  color6.copy(alpha = 0.25f),
+                                  color6.copy(alpha = (0.6f * pulseAlphaScale).coerceAtMost(1f)),
+                                  color6.copy(alpha = (0.25f * pulseAlphaScale).coerceAtMost(1f)),
                                   Color.Transparent,
                                 ),
                               center = Offset(width * o6x, height * o6y),
-                              radius = width * r6,
+                              radius = width * r6 * pulseRadiusScale,
                             )
 
                           onDrawBehind {
