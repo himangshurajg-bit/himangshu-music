@@ -118,31 +118,32 @@ fun SettingsAmbientGlow(modifier: Modifier = Modifier) {
     val extracted =
       withContext(Dispatchers.IO) {
         runCatching {
-            val request =
-              ImageRequest.Builder(context)
-                .data(artworkUrl)
-                .size(96, 96)
-                .allowHardware(false)
-                .memoryCacheKey("artwork_glow_${mediaMetadata?.id}")
-                .build()
-            val bitmap =
-              context.imageLoader.execute(request).image?.toBitmap() ?: return@runCatching null
-            val palette =
-              Palette.from(bitmap).maximumColorCount(8).resizeBitmapArea(96 * 96).generate()
-            val transparent = Color.Transparent.toArgb()
-            listOfNotNull(
-                palette.dominantSwatch?.rgb,
-                palette.getVibrantColor(transparent).takeIf { it != transparent },
-                palette.getLightVibrantColor(transparent).takeIf { it != transparent },
-                palette.getDarkVibrantColor(transparent).takeIf { it != transparent },
-                palette.getMutedColor(transparent).takeIf { it != transparent },
-                palette.getLightMutedColor(transparent).takeIf { it != transparent },
-              )
-              .map { Color(it) }
-              .distinct()
-              .take(6)
-          }
+          val request =
+            ImageRequest.Builder(context)
+              .data(artworkUrl)
+              .size(96, 96)
+              .allowHardware(false)
+              .memoryCacheKey("artwork_glow_${mediaMetadata?.id}")
+              .build()
+          val bitmap =
+            context.imageLoader.execute(request).image?.toBitmap() ?: return@runCatching null
+          val palette =
+            Palette.from(bitmap).maximumColorCount(8).resizeBitmapArea(96 * 96).generate()
+          val transparent = Color.Transparent.toArgb()
+          listOfNotNull(
+              palette.dominantSwatch?.rgb,
+              palette.getVibrantColor(transparent).takeIf { it != transparent },
+              palette.getLightVibrantColor(transparent).takeIf { it != transparent },
+              palette.getDarkVibrantColor(transparent).takeIf { it != transparent },
+              palette.getMutedColor(transparent).takeIf { it != transparent },
+              palette.getLightMutedColor(transparent).takeIf { it != transparent },
+            )
+            .map { Color(it) }
+            .distinct()
+            .take(6)
+        }
           .getOrNull()
+      }
     artworkColors = extracted.orEmpty()
   }
   val washColor1 =
@@ -167,7 +168,7 @@ fun SettingsAmbientGlow(modifier: Modifier = Modifier) {
   // Real bass from the playback session, sampled only while the pulse is on, motion is allowed
   // and data saver is off; otherwise the level rests at 0 and the washes keep their calm orbit.
   val bassPulse =
-    rememberArtworkBassPulse(
+    rememberSharedOrOwnArtworkBassPulse(
       playerConnection = playerConnection,
       enabled = pulseLoaded && pulseEnabled && motion.enabled && !dataSaverEnabled,
     )

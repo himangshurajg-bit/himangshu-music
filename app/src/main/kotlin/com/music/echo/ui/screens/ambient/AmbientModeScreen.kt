@@ -59,7 +59,7 @@ import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.isNothingTheme
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.ui.component.glass.ArtworkGlowPulseMath
-import echo.music.iad1tya.ui.component.glass.rememberArtworkBassPulse
+import echo.music.iad1tya.ui.component.glass.rememberSharedOrOwnArtworkBassPulse
 import echo.music.iad1tya.utils.rememberPreference
 import echo.music.iad1tya.utils.rememberPreferenceWithLoadedState
 import kotlin.math.abs
@@ -168,7 +168,7 @@ fun AmbientModeScreen(navController: NavController) {
     val artworkGlowPulseLoaded by artworkGlowPulseLoadedState
     val dataSaverEnabled by rememberPreference(DataSaverEnabledKey, defaultValue = false)
     val artworkBassPulse =
-      rememberArtworkBassPulse(
+      rememberSharedOrOwnArtworkBassPulse(
         playerConnection = playerConnection,
         enabled = artworkGlowPulseLoaded && artworkGlowPulseEnabled && !dataSaverEnabled,
       )

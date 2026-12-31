@@ -6,6 +6,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -13,6 +14,38 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import echo.music.iad1tya.playback.PlayerConnection
 import kotlinx.coroutines.delay
+
+/**
+ * The one shared bass-pulse level for the whole app, provided by MainActivity above
+ * the NavHost and the player so every glow surface (app-wide root glow, ambient mode,
+ * expanded player) pulses together from a single Visualizer on the playback session.
+ * Per-surface instances would each capture the same session separately and could
+ * leave all but the first resting silently, so every surface shares this one.
+ * Null while no
+ * shared source is active (pulse off, data saver on, or outside the app root).
+ */
+val LocalArtworkBassPulse = compositionLocalOf<State<Float>?> { null }
+
+/**
+ * The bass pulse for one glow surface: the shared app-wide instance when one is active
+ * and this surface is enabled, otherwise this surface's own gated instance (the fallback
+ * for previews and any subtree outside the root provider). The own instance is always
+ * called so the composition slot order never changes; it stays disabled and silent
+ * whenever the shared instance is serving this surface.
+ */
+@Composable
+fun rememberSharedOrOwnArtworkBassPulse(
+  playerConnection: PlayerConnection?,
+  enabled: Boolean,
+): State<Float> {
+  val shared = LocalArtworkBassPulse.current
+  val own =
+    rememberArtworkBassPulse(
+      playerConnection = playerConnection,
+      enabled = enabled && shared == null,
+    )
+  return if (enabled && shared != null) shared else own
+}
 
 /**
  * The song's real bass level (0..1) driving the artwork glow pulse, read from the player's own
@@ -51,13 +84,23 @@ fun rememberArtworkBassPulse(
     smoother.reset()
     if (level.floatValue != 0f) level.floatValue = 0f
     if (!enabled || playerConnection == null) return@LaunchedEffect
+    // Poll for the session, then keep watching it: the audio session id can change when
+    // the output sink is recreated (device switch, cast start/stop), and a Visualizer
+    // bound to the dead session would rest forever. Rebinding resets the smoother so
+    // the new output starts from a calm baseline.
+    var found = false
     while (true) {
       val id = runCatching { playerConnection.player.audioSessionId }.getOrDefault(0)
-      if (id > 0) {
+      if (id > 0 && id != sessionId) {
         sessionId = id
-        break
+        smoother.reset()
+        if (level.floatValue != 0f) level.floatValue = 0f
+        found = true
+      } else if (id == 0 && sessionId != 0) {
+        sessionId = 0
+        found = false
       }
-      delay(400)
+      delay(if (found) 2000 else 400)
     }
   }
 
@@ -81,7 +124,11 @@ fun rememberArtworkBassPulse(
         visualizer = viz
         val range = Visualizer.getCaptureSizeRange()
         val desired =
-          minOf(range[1], ArtworkGlowPulseMath.FFT_CAPTURE_SIZE).coerceAtLeast(range[0])
+          ArtworkGlowPulseMath.captureSizeFor(
+            requested = ArtworkGlowPulseMath.FFT_CAPTURE_SIZE,
+            minSize = range[0],
+            maxSize = range[1],
+          )
         viz.setCaptureSize(desired)
         val maxRate =
           runCatching { Visualizer.getMaxCaptureRate() }.getOrDefault(ArtworkGlowPulseMath.CAPTURE_RATE_MILLIHZ)

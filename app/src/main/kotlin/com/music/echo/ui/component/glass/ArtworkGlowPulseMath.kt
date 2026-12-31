@@ -50,6 +50,22 @@ object ArtworkGlowPulseMath {
   fun bassEndBin(captureSize: Int): Int = (captureSize / 128).coerceIn(3, 10)
 
   /**
+   * The Visualizer capture size to request: [requested] clamped to the device range
+   * [[minSize], [maxSize]], then snapped down to a power of two (the sizes Visualizer
+   * actually accepts), never below [minSize]. A non-power-of-two range end therefore
+   * still yields a valid size instead of a rejected setCaptureSize call.
+   */
+  fun captureSizeFor(requested: Int, minSize: Int, maxSize: Int): Int {
+    if (maxSize <= 0) return requested.coerceAtLeast(1)
+    val floor = minSize.coerceAtLeast(1)
+    if (maxSize < floor) return maxSize
+    val desired = requested.coerceIn(floor, maxSize)
+    var size = 1
+    while (size <= desired / 2) size *= 2
+    return if (size < floor) floor else size
+  }
+
+  /**
    * Raw bass level 0..1 from one Visualizer FFT frame: the mean magnitude of the bass bins
    * (bin 2 up to [bassEndBin]), each an unsigned byte 0..255. Silence reads 0.
    */
@@ -66,13 +82,13 @@ object ArtworkGlowPulseMath {
 
   /** How much a wash's alpha grows at pulse 1. At rest (or under reduced motion) this is 1. */
   fun alphaScale(pulse: Float, motionEnabled: Boolean): Float {
-    if (!motionEnabled) return 1f
+    if (!motionEnabled || pulse.isNaN()) return 1f
     return 1f + 0.38f * pulse.coerceIn(0f, 1f)
   }
 
   /** How much a wash's radius grows at pulse 1. At rest (or under reduced motion) this is 1. */
   fun radiusScale(pulse: Float, motionEnabled: Boolean): Float {
-    if (!motionEnabled) return 1f
+    if (!motionEnabled || pulse.isNaN()) return 1f
     return 1f + 0.10f * pulse.coerceIn(0f, 1f)
   }
 
@@ -109,7 +125,7 @@ object ArtworkGlowPulseMath {
      */
     @Synchronized
     fun update(raw: Float, playing: Boolean): Float {
-      val r = raw.coerceIn(0f, 1f)
+      val r = if (raw.isNaN()) 0f else raw.coerceIn(0f, 1f)
       if (!playing) {
         level += (0f - level) * RELEASE_ALPHA
         if (level < REST_EPSILON) level = 0f

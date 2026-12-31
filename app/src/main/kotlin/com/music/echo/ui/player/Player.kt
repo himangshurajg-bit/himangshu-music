@@ -232,7 +232,7 @@ import echo.music.iad1tya.spotify.Spotify
 import echo.music.iad1tya.ui.component.BottomSheet
 import echo.music.iad1tya.ui.component.BottomSheetState
 import echo.music.iad1tya.ui.component.glass.ArtworkGlowPulseMath
-import echo.music.iad1tya.ui.component.glass.rememberArtworkBassPulse
+import echo.music.iad1tya.ui.component.glass.rememberSharedOrOwnArtworkBassPulse
 import echo.music.iad1tya.ui.component.HeartBurstIcon
 import echo.music.iad1tya.ui.component.Icon as MIcon
 import echo.music.iad1tya.ui.component.LocalBottomSheetPageState
@@ -395,14 +395,20 @@ fun BottomSheetPlayer(
         ),
         LocalAnimationsDisabled.current,
       )
+  val dataSaverEnabled by
+    rememberPreference(key = echo.music.iad1tya.constants.DataSaverEnabledKey, defaultValue = false)
+  val enableCanvasPref by rememberPreference(CanvasThumbnailAnimationKey, defaultValue = false)
+  val enableCanvas = if (dataSaverEnabled || isEpisode || isNothing || isCyberpunk) false else enableCanvasPref
+
   // Bass for the GLOW_ANIMATED player background below: sampled only while that style is
   // actually showing (sheet expanded), so a collapsed player never holds a visualizer.
   val artworkBassPulse =
-    rememberArtworkBassPulse(
+    rememberSharedOrOwnArtworkBassPulse(
       playerConnection = playerConnection,
       enabled =
         artworkGlowPulseLoaded &&
           artworkGlowPulseEnabled &&
+          !dataSaverEnabled &&
           playerBackground == PlayerBackgroundStyle.GLOW_ANIMATED &&
           state.isExpanded,
     )
@@ -420,11 +426,6 @@ fun BottomSheetPlayer(
         else -> darkTheme == DarkMode.ON
       }
     }
-
-  val dataSaverEnabled by
-    rememberPreference(key = echo.music.iad1tya.constants.DataSaverEnabledKey, defaultValue = false)
-  val enableCanvasPref by rememberPreference(CanvasThumbnailAnimationKey, defaultValue = false)
-  val enableCanvas = if (dataSaverEnabled || isEpisode || isNothing || isCyberpunk) false else enableCanvasPref
 
   val shouldUseDarkButtonColors =
     remember(playerBackground, useDarkTheme, isNothing, nothingTokens.isDark, isCyberpunk, cyberTokens.isDark) {

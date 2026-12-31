@@ -145,9 +145,12 @@ import echo.music.iad1tya.constants.*
 import echo.music.iad1tya.constants.AiRecommendationsKey
 import echo.music.iad1tya.constants.AlbumArtThemeRecoloringKey
 import echo.music.iad1tya.constants.AnimationsEnabledKey
+import echo.music.iad1tya.constants.ArtworkGlowBackgroundKey
+import echo.music.iad1tya.constants.ArtworkGlowBassPulseKey
 import echo.music.iad1tya.constants.AppBarHeight
 import echo.music.iad1tya.constants.AppLanguageKey
 import echo.music.iad1tya.constants.CollapseNavBarOnScrollKey
+import echo.music.iad1tya.constants.DataSaverEnabledKey
 import echo.music.iad1tya.constants.DarkModeKey
 import echo.music.iad1tya.constants.DefaultOpenTabKey
 import echo.music.iad1tya.constants.DisableScreenshotKey
@@ -207,11 +210,14 @@ import echo.music.iad1tya.playback.queues.YouTubeQueue
 import echo.music.iad1tya.ui.component.*
 import echo.music.iad1tya.ui.component.AppFloatingNavBar
 import echo.music.iad1tya.ui.component.GlassIconAction
+import echo.music.iad1tya.ui.component.glass.ArtworkGlowPulseMath
 import echo.music.iad1tya.ui.component.glass.GlassLevel
 import echo.music.iad1tya.ui.component.glass.glassSurface
+import echo.music.iad1tya.ui.component.glass.LocalArtworkBassPulse
 import echo.music.iad1tya.ui.component.glass.LocalSettingsGlass
 import echo.music.iad1tya.ui.component.glass.SettingsAmbientGlow
 import echo.music.iad1tya.ui.component.glass.liquidSheen
+import echo.music.iad1tya.ui.component.glass.rememberArtworkBassPulse
 import echo.music.iad1tya.ui.theme.rajGlass
 import echo.music.iad1tya.ui.component.GlassEffectConfig
 import echo.music.iad1tya.ui.component.LaunchIntro
@@ -1558,6 +1564,40 @@ class MainActivity : ComponentActivity() {
           if (lanSyncEnabled) lanSyncManager.start() else lanSyncManager.stop()
         }
 
+        // One shared bass pulse for every artwork-glow surface (root glow, ambient mode and
+        // the expanded player): a single Visualizer on the playback session feeds them all
+        // through LocalArtworkBassPulse instead of each surface creating its own. Active only
+        // while a surface can show it (app-wide glow on, or the ambient route) and never
+        // under data saver; the player uses its own gated instance when this provides null.
+        val (sharedGlowEnabledState, sharedGlowLoadedState) =
+          rememberPreferenceWithLoadedState(
+            ArtworkGlowBackgroundKey,
+            defaultValue = ArtworkGlowPulseMath.DEFAULT_ENABLED,
+          )
+        val sharedGlowEnabled by sharedGlowEnabledState
+        val sharedGlowLoaded by sharedGlowLoadedState
+        val (sharedPulseEnabledState, sharedPulseLoadedState) =
+          rememberPreferenceWithLoadedState(
+            ArtworkGlowBassPulseKey,
+            defaultValue = ArtworkGlowPulseMath.DEFAULT_PULSE_ENABLED,
+          )
+        val sharedPulseEnabled by sharedPulseEnabledState
+        val sharedPulseLoaded by sharedPulseLoadedState
+        val sharedPulseDataSaverEnabled by
+          rememberPreference(DataSaverEnabledKey, defaultValue = false)
+        val sharedBassPulseActive =
+          sharedPulseLoaded &&
+            sharedPulseEnabled &&
+            !sharedPulseDataSaverEnabled &&
+            ((sharedGlowLoaded && sharedGlowEnabled) || currentRoute == "ambient_mode")
+        val sharedArtworkBassPulse =
+          rememberArtworkBassPulse(
+            playerConnection = playerConnection,
+            enabled = sharedBassPulseActive,
+          )
+        val sharedArtworkBassPulseOrNull =
+          if (sharedBassPulseActive) sharedArtworkBassPulse else null
+
         CompositionLocalProvider(
           LocalHapticFeedback provides customHapticFeedback,
           LocalGlassEffectConfig provides glassEffectConfig,
@@ -1571,6 +1611,7 @@ class MainActivity : ComponentActivity() {
               else -> contentColorFor(MaterialTheme.colorScheme.surface)
             },
           LocalPlayerConnection provides playerConnection,
+          LocalArtworkBassPulse provides sharedArtworkBassPulseOrNull,
           LocalPlayerAwareWindowInsets provides playerAwareWindowInsets,
           LocalDownloadUtil provides downloadUtil,
           LocalShimmerTheme provides getShimmerTheme(),

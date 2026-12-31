@@ -1402,6 +1402,8 @@ fun AppearanceSettings(
                       onClick = { onArtworkGlowEnabledChange(!artworkGlowEnabled) },
                     ),
                   )
+                  // The bass pulse also drives the player and ambient-mode glows, so it stays
+                  // switchable even when the app-wide glow background above is off.
                   add(
                     Material3SettingsItem(
                       isHighlighted =
@@ -1413,7 +1415,6 @@ fun AppearanceSettings(
                         Switch(
                           checked = artworkGlowPulseEnabled,
                           onCheckedChange = onArtworkGlowPulseEnabledChange,
-                          enabled = artworkGlowEnabled,
                           thumbContent = {
                             Icon(
                               painter =
@@ -1427,12 +1428,7 @@ fun AppearanceSettings(
                           },
                         )
                       },
-                      enabled = artworkGlowEnabled,
-                      onClick = {
-                        if (artworkGlowEnabled) {
-                          onArtworkGlowPulseEnabledChange(!artworkGlowPulseEnabled)
-                        }
-                      },
+                      onClick = { onArtworkGlowPulseEnabledChange(!artworkGlowPulseEnabled) },
                     ),
                   )
                   add(

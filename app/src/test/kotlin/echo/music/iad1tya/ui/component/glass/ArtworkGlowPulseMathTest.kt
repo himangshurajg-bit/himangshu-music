@@ -105,4 +105,25 @@ class ArtworkGlowPulseMathTest {
     val level = smoother.update(raw = 42f, playing = true)
     assertTrue(level in 0f..1f)
   }
+
+  @Test
+  fun captureSizeSnapsDownToPowerOfTwo() {
+    assertEquals(1024, ArtworkGlowPulseMath.captureSizeFor(1024, 128, 1024))
+    assertEquals(512, ArtworkGlowPulseMath.captureSizeFor(1024, 128, 512))
+    assertEquals(512, ArtworkGlowPulseMath.captureSizeFor(1000, 128, 2048))
+    assertEquals(256, ArtworkGlowPulseMath.captureSizeFor(300, 128, 1024))
+    assertEquals(128, ArtworkGlowPulseMath.captureSizeFor(64, 128, 1024))
+  }
+
+  @Test
+  fun nanInputRestsInsteadOfPoisoningPulse() {
+    assertEquals(1f, ArtworkGlowPulseMath.alphaScale(Float.NaN, motionEnabled = true), 0.001f)
+    assertEquals(1f, ArtworkGlowPulseMath.radiusScale(Float.NaN, motionEnabled = true), 0.001f)
+    val smoother = ArtworkGlowPulseMath.BassPulseSmoother()
+    assertEquals(0f, smoother.update(raw = Float.NaN, playing = true), 0.001f)
+    repeat(30) { smoother.update(raw = 0.1f, playing = true) }
+    val hit = smoother.update(raw = 0.9f, playing = true)
+    val afterNan = smoother.update(raw = Float.NaN, playing = true)
+    assertTrue("NaN should decay like silence: hit=$hit afterNaN=$afterNan", afterNan < hit)
+  }
 }
