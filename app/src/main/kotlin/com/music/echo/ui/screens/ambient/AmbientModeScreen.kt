@@ -51,6 +51,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
+import echo.music.iad1tya.LocalAnimationsDisabled
 import echo.music.iad1tya.LocalPlayerConnection
 import echo.music.iad1tya.constants.*
 import echo.music.iad1tya.extensions.togglePlayPause
@@ -167,10 +168,15 @@ fun AmbientModeScreen(navController: NavController) {
     val artworkGlowPulseEnabled by artworkGlowPulseEnabledState
     val artworkGlowPulseLoaded by artworkGlowPulseLoadedState
     val dataSaverEnabled by rememberPreference(DataSaverEnabledKey, defaultValue = false)
+    val animationsDisabled = LocalAnimationsDisabled.current
     val artworkBassPulse =
       rememberSharedOrOwnArtworkBassPulse(
         playerConnection = playerConnection,
-        enabled = artworkGlowPulseLoaded && artworkGlowPulseEnabled && !dataSaverEnabled,
+        enabled =
+          artworkGlowPulseLoaded &&
+            artworkGlowPulseEnabled &&
+            !dataSaverEnabled &&
+            !animationsDisabled,
       )
     AmbientGlowBackground(
       mediaMetadata = mediaMetadata,

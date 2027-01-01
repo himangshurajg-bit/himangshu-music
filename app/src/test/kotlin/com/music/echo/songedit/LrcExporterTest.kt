@@ -30,6 +30,17 @@ class LrcExporterTest {
   }
 
   @Test
+  fun exportSanitizesBracketsAndNewlinesInHeadersAndText() {
+    val text =
+      LrcExporter.export(
+        lines = listOf(TimedLyricLine(1_000, "Line\nbreak")),
+        title = "Song ]Live",
+        artist = "Sin]ger\nName",
+      )
+    assertEquals("[ti:Song Live]\n[ar:Singer Name]\n[00:01.00]Line break\n", text)
+  }
+
+  @Test
   fun shiftMovesLinesAndClampsAtZero() {
     val lines = listOf(TimedLyricLine(3_000, "a"), TimedLyricLine(10_000, "b"))
     assertEquals(listOf(0L, 5_000L), LrcExporter.shift(lines, -5_000).map { it.startMs })

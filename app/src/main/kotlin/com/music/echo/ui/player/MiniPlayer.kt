@@ -100,6 +100,7 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
+import echo.music.iad1tya.LocalAnimationsDisabled
 import echo.music.iad1tya.LocalDatabase
 import echo.music.iad1tya.LocalListenTogetherManager
 import echo.music.iad1tya.LocalPlayerConnection
@@ -118,6 +119,7 @@ import echo.music.iad1tya.constants.UseFloatingNavBarKey
 import echo.music.iad1tya.constants.UseNewMiniPlayerDesignKey
 import echo.music.iad1tya.echomusic.AudioDeviceBottomSheet
 import echo.music.iad1tya.echomusic.isBluetoothHeadphoneConnected
+import echo.music.iad1tya.effectivePlayerBackground
 import echo.music.iad1tya.listentogether.ListenTogetherManager
 import echo.music.iad1tya.models.MediaMetadata
 import echo.music.iad1tya.playback.CastConnectionHandler
@@ -1229,11 +1231,15 @@ private fun MiniPlayerColorExtractor(
 ) {
   val context = LocalContext.current
   val fallbackColor = MaterialTheme.colorScheme.surfaceContainer.toArgb()
+  // With animations off, GLOW_ANIMATED resolves to the static GRADIENT (the same rule the
+  // expanded player applies), so extraction matches what the background actually shows.
+  val effectiveBackground =
+    effectivePlayerBackground(miniPlayerBackground, LocalAnimationsDisabled.current)
 
-  LaunchedEffect(mediaMetadata?.id, miniPlayerBackground) {
+  LaunchedEffect(mediaMetadata?.id, effectiveBackground) {
     if (
-      miniPlayerBackground == PlayerBackgroundStyle.GRADIENT ||
-        miniPlayerBackground == PlayerBackgroundStyle.GLOW_ANIMATED
+      effectiveBackground == PlayerBackgroundStyle.GRADIENT ||
+        effectiveBackground == PlayerBackgroundStyle.GLOW_ANIMATED
     ) {
       val currentMetadata = mediaMetadata
       if (currentMetadata?.thumbnailUrl != null) {
@@ -1254,7 +1260,7 @@ private fun MiniPlayerColorExtractor(
                   Palette.from(bitmap).maximumColorCount(8).resizeBitmapArea(100 * 100).generate()
                 }
               val extractedColors =
-                if (miniPlayerBackground == PlayerBackgroundStyle.GLOW_ANIMATED) {
+                if (effectiveBackground == PlayerBackgroundStyle.GLOW_ANIMATED) {
                   listOfNotNull(
                       palette.getVibrantColor(fallbackColor).let { Color(it) },
                       palette.getLightVibrantColor(fallbackColor).let { Color(it) },
@@ -1288,8 +1294,11 @@ private fun MiniPlayerBackgroundLayer(
   gradientColors: List<Color>,
 ) {
   val context = LocalContext.current
+  // Animations off: GLOW_ANIMATED must not run its infinite transition here either;
+  // effectivePlayerBackground resolves it to the static GRADIENT (as in the expanded player).
+  val effectiveStyle = effectivePlayerBackground(style, LocalAnimationsDisabled.current)
 
-  when (style) {
+  when (effectiveStyle) {
     PlayerBackgroundStyle.BLUR -> {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         AsyncImage(

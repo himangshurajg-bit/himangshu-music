@@ -174,22 +174,26 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
     }
   }
 
+  // Traditional-Chinese detection: Locale.language is only "zh", so use the full
+  // language tag, the script, or the region — but only for an actual Chinese locale.
+  // A non-Chinese locale in TW/HK/MO (for example en-TW) must not enable it.
+  private fun Locale.isTraditionalChineseLocale(): Boolean =
+    language.equals("zh", ignoreCase = true) &&
+      (
+        toLanguageTag().startsWith("zh-TW", ignoreCase = true) ||
+          script.equals("Hant", ignoreCase = true) ||
+          country in setOf("TW", "HK", "MO")
+        )
+
   private suspend fun initializeSettings() {
     val settings = dataStore.data.first()
     val locale = Locale.getDefault()
-    val languageTag = locale.toLanguageTag()
 
     // YouTube.locale and YouTube.ipVersion are owned by the observeSettingsChanges()
     // collectors below (single source of truth, including the app-language setting);
     // they are intentionally not set here as well.
 
-    // Locale.language is only "zh", so detect Traditional Chinese via the full
-    // language tag, the script, or the region instead.
-    if (
-      languageTag.startsWith("zh-TW", ignoreCase = true) ||
-        locale.script.equals("Hant", ignoreCase = true) ||
-        locale.country in setOf("TW", "HK", "MO")
-    ) {
+    if (locale.isTraditionalChineseLocale()) {
       KuGou.useTraditionalChinese = true
     }
 
@@ -388,6 +392,11 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
                   ?: effectiveAppLocale.language.takeIf { it in LanguageCodeToName }
                   ?: "en"
             )
+
+          // KuGou Traditional Chinese follows the effective app locale too, not only the
+          // system locale seen once at startup: switching the in-app language to or away
+          // from zh-TW/Hant must turn it on/off in the same process.
+          KuGou.useTraditionalChinese = effectiveAppLocale.isTraditionalChineseLocale()
         }
     }
 
