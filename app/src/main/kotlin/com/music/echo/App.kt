@@ -184,12 +184,16 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
     // they are intentionally not set here as well.
 
     // Locale.language is only "zh", so detect Traditional Chinese via the full
-    // language tag, the script, or the region instead.
-    if (
-      languageTag.startsWith("zh-TW", ignoreCase = true) ||
-        locale.script.equals("Hant", ignoreCase = true) ||
-        locale.country in setOf("TW", "HK", "MO")
-    ) {
+    // language tag, the script, or the region instead. The language check matters:
+    // a non-Chinese locale in TW/HK/MO (for example en-TW) must not enable it.
+    val isTraditionalChineseLocale =
+      locale.language.equals("zh", ignoreCase = true) &&
+        (
+          languageTag.startsWith("zh-TW", ignoreCase = true) ||
+            locale.script.equals("Hant", ignoreCase = true) ||
+            locale.country in setOf("TW", "HK", "MO")
+          )
+    if (isTraditionalChineseLocale) {
       KuGou.useTraditionalChinese = true
     }
 

@@ -26,12 +26,22 @@ object LrcExporter {
     title: String? = null,
     artist: String? = null,
   ): String = buildString {
-    if (!title.isNullOrBlank()) appendLine("[ti:$title]")
-    if (!artist.isNullOrBlank()) appendLine("[ar:$artist]")
+    if (!title.isNullOrBlank()) appendLine("[ti:${sanitizeHeader(title)}]")
+    if (!artist.isNullOrBlank()) appendLine("[ar:${sanitizeHeader(artist)}]")
     lines.sortedBy { it.startMs }.forEach { line ->
       val totalSec = line.startMs / 1000
       val stamp = "%02d:%02d.%02d".format(totalSec / 60, totalSec % 60, (line.startMs % 1000) / 10)
-      appendLine("[$stamp]${line.text}")
+      appendLine("[$stamp]${sanitizeLineText(line.text)}")
     }
   }
+
+  /**
+   * Header values sit inside [ti:...]/[ar:...] tags, so a "]" or a newline in track
+   * metadata would close the tag early and corrupt the exported file.
+   */
+  private fun sanitizeHeader(value: String): String =
+    value.replace("]", "").replace("\r", "").replace("\n", " ")
+
+  private fun sanitizeLineText(value: String): String =
+    value.replace("\r", "").replace("\n", " ")
 }
