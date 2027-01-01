@@ -33,6 +33,7 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
+import echo.music.iad1tya.LocalAnimationsDisabled
 import echo.music.iad1tya.models.MediaMetadata
 import echo.music.iad1tya.ui.component.glass.ArtworkGlowPulseMath
 import echo.music.iad1tya.ui.theme.isNothingTheme
@@ -50,6 +51,10 @@ fun AmbientGlowBackground(
   bassPulse: State<Float> = RestingArtworkBassPulse,
 ) {
   val isNothing = MaterialTheme.isNothingTheme
+  // Animations off: the wash orbit below must rest (static washes), matching the gated
+  // bass pulse AmbientModeScreen supplies — the pulse alone resting while the orbit
+  // kept moving would still animate the whole background.
+  val animationsDisabled = LocalAnimationsDisabled.current
   var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
   val context = LocalContext.current
 
@@ -104,7 +109,9 @@ fun AmbientGlowBackground(
       val progress by
         infiniteTransition.animateFloat(
           initialValue = 0f,
-          targetValue = 1f,
+          // Constant 0 while animations are off: every wash position/colour derived
+          // from progress below then rests at its first frame instead of orbiting.
+          targetValue = if (animationsDisabled) 0f else 1f,
           animationSpec =
             infiniteRepeatable(
               animation = tween(20000, easing = LinearEasing),
