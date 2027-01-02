@@ -1487,7 +1487,7 @@ object YouTube {
               .orEmpty()
               .mapNotNull(MusicShelfRenderer.Content::musicResponsiveListItemRenderer)
               .mapNotNull { LibraryPage.fromMusicResponsiveListItemRenderer(it) },
-          continuation = contents.musicShelfContinuation.continuations?.getContinuation(),
+          continuation = contents?.musicShelfContinuation?.continuations?.getContinuation(),
         )
       }
     }
