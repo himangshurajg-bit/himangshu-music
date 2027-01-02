@@ -1085,7 +1085,7 @@ constructor(
                 val expectedCount =
                   fetchedCount ?: database.playlist(playlistId).first()?.playlist?.remoteSongCount
                 val dropMissing =
-                  expectedCount == null || expectedCount <= 0 || songs.size >= expectedCount
+                  expectedCount != null && expectedCount > 0 && songs.size >= expectedCount
                 var wrote = false
 
                 database.withTransaction {
