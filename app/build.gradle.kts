@@ -59,8 +59,8 @@ android {
     applicationId = vivoIslandPackage ?: "com.himangshu.rajgogoi.music"
     minSdk = 26
     targetSdk = 36
-    versionCode = 217
-    versionName = "1.4.56"
+    versionCode = 218
+    versionName = "1.4.57"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables.useSupportLibrary = true
