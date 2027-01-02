@@ -1108,7 +1108,7 @@ object BeatAnalyzer {
         while (!inputDone) {
           val inIndex = codec.dequeueInputBuffer(0)
           if (inIndex < 0) break
-          val buffer = codec.getInputBuffer(inIndex)!!
+          val buffer = codec.getInputBuffer(inIndex) ?: break
           val size = extractor.readSampleData(buffer, 0)
           if (size < 0) {
             codec.queueInputBuffer(inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
@@ -1128,19 +1128,21 @@ object BeatAnalyzer {
               channels = outFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
               rate = outFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             }
-            val buf = codec.getOutputBuffer(outIndex)!!
-            buf.position(info.offset)
-            buf.limit(info.offset + info.size)
-            buf.order(java.nio.ByteOrder.LITTLE_ENDIAN)
-            val shorts = buf.asShortBuffer()
-            val frames = shorts.remaining() / channels
-            val mono = FloatArray(frames)
-            for (f in 0 until frames) {
-              var acc = 0f
-              for (c in 0 until channels) acc += shorts.get(f * channels + c) / 32768f
-              mono[f] = acc / channels
+            val buf = codec.getOutputBuffer(outIndex)
+            if (buf != null && channels > 0) {
+              buf.position(info.offset)
+              buf.limit(info.offset + info.size)
+              buf.order(java.nio.ByteOrder.LITTLE_ENDIAN)
+              val shorts = buf.asShortBuffer()
+              val frames = shorts.remaining() / channels
+              val mono = FloatArray(frames)
+              for (f in 0 until frames) {
+                var acc = 0f
+                for (c in 0 until channels) acc += shorts.get(f * channels + c) / 32768f
+                mono[f] = acc / channels
+              }
+              onChunk(mono, rate, info.presentationTimeUs)
             }
-            onChunk(mono, rate, info.presentationTimeUs)
           }
           val end = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
           codec.releaseOutputBuffer(outIndex, false)
@@ -1187,7 +1189,7 @@ object BeatAnalyzer {
         while (!inputDone) {
           val inIndex = codec.dequeueInputBuffer(0)
           if (inIndex < 0) break
-          val buffer = codec.getInputBuffer(inIndex)!!
+          val buffer = codec.getInputBuffer(inIndex) ?: break
           val size = extractor.readSampleData(buffer, 0)
           if (size < 0) {
             codec.queueInputBuffer(inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
@@ -1206,20 +1208,22 @@ object BeatAnalyzer {
             val outFormat = codec.outputFormat
             val channels = outFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             sampleRate = outFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            val buf = codec.getOutputBuffer(outIndex)!!
-            buf.position(info.offset)
-            buf.limit(info.offset + info.size)
-            buf.order(java.nio.ByteOrder.LITTLE_ENDIAN)
-            val shorts = buf.asShortBuffer()
-            val frames = shorts.remaining() / channels
-            val mono = FloatArray(frames)
-            for (f in 0 until frames) {
-              var acc = 0f
-              for (c in 0 until channels) acc += shorts.get(f * channels + c) / 32768f
-              mono[f] = acc / channels
+            val buf = codec.getOutputBuffer(outIndex)
+            if (buf != null && channels > 0) {
+              buf.position(info.offset)
+              buf.limit(info.offset + info.size)
+              buf.order(java.nio.ByteOrder.LITTLE_ENDIAN)
+              val shorts = buf.asShortBuffer()
+              val frames = shorts.remaining() / channels
+              val mono = FloatArray(frames)
+              for (f in 0 until frames) {
+                var acc = 0f
+                for (c in 0 until channels) acc += shorts.get(f * channels + c) / 32768f
+                mono[f] = acc / channels
+              }
+              out.add(mono)
+              decodedUs += frames * 1_000_000L / max(1, sampleRate)
             }
-            out.add(mono)
-            decodedUs += frames * 1_000_000L / max(1, sampleRate)
           }
           codec.releaseOutputBuffer(outIndex, false)
         }

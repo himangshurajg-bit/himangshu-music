@@ -34,6 +34,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import kotlinx.coroutines.CancellationException
+import timber.log.Timber
 import com.music.echo.ui.components.AnimatedRadioButton
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
@@ -76,17 +78,24 @@ fun FontSelectionScreen(
         coroutineScope.launch {
           withContext(Dispatchers.IO) {
             try {
-              val inputStream = context.contentResolver.openInputStream(it)
               val file = File(context.filesDir, "custom_font.ttf")
-              val outputStream = FileOutputStream(file)
-              inputStream?.copyTo(outputStream)
-              inputStream?.close()
-              outputStream.close()
+              val inputStream = context.contentResolver.openInputStream(it)
+              if (inputStream == null) {
+                Timber.w("Unable to open custom font stream for uri=%s", it)
+                return@withContext
+              }
+              inputStream.use { input ->
+                FileOutputStream(file).use { output ->
+                  input.copyTo(output)
+                }
+              }
 
               onCustomFontPathChange(file.absolutePath)
               onSelectedFontChange(AppFont.CUSTOM.value)
+            } catch (e: CancellationException) {
+              throw e
             } catch (e: Exception) {
-              e.printStackTrace()
+              Timber.w(e, "Failed to import custom font")
             }
           }
         }

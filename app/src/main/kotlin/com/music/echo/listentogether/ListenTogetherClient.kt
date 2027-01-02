@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -923,10 +924,11 @@ class ListenTogetherClient @Inject constructor(private val context: Context) {
           val payload =
             codec.decodePayload(msgType, payloadBytes, detectedFormat) as? UserJoinedPayload
               ?: return
-          _roomState.value =
-            _roomState.value?.copy(
-              users = _roomState.value!!.users + UserInfo(payload.userId, payload.username, false),
+          _roomState.update { state ->
+            state?.copy(
+              users = state.users + UserInfo(payload.userId, payload.username, false),
             )
+          }
           _pendingJoinRequests.value =
             _pendingJoinRequests.value.filter { it.userId != payload.userId }
 
@@ -942,10 +944,11 @@ class ListenTogetherClient @Inject constructor(private val context: Context) {
         MessageTypes.USER_LEFT -> {
           val payload =
             codec.decodePayload(msgType, payloadBytes, detectedFormat) as? UserLeftPayload ?: return
-          _roomState.value =
-            _roomState.value?.copy(
-              users = _roomState.value!!.users.filter { it.userId != payload.userId },
+          _roomState.update { state ->
+            state?.copy(
+              users = state.users.filter { it.userId != payload.userId },
             )
+          }
           log(LogLevel.INFO, "User left", payload.username)
           scope.launch {
             _events.emit(ListenTogetherEvent.UserLeft(payload.userId, payload.username))
@@ -955,12 +958,12 @@ class ListenTogetherClient @Inject constructor(private val context: Context) {
           val payload =
             codec.decodePayload(msgType, payloadBytes, detectedFormat) as? HostChangedPayload
               ?: return
-          _roomState.value =
-            _roomState.value?.copy(
+          _roomState.update { state ->
+            state?.copy(
               hostId = payload.newHostId,
-              users =
-                _roomState.value!!.users.map { it.copy(isHost = it.userId == payload.newHostId) },
+              users = state.users.map { it.copy(isHost = it.userId == payload.newHostId) },
             )
+          }
           if (payload.newHostId == _userId.value) {
             _role.value = RoomRole.HOST
           } else if (_role.value == RoomRole.HOST) {
@@ -990,22 +993,25 @@ class ListenTogetherClient @Inject constructor(private val context: Context) {
 
           when (payload.action) {
             PlaybackActions.PLAY -> {
-              _roomState.value =
-                _roomState.value?.copy(
+              _roomState.update { state ->
+                state?.copy(
                   isPlaying = true,
-                  position = payload.position ?: _roomState.value!!.position,
+                  position = payload.position ?: state.position,
                 )
+              }
             }
             PlaybackActions.PAUSE -> {
-              _roomState.value =
-                _roomState.value?.copy(
+              _roomState.update { state ->
+                state?.copy(
                   isPlaying = false,
-                  position = payload.position ?: _roomState.value!!.position,
+                  position = payload.position ?: state.position,
                 )
+              }
             }
             PlaybackActions.SEEK -> {
-              _roomState.value =
-                _roomState.value?.copy(position = payload.position ?: _roomState.value!!.position)
+              _roomState.update { state ->
+                state?.copy(position = payload.position ?: state.position)
+              }
             }
             PlaybackActions.CHANGE_TRACK -> {
               _roomState.value =
@@ -1227,13 +1233,14 @@ class ListenTogetherClient @Inject constructor(private val context: Context) {
             codec.decodePayload(msgType, payloadBytes, detectedFormat) as? UserReconnectedPayload
               ?: return
 
-          _roomState.value =
-            _roomState.value?.copy(
+          _roomState.update { state ->
+            state?.copy(
               users =
-                _roomState.value!!.users.map { user ->
+                state.users.map { user ->
                   if (user.userId == payload.userId) user.copy(isConnected = true) else user
                 },
             )
+          }
           log(LogLevel.INFO, "User reconnected", payload.username)
           scope.launch {
             _events.emit(ListenTogetherEvent.UserReconnected(payload.userId, payload.username))
@@ -1244,13 +1251,14 @@ class ListenTogetherClient @Inject constructor(private val context: Context) {
             codec.decodePayload(msgType, payloadBytes, detectedFormat) as? UserDisconnectedPayload
               ?: return
 
-          _roomState.value =
-            _roomState.value?.copy(
+          _roomState.update { state ->
+            state?.copy(
               users =
-                _roomState.value!!.users.map { user ->
+                state.users.map { user ->
                   if (user.userId == payload.userId) user.copy(isConnected = false) else user
                 },
             )
+          }
           log(LogLevel.INFO, "User temporarily disconnected", payload.username)
           scope.launch {
             _events.emit(ListenTogetherEvent.UserDisconnected(payload.userId, payload.username))

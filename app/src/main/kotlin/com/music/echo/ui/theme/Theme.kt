@@ -163,7 +163,7 @@ fun Bitmap.extractThemeColor(): Color {
       it.rgb to it.population
     }
   val rankedColors = Score.score(colorsToPopulation)
-  return Color(rankedColors.first())
+  return rankedColors.firstOrNull()?.let(::Color) ?: DefaultThemeColor
 }
 
 fun Bitmap.extractGradientColors(): List<Color> {

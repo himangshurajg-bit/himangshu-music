@@ -101,14 +101,18 @@ class IncomingDecoder(
   override fun read(dst: FloatArray, maxFrames: Int): Int =
     synchronized(lock) {
       val n = minOf(maxFrames.toLong(), writePos - readPos).toInt()
-      val cap = ring.size / 2
-      for (i in 0 until n) {
-        val r = ((readPos + i) % cap).toInt()
-        dst[i * 2] = ring[r * 2]
-        dst[i * 2 + 1] = ring[r * 2 + 1]
+      if (n > 0) {
+        val cap = ring.size / 2
+        val start = (readPos % cap).toInt()
+        val first = minOf(n, cap - start)
+        System.arraycopy(ring, start * 2, dst, 0, first * 2)
+        val remaining = n - first
+        if (remaining > 0) {
+          System.arraycopy(ring, 0, dst, first * 2, remaining * 2)
+        }
+        readPos += n
+        lock.notifyAll()
       }
-      readPos += n
-      if (n > 0) lock.notifyAll()
       n
     }
 
@@ -120,13 +124,18 @@ class IncomingDecoder(
         while (!stopped && writePos - readPos >= cap) lock.wait(50)
         val room = (cap - (writePos - readPos)).toInt()
         val n = minOf(room, frames - off)
-        for (i in 0 until n) {
-          val w = ((writePos + i) % cap).toInt()
-          ring[w * 2] = x[(off + i) * 2]
-          ring[w * 2 + 1] = x[(off + i) * 2 + 1]
+        if (n > 0) {
+          val start = (writePos % cap).toInt()
+          val first = minOf(n, cap - start)
+          System.arraycopy(x, off * 2, ring, start * 2, first * 2)
+          val remaining = n - first
+          if (remaining > 0) {
+            System.arraycopy(x, (off + first) * 2, ring, 0, remaining * 2)
+          }
+          writePos += n
+          off += n
+          lock.notifyAll()
         }
-        writePos += n
-        off += n
       }
     }
   }
@@ -183,7 +192,10 @@ class IncomingDecoder(
         if (!inputDone) {
           val inIndex = codec.dequeueInputBuffer(5_000)
           if (inIndex >= 0) {
-            val buf = codec.getInputBuffer(inIndex)!!
+            val buf = codec.getInputBuffer(inIndex)
+            if (buf == null) {
+              continue
+            }
             val size = extractor.readSampleData(buf, 0)
             if (size < 0 || extractor.sampleTime > endUs) {
               codec.queueInputBuffer(inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)

@@ -173,12 +173,13 @@ data class AlbumPage(
               ?.text
               ?.runs
               ?.firstOrNull()
-              ?.let {
+              ?.let { run ->
+                val browseId = run.navigationEndpoint?.browseEndpoint?.browseId ?: return@let null
                 Album(
-                  name = ApiText.clean(it.text),
-                  id = it.navigationEndpoint?.browseEndpoint?.browseId!!,
+                  name = ApiText.clean(run.text),
+                  id = browseId,
                 )
-              }!!,
+              } ?: return null,
         duration =
           renderer.fixedColumns
             ?.firstOrNull()
@@ -190,7 +191,9 @@ data class AlbumPage(
             ?.parseTime() ?: return null,
         musicVideoType = renderer.musicVideoType,
         thumbnail =
-          renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: album?.thumbnail!!,
+          renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
+            ?: album?.thumbnail
+            ?: return null,
         explicit =
           renderer.badges?.find {
             it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"

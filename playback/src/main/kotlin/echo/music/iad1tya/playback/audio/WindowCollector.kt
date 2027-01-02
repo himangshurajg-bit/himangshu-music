@@ -60,9 +60,9 @@ class WindowCollector(
     }
     if (sampleRate != rate) return
     val blockMs = if (ptsUs >= 0) ptsUs / 1000.0 else frames * 1000.0 / rate
-    val h = head!!
-    val m = middle!!
-    val r = ring!!
+    val h = head ?: return
+    val m = middle ?: return
+    val r = ring ?: return
     for (i in mono.indices) {
       val x = mono[i]
       if (headFill < h.size) h[headFill++] = x
