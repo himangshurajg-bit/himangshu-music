@@ -34,13 +34,17 @@ val hasGoogleServicesConfig = file("google-services.json").exists() && vivoIslan
 if (hasGoogleServicesConfig) {
   apply(plugin = "com.google.gms.google-services")
   apply(plugin = "com.google.firebase.crashlytics")
-  // google-services.json only registers the release applicationId.
-  // The debug build uses applicationIdSuffix ".debug", which has no matching
-  // client in Firebase and would fail process*DebugGoogleServices.
-  // Skip that task for debug variants so CI/debug builds keep working while
-  // release builds still pick up the config. Debug Analytics is optional.
+  // Firebase configuration and Crashlytics are only valid for GMS release
+  // variants. Keep every FOSS variant and every debug variant independent of
+  // Google services, even when google-services.json is present locally.
   tasks.configureEach {
-    if (name.contains("GoogleServices") && name.contains("Debug")) {
+    val taskName = name
+    val isFossVariant = taskName.contains("Foss", ignoreCase = true)
+    val isDebugVariant = taskName.contains("Debug", ignoreCase = true)
+    val isFirebaseTask =
+      taskName.contains("GoogleServices", ignoreCase = true) ||
+        taskName.contains("Crashlytics", ignoreCase = true)
+    if (isFirebaseTask && (isFossVariant || isDebugVariant)) {
       enabled = false
     }
   }
@@ -161,9 +165,12 @@ android {
         val localKeystore = file("keystore/release.keystore")
         if (localKeystore.exists()) storeFile = localKeystore
       }
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = System.getenv("KEY_ALIAS")
-      keyPassword = System.getenv("KEY_PASSWORD")
+      // Prefer CI environment variables, with optional local.properties fallbacks.
+      storePassword =
+        localProperties.getProperty("STORE_PASSWORD") ?: System.getenv("STORE_PASSWORD")
+      keyAlias = localProperties.getProperty("KEY_ALIAS") ?: System.getenv("KEY_ALIAS")
+      keyPassword =
+        localProperties.getProperty("KEY_PASSWORD") ?: System.getenv("KEY_PASSWORD")
     }
     getByName("debug") {
       keyAlias = "androiddebugkey"
@@ -179,16 +186,29 @@ android {
       isShrinkResources = true
       isCrunchPngs = false
       isDebuggable = false
-      signingConfig = signingConfigs.getByName("release")
+      val releaseKeystoreExists =
+        rootProject.file("keystore.jks").exists() || file("keystore/release.keystore").exists()
+      val releaseCredentialsPresent =
+        !signingConfigs.getByName("release").storePassword.isNullOrBlank() &&
+          !signingConfigs.getByName("release").keyAlias.isNullOrBlank() &&
+          !signingConfigs.getByName("release").keyPassword.isNullOrBlank()
+      if (releaseKeystoreExists && releaseCredentialsPresent) {
+        signingConfig = signingConfigs.getByName("release")
+      } else {
+        logger.warn(
+          "Release APK will be unsigned: provide keystore.jks (or app/keystore/release.keystore) " +
+            "and STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD via local.properties or environment."
+        )
+      }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      buildConfigField("String", "ARCHITECTURE", "\"release\"")
+
     }
     debug {
       // The island matches the exact package name, so no suffix for vivo builds.
       applicationIdSuffix = if (vivoIslandPackage == null) ".debug" else null
       isDebuggable = true
       signingConfig = signingConfigs.getByName("debug")
-      buildConfigField("String", "ARCHITECTURE", "\"debug\"")
+
     }
   }
 
@@ -356,7 +376,7 @@ dependencies {
   implementation(libs.media3.ui)
   implementation(libs.media3.okhttp)
   implementation(libs.media3.cronet)
-  implementation("com.google.android.gms:play-services-cronet:18.0.1")
+  "gmsImplementation"("com.google.android.gms:play-services-cronet:18.0.1")
 
   // Google Cast - only included in GMS flavor (not available in F-Droid/FOSS builds)
   "gmsImplementation"(libs.mediarouter)
@@ -372,8 +392,6 @@ dependencies {
 
   implementation(libs.hilt)
   ksp(libs.hilt.compiler)
-  ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
-  annotationProcessor("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
 
   implementation(project(":innertube"))
   implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.7.0")
