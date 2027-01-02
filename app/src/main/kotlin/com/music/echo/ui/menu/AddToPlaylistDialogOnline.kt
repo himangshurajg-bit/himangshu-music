@@ -419,14 +419,16 @@ fun AddToPlaylistDialogOnline(
       buttons = {
         TextButton(
           onClick = {
+            val playlist = selectedPlaylist ?: return@TextButton
+            val ids = songIds ?: return@TextButton
             showDuplicateDialog = false
             onDismiss()
             database.transaction {
-              addSongToPlaylist(selectedPlaylist!!, songIds!!.filter { !duplicates.contains(it) })
+              addSongToPlaylist(playlist, ids.filter { !duplicates.contains(it) })
             }
             Toast.makeText(
                 context,
-                context.getString(R.string.added_to_playlist, selectedPlaylist!!.playlist.name),
+                context.getString(R.string.added_to_playlist, playlist.playlist.name),
                 Toast.LENGTH_SHORT,
               )
               .show()
@@ -437,12 +439,14 @@ fun AddToPlaylistDialogOnline(
 
         TextButton(
           onClick = {
+            val playlist = selectedPlaylist ?: return@TextButton
+            val ids = songIds ?: return@TextButton
             showDuplicateDialog = false
             onDismiss()
-            database.transaction { addSongToPlaylist(selectedPlaylist!!, songIds!!) }
+            database.transaction { addSongToPlaylist(playlist, ids) }
             Toast.makeText(
                 context,
-                context.getString(R.string.added_to_playlist, selectedPlaylist!!.playlist.name),
+                context.getString(R.string.added_to_playlist, playlist.playlist.name),
                 Toast.LENGTH_SHORT,
               )
               .show()

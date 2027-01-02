@@ -1335,7 +1335,8 @@ object YouTube {
       ?.tabRenderer
       ?.content
       ?.sectionListRenderer
-      ?.contents!!
+      ?.contents
+      .orEmpty()
       .mapNotNull(MoodAndGenres.Companion::fromSectionListRendererContent)
   }
 
@@ -1482,10 +1483,11 @@ object YouTube {
           items =
             contents
               ?.musicShelfContinuation
-              ?.contents!!
+              ?.contents
+              .orEmpty()
               .mapNotNull(MusicShelfRenderer.Content::musicResponsiveListItemRenderer)
               .mapNotNull { LibraryPage.fromMusicResponsiveListItemRenderer(it) },
-          continuation = contents.musicShelfContinuation.continuations?.getContinuation(),
+          continuation = contents?.musicShelfContinuation?.continuations?.getContinuation(),
         )
       }
     }
@@ -1639,7 +1641,8 @@ object YouTube {
   suspend fun uploadCustomThumbnailLink(playlistId: String, image: ByteArray) = runCatching {
     val uploadUrl =
       innerTube.getUploadCustomThumbnailLink(WEB_REMIX, image.size).headers["x-guploader-uploadid"]
-    val blobReq = innerTube.uploadCustomThumbnail(WEB_REMIX, uploadUrl!!, image)
+        ?: throw IllegalStateException("Missing x-guploader-uploadid header")
+    val blobReq = innerTube.uploadCustomThumbnail(WEB_REMIX, uploadUrl, image)
     val blobId = Json.decodeFromString<ImageUploadResponse>(blobReq.bodyAsText()).encryptedBlobId
     innerTube
       .setThumbnailPlaylist(WEB_REMIX, playlistId, blobId)
@@ -1754,7 +1757,8 @@ object YouTube {
             ?.content
             ?.musicQueueRenderer
             ?.content
-            ?.playlistPanelRenderer!!
+            ?.playlistPanelRenderer
+            ?: throw NoSuchElementException("No playlistPanelRenderer in next response")
       val title =
         response.contents.singleColumnMusicWatchNextResultsRenderer
           ?.tabbedRenderer
@@ -2159,17 +2163,21 @@ object YouTube {
   }
 
   suspend fun accountInfo(): Result<AccountInfo> = runCatching {
-    innerTube
-      .accountMenu(WEB_REMIX)
-      .body<AccountMenuResponse>()
-      .actions[0]
-      .openPopupAction
-      .popup
-      .multiPageMenuRenderer
-      .header
-      ?.activeAccountHeaderRenderer
-      ?.toAccountInfo()!!
-  }
+    val header =
+      innerTube
+        .accountMenu(WEB_REMIX)
+        .body<AccountMenuResponse>()
+        .actions
+        .firstNotNullOfOrNull { action ->
+          action.openPopupAction
+            ?.popup
+            ?.multiPageMenuRenderer
+            ?.header
+            ?.activeAccountHeaderRenderer
+        }
+        ?: throw NoSuchElementException("No active account header in response")
+    header.toAccountInfo()
+  }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
 
   suspend fun feedback(tokens: List<String>): Result<Boolean> = runCatching {
     innerTube.feedback(WEB_REMIX, tokens).body<FeedbackResponse>().feedbackResponses.all {

@@ -224,6 +224,7 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlin.coroutines.coroutineContext
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -3224,9 +3225,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     originalQueueSize = 0
     // The queue's own songs are on their way: a radio of the started song must not get in first.
     val pendingGeneration = queueGeneration
-    pendingStatusGeneration = if (queue.preloadItem != null) pendingGeneration else -1L
-    if (queue.preloadItem != null) {
-      player.setMediaItem(queue.preloadItem!!.toMediaItem())
+    val preloadItem = queue.preloadItem
+    pendingStatusGeneration = if (preloadItem != null) pendingGeneration else -1L
+    if (preloadItem != null) {
+      player.setMediaItem(preloadItem.toMediaItem())
       player.prepare()
       if (player.playWhenReady) {
         player.play()
@@ -3452,7 +3454,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
               }
             }
           }
-        } catch (_: Exception) {}
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          Timber.tag(TAG).w(e, "loadInitialStatus failed")
+        }
       }
     }
   }
@@ -3514,7 +3520,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                   }
               }
             }
-        } catch (_: Exception) {}
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          Timber.tag(TAG).w(e, "getAutomix failed")
+        }
       }
     }
   }
@@ -7232,11 +7242,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     val previous = blendRender
     val reused = previous != null && previous.key == renderKey && !previous.job.isCancelled
     if (!reused) previous?.job?.cancel()
-    val renderStartedAt = if (reused) previous!!.startedAt else android.os.SystemClock.elapsedRealtime()
+    val renderStartedAt = if (reused && previous != null) previous.startedAt else android.os.SystemClock.elapsedRealtime()
     val finishBy = android.os.SystemClock.elapsedRealtime() + budget - MIX_RENDER_FINISH_MS
     if (reused) automixLog("mix: the render of this transition is already under way, picked up")
     val rendering =
-      if (reused) previous!!.job else scope.async(renderDispatcher) {
+      if (reused && previous != null) previous.job else scope.async(renderDispatcher) {
         runCatching {
             val cancelled = { !isActive || !automixEnabled }
             val outFrom = (t.triggerMs - echo.music.iad1tya.playback.mix.BlendRenderer.preMs(t)).coerceAtLeast(0)
@@ -8689,7 +8699,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
               armed.triggerTimeMs - player.currentPosition > MIX_REPLAN_ARMED_MS
           if (mixJob?.isActive == true && mixWaitingUnanalyzed && (armed == null || replanArmed)) {
             automixLog("mix: $mediaId was just analyzed, planning the transition again" + if (armed != null) " (the fade rendered is dropped)" else "")
-            if (armed != null) synchronized(sink!!.engine) { sink.engine.reset() }
+            if (armed != null && sink != null) synchronized(sink.engine) { sink.engine.reset() }
             mixJob?.cancel()
             mixJob = null
           }

@@ -1117,7 +1117,7 @@ object BlendRenderer {
       else -> 0
     }
     if (farTempos) voiceNote += "; tempos far apart: a clean crossfade on the phrase, no effect"
-    if (hasWord) voiceNote += "; last word ends %+.0f ms from the one".format(lastWordEnd!! - landOutMs)
+    if (hasWord && lastWordEnd != null) voiceNote += "; last word ends %+.0f ms from the one".format(lastWordEnd - landOutMs)
     return mix(
       src, plan, tl, start, lFrames, incOffset, curves, echoFrames,
       synced = false, stretch = 1.0, residuals = DoubleArray(0), beatMs = beatMs, report = "$why, ${fx.name.lowercase().replace('_', ' ')}, $lead beats of build$voiceNote",

@@ -354,7 +354,7 @@ fun LocalPlaylistScreen(
       content = {
         Text(
           text =
-            stringResource(R.string.remove_download_playlist_confirm, playlist?.playlist!!.name),
+            stringResource(R.string.remove_download_playlist_confirm, playlist?.playlist?.name.orEmpty()),
           style = MaterialTheme.typography.bodyLarge,
           modifier = Modifier.padding(horizontal = 18.dp),
         )
@@ -394,7 +394,7 @@ fun LocalPlaylistScreen(
       onDismiss = { showDeletePlaylistDialog = false },
       content = {
         Text(
-          text = stringResource(R.string.delete_playlist_confirm, playlist?.playlist!!.name),
+          text = stringResource(R.string.delete_playlist_confirm, playlist?.playlist?.name.orEmpty()),
           style = MaterialTheme.typography.bodyLarge,
           modifier = Modifier.padding(horizontal = 18.dp),
         )
@@ -445,7 +445,8 @@ fun LocalPlaylistScreen(
       dragInfo?.let { (from, to) ->
         database.transaction { move(viewModel.playlistId, from, to) }
 
-        if (viewModel.playlist.value?.playlist?.browseId != null) {
+        val browseId = viewModel.playlist.value?.playlist?.browseId
+        if (browseId != null) {
           viewModel.viewModelScope.launch(Dispatchers.IO) {
             val playlistSongMap = database.playlistSongMaps(viewModel.playlistId, 0)
             val successorIndex = if (from > to) to else to + 1
@@ -453,7 +454,7 @@ fun LocalPlaylistScreen(
 
             playlistSongMap.getOrNull(from)?.setVideoId?.let { setVideoId ->
               YouTube.moveSongPlaylist(
-                viewModel.playlist.value?.playlist?.browseId!!,
+                browseId,
                 setVideoId,
                 successorSetVideoId,
               )
@@ -672,14 +673,16 @@ fun LocalPlaylistScreen(
                       } else if (song.song.id == mediaMetadata?.id) {
                         playerConnection.togglePlayPause()
                       } else {
-                        playerConnection.playQueue(
-                          ListQueue(
-                            title = playlist!!.playlist.name,
-                            sourceKey = "local-playlist:${playlist!!.playlist.id}",
-                            items = songs.map { it.song.toMediaItem() },
-                            startIndex = songs.indexOfFirst { it.map.id == song.map.id },
-                          ),
-                        )
+                        playlist?.let { currentPlaylist ->
+                          playerConnection.playQueue(
+                            ListQueue(
+                              title = currentPlaylist.playlist.name,
+                              sourceKey = "local-playlist:${currentPlaylist.playlist.id}",
+                              items = songs.map { it.song.toMediaItem() },
+                              startIndex = songs.indexOfFirst { it.map.id == song.map.id },
+                            ),
+                          )
+                        }
                       }
                     },
                     onLongClick = {
@@ -992,8 +995,9 @@ fun LocalPlaylistHeader(
           database.query { update(playlist.playlist.copy(thumbnailUrl = uri.toString())) }
         }
         else -> {
-          val bytes = uriToByteArray(context, uri)
-          YouTube.uploadCustomThumbnailLink(playlist.playlist.browseId!!, bytes!!)
+          val browseId = playlist.playlist.browseId ?: return@withContext
+          val bytes = uriToByteArray(context, uri) ?: return@withContext
+          YouTube.uploadCustomThumbnailLink(browseId, bytes)
             .onSuccess { newThumbnailUrl ->
               overrideThumbnail.value = newThumbnailUrl
               isCustomThumbnail = true

@@ -272,9 +272,10 @@ val MIGRATION_1_2 =
       val playlistSongMaps = mutableListOf<PlaylistSongMap>()
       db.query("SELECT * FROM playlist_song".toSQLiteQuery()).use { cursor ->
         while (cursor.moveToNext()) {
+          val mappedPlaylistId = playlistMap[cursor.getInt(1)] ?: continue
           playlistSongMaps.add(
             PlaylistSongMap(
-              playlistId = playlistMap[cursor.getInt(1)]!!,
+              playlistId = mappedPlaylistId,
               songId = cursor.getString(2),
               position = cursor.getInt(3),
             ),
@@ -284,10 +285,9 @@ val MIGRATION_1_2 =
       playlistSongMaps.sortBy { it.position }
       val playlistSongCount = mutableMapOf<String, Int>()
       val renumberedPlaylistSongMaps = playlistSongMaps.map { map ->
-        if (map.playlistId !in playlistSongCount) playlistSongCount[map.playlistId] = 0
-        map.copy(position = playlistSongCount[map.playlistId]!!).also {
-          playlistSongCount[map.playlistId] = playlistSongCount[map.playlistId]!! + 1
-        }
+        val pos = playlistSongCount.getOrDefault(map.playlistId, 0)
+        playlistSongCount[map.playlistId] = pos + 1
+        map.copy(position = pos)
       }
       playlistSongMaps.clear()
       playlistSongMaps.addAll(renumberedPlaylistSongMaps)
@@ -312,13 +312,16 @@ val MIGRATION_1_2 =
                   .toLocalDateTime(),
             ),
           )
-          songArtistMaps.add(
-            SongArtistMap(
-              songId = songId,
-              artistId = artistMap[cursor.getInt(2)]!!,
-              position = 0,
-            ),
-          )
+          val mappedArtistId = artistMap[cursor.getInt(2)]
+          if (mappedArtistId != null) {
+            songArtistMaps.add(
+              SongArtistMap(
+                songId = songId,
+                artistId = mappedArtistId,
+                position = 0,
+              ),
+            )
+          }
         }
       }
       db.execSQL("DROP TABLE IF EXISTS song")
