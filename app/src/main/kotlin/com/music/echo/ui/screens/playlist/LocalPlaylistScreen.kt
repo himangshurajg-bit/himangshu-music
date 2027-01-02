@@ -673,15 +673,16 @@ fun LocalPlaylistScreen(
                       } else if (song.song.id == mediaMetadata?.id) {
                         playerConnection.togglePlayPause()
                       } else {
-                        val currentPlaylist = playlist ?: return@onClick
-                        playerConnection.playQueue(
-                          ListQueue(
-                            title = currentPlaylist.playlist.name,
-                            sourceKey = "local-playlist:${currentPlaylist.playlist.id}",
-                            items = songs.map { it.song.toMediaItem() },
-                            startIndex = songs.indexOfFirst { it.map.id == song.map.id },
-                          ),
-                        )
+                        playlist?.let { currentPlaylist ->
+                          playerConnection.playQueue(
+                            ListQueue(
+                              title = currentPlaylist.playlist.name,
+                              sourceKey = "local-playlist:${currentPlaylist.playlist.id}",
+                              items = songs.map { it.song.toMediaItem() },
+                              startIndex = songs.indexOfFirst { it.map.id == song.map.id },
+                            ),
+                          )
+                        }
                       }
                     },
                     onLongClick = {
@@ -994,8 +995,8 @@ fun LocalPlaylistHeader(
           database.query { update(playlist.playlist.copy(thumbnailUrl = uri.toString())) }
         }
         else -> {
-          val browseId = playlist.playlist.browseId ?: return@launch
-          val bytes = uriToByteArray(context, uri) ?: return@launch
+          val browseId = playlist.playlist.browseId ?: return@withContext
+          val bytes = uriToByteArray(context, uri) ?: return@withContext
           YouTube.uploadCustomThumbnailLink(browseId, bytes)
             .onSuccess { newThumbnailUrl ->
               overrideThumbnail.value = newThumbnailUrl
