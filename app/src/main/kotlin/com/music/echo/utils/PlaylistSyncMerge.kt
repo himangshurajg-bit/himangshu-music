@@ -105,7 +105,13 @@ object PlaylistSyncMerge {
     }
     val localQueue = localTokens.mapValues { ArrayDeque(it.value) }
     return order.map { id ->
-      remoteQueue[id]?.removeFirstOrNull() ?: localQueue[id]?.removeFirstOrNull()
+      val remoteQueueForId = remoteQueue[id]
+      if (remoteQueueForId != null && remoteQueueForId.isNotEmpty()) {
+        // A queued null is a real remote token value, not an empty queue.
+        remoteQueueForId.removeFirst()
+      } else {
+        localQueue[id]?.removeFirstOrNull()
+      }
     }
   }
 }
